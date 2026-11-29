@@ -1,0 +1,21 @@
+apiVersion: v1alpha1
+kind: Role
+metadata:
+  name: lemonslice-sleepisle-public
+  labels:
+    rbac.authorization.halo.run/aggregate-to-anonymous: "true"
+rules:
+  - nonResourceURLs: ["/tools/sleepisle", "/tools/sleepisle/**"]
+    verbs: ["get"]
+---
+apiVersion: v1alpha1
+kind: Role
+metadata:
+  name: lemonslice-sleepisle-recognition
+  labels:
+    rbac.authorization.halo.run/aggregate-to-authenticated: "true"
+rules:
+  - nonResourceURLs: ["/tools/sleepisle/api/recognize"]
+    verbs: ["post"]
+  - nonResourceURLs: ["/tools/sleepisle/api/archive"]
+    verbs: ["put"]

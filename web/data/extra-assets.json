@@ -1,0 +1,102 @@
+{
+  "version": "20261128.2",
+  "source": "https://raw.githubusercontent.com/nerolis-lab/nerolis-lab/fe88bbbe96a35c8b97d200704e0a68f3f88ed76a/",
+  "assets": [
+    {
+      "path": "img/island/greengrass.png",
+      "url": "https://raw.githubusercontent.com/nerolis-lab/nerolis-lab/fe88bbbe96a35c8b97d200704e0a68f3f88ed76a/frontend/public/images/island/greengrass.png",
+      "sha256": "9415b7ae986999298e30483e861f97479527754d1103500f52c306d6c8179b99",
+      "bytes": 97290
+    },
+    {
+      "path": "img/island/cyan.png",
+      "url": "https://raw.githubusercontent.com/nerolis-lab/nerolis-lab/fe88bbbe96a35c8b97d200704e0a68f3f88ed76a/frontend/public/images/island/cyan.png",
+      "sha256": "e661f2716710a4052ce852f3e7509666537b8793f90d50f973c0dc21348bdcf7",
+      "bytes": 106954
+    },
+    {
+      "path": "img/island/taupe.png",
+      "url": "https://raw.githubusercontent.com/nerolis-lab/nerolis-lab/fe88bbbe96a35c8b97d200704e0a68f3f88ed76a/frontend/public/images/island/taupe.png",
+      "sha256": "904462b0cdeeebb5c6c401dd92052d1e2cded098ee7cdbe26f50a454b0a89b2c",
+      "bytes": 85699
+    },
+    {
+      "path": "img/island/snowdrop.png",
+      "url": "https://raw.githubusercontent.com/nerolis-lab/nerolis-lab/fe88bbbe96a35c8b97d200704e0a68f3f88ed76a/frontend/public/images/island/snowdrop.png",
+      "sha256": "34b2afb94f71b43b273c5fc18d1847e530e7a0ff416e18eddc2faabea1282a7b",
+      "bytes": 106039
+    },
+    {
+      "path": "img/island/lapis.png",
+      "url": "https://raw.githubusercontent.com/nerolis-lab/nerolis-lab/fe88bbbe96a35c8b97d200704e0a68f3f88ed76a/frontend/public/images/island/lapis.png",
+      "sha256": "b64cef05db4f5dfa02fe5d0572226d21d4cfa81ca0b9816b431dc0087285e948",
+      "bytes": 104614
+    },
+    {
+      "path": "img/island/powerplant.png",
+      "url": "https://raw.githubusercontent.com/nerolis-lab/nerolis-lab/fe88bbbe96a35c8b97d200704e0a68f3f88ed76a/frontend/public/images/island/powerplant.png",
+      "sha256": "8289c4b603cc559b80c23d5355ac102587cbd229ea10ef73c5da7d8a9212155b",
+      "bytes": 114579
+    },
+    {
+      "path": "img/island/amber.png",
+      "url": "https://raw.githubusercontent.com/nerolis-lab/nerolis-lab/fe88bbbe96a35c8b97d200704e0a68f3f88ed76a/frontend/public/images/island/amber.png",
+      "sha256": "d49060a632039b281b59124daa7535bcfab04bc92c6e1cba35da5db0c08d79e4",
+      "bytes": 95321
+    },
+    {
+      "path": "img/misc/camp.png",
+      "url": "https://raw.githubusercontent.com/nerolis-lab/nerolis-lab/fe88bbbe96a35c8b97d200704e0a68f3f88ed76a/frontend/public/images/misc/camp.png",
+      "sha256": "25eff4c5a8f9477aca7e88e78cf6655dcb69bdf9aa6331ab6c2060c7234c5c51",
+      "bytes": 27030
+    },
+    {
+      "path": "img/misc/pokeball.png",
+      "url": "https://raw.githubusercontent.com/nerolis-lab/nerolis-lab/fe88bbbe96a35c8b97d200704e0a68f3f88ed76a/frontend/public/images/misc/pokeball.png",
+      "sha256": "6c8327d1b5083acb3cdeb8206d5dc6c4620369cb6e00359a3e25dfbdbade206f",
+      "bytes": 9927
+    },
+    {
+      "path": "img/misc/ribbon1.png",
+      "url": "https://raw.githubusercontent.com/nerolis-lab/nerolis-lab/fe88bbbe96a35c8b97d200704e0a68f3f88ed76a/frontend/public/images/misc/ribbon1.png",
+      "sha256": "d3053c5405f7eaae97bf56e6f211e56deecd21cd01e76479e956abab57fb2035",
+      "bytes": 9390
+    },
+    {
+      "path": "img/misc/ribbon2.png",
+      "url": "https://raw.githubusercontent.com/nerolis-lab/nerolis-lab/fe88bbbe96a35c8b97d200704e0a68f3f88ed76a/frontend/public/images/misc/ribbon2.png",
+      "sha256": "27f3f74e0bd8b5fd8e83b4d8261b858c3b09db0b999a07a83626149e9913c427",
+      "bytes": 13633
+    },
+    {
+      "path": "img/misc/ribbon3.png",
+      "url": "https://raw.githubusercontent.com/nerolis-lab/nerolis-lab/fe88bbbe96a35c8b97d200704e0a68f3f88ed76a/frontend/public/images/misc/ribbon3.png",
+      "sha256": "19bedfa86d3c1d883fc6823d1f7ccbf6cb7508342d8c36ed62c00dc8f27f9555",
+      "bytes": 18611
+    },
+    {
+      "path": "img/misc/ribbon4.png",
+      "url": "https://raw.githubusercontent.com/nerolis-lab/nerolis-lab/fe88bbbe96a35c8b97d200704e0a68f3f88ed76a/frontend/public/images/misc/ribbon4.png",
+      "sha256": "5709fe25a1cf8cdee88b9d18bce5894b360530f980375e864f823ceda9d69030",
+      "bytes": 23934
+    },
+    {
+      "path": "img/recipe/mixedcurry.png",
+      "url": "https://raw.githubusercontent.com/nerolis-lab/nerolis-lab/fe88bbbe96a35c8b97d200704e0a68f3f88ed76a/frontend/public/images/recipe/mixedcurry.png",
+      "sha256": "8117b8cee7081641adbc5ccde312223fb1fd775992ebd7d0c4d2761970e2aac4",
+      "bytes": 16743
+    },
+    {
+      "path": "img/recipe/mixedsalad.png",
+      "url": "https://raw.githubusercontent.com/nerolis-lab/nerolis-lab/fe88bbbe96a35c8b97d200704e0a68f3f88ed76a/frontend/public/images/recipe/mixedsalad.png",
+      "sha256": "cfbffea3c6ac18264589beb147625a132a3baff302e234648d601e99424a8e86",
+      "bytes": 25490
+    },
+    {
+      "path": "img/recipe/mixedjuice.png",
+      "url": "https://raw.githubusercontent.com/nerolis-lab/nerolis-lab/fe88bbbe96a35c8b97d200704e0a68f3f88ed76a/frontend/public/images/recipe/mixedjuice.png",
+      "sha256": "130163d01b9549f69edf199fe874d21905ea16d3a9365caefe7810cd9a5f959f",
+      "bytes": 12839
+    }
+  ]
+}

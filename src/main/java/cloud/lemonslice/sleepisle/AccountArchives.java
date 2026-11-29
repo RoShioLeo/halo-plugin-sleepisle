@@ -1,0 +1,157 @@
+package cloud.lemonslice.sleepisle;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.HashSet;
+import java.util.HexFormat;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import org.springframework.beans.BeanUtils;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Component;
+import org.springframework.web.server.ResponseStatusException;
+import reactor.core.publisher.Mono;
+import run.halo.app.extension.ConfigMap;
+import run.halo.app.extension.Metadata;
+import run.halo.app.extension.ReactiveExtensionClient;
+
+/** Private documents: the authenticated principal is the only account selector. */
+@Component
+public final class AccountArchives {
+    public record View(String accountId,String accountName,long revision,JsonNode state) {}
+    private final ReactiveExtensionClient client;
+    private final ObjectMapper mapper=new ObjectMapper();
+    private final JsonNode catalog;
+    private final JsonNode islands;
+    public AccountArchives(ReactiveExtensionClient client) {
+        this.client=client;
+        try(var stream=new ClassPathResource("web/data/catalog.json",AccountArchives.class.getClassLoader()).getInputStream()) {
+            catalog=mapper.readTree(stream);
+        }catch(Exception failure){throw new IllegalStateException("图鉴资料未打包",failure);}
+        try(var stream=new ClassPathResource("web/data/game-details.json",AccountArchives.class.getClassLoader()).getInputStream()) {
+            islands=mapper.readTree(stream).path("islands");
+        }catch(Exception failure){throw new IllegalStateException("岛屿资料未打包",failure);}
+    }
+    static String accountId(Access.Identity actor) {
+        if(!actor.authenticated()||actor.name()==null||actor.name().isBlank())
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"请登录博客后读取或保存账号存档");
+        try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(actor.name().getBytes(StandardCharsets.UTF_8)));}
+        catch(Exception failure){throw new IllegalStateException(failure);}
+    }
+    static String resourceName(Access.Identity actor){return "lemonslice-sleepisle-u-"+accountId(actor);}
+    private ConfigMap empty(Access.Identity actor) {
+        var resource=new ConfigMap();var metadata=new Metadata();metadata.setName(resourceName(actor));
+        metadata.setLabels(Map.of("sleepisle.lemonslice.cloud/archive","true"));resource.setMetadata(metadata);return resource;
+    }
+    private Mono<ConfigMap> fetch(Access.Identity actor){return client.fetch(ConfigMap.class,resourceName(actor)).defaultIfEmpty(empty(actor));}
+    private JsonNode state(ConfigMap resource) {
+        var payload=resource.getData()==null?null:resource.getData().get("payload");
+        if(payload==null)return null;
+        try{return mapper.readTree(payload);}
+        catch(Exception failure){throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,"账号存档读取失败，原数据已保留");}
+    }
+    private View view(Access.Identity actor,ConfigMap resource) {
+        var state=state(resource);return new View(accountId(actor),actor.name(),state==null?0:state.path("revision").asLong(),state);
+    }
+    public Mono<View> read(Access.Identity actor){return Mono.defer(()->fetch(actor).map(resource->view(actor,resource)));}
+    public Mono<View> write(Access.Identity actor,JsonNode request) {
+        return Mono.defer(()->{
+            if(!accountId(actor).equals(request.path("accountId").asText()))throw conflict("登录账号已变化，请重新载入页面");
+            long expected=whole(request.path("expectedRevision"),0,9_007_199_254_740_990L,"存档版本");
+            var next=validate(request.path("state"));next.put("revision",expected+1);
+            return fetch(actor).flatMap(resource->{
+                if(view(actor,resource).revision()!=expected)return Mono.error(conflict("存档已在其他页面或设备更新，请刷新账号存档后重试"));
+                var saved=new ConfigMap();var metadata=new Metadata();BeanUtils.copyProperties(resource.getMetadata(),metadata);saved.setMetadata(metadata);
+                saved.setData(Map.of("payload",next.toString()));
+                var operation=metadata.getVersion()==null?client.create(saved):client.update(saved);
+                return operation.map(value->view(actor,value)).onErrorResume(failure->fetch(actor).flatMap(current->
+                    !Objects.equals(current.getMetadata().getVersion(),metadata.getVersion())
+                        ?Mono.error(conflict("存档已在其他设备更新，请刷新账号存档后重试")):Mono.error(failure)));
+            });
+        });
+    }
+    ObjectNode validate(JsonNode input) {
+        if(!input.isObject()||!input.path("schemaVersion").isIntegralNumber()||input.path("schemaVersion").asInt()!=1)throw VisionClient.bad("存档格式不受支持");
+        var result=mapper.createObjectNode();
+        for(String key:Set.of("schemaVersion","revision","profiles","inventory","plans","minimum","currentTeam","settings","favorites","dishType","appliedImports","meals","islandId","islands","week"))
+            if(input.has(key))result.set(key,input.get(key));
+        array(result.path("profiles"),500,"宝可梦");var ids=new HashSet<String>();
+        for(var p:result.path("profiles")) {
+            String id=text(p.path("id"),100,"个体编号");if(!ids.add(id))throw VisionClient.bad("个体编号重复");
+            var species=find("pokemon",p.path("speciesId").asText());if(species==null)throw VisionClient.bad("宝可梦种类无效");
+            optionalWhole(p,"level",1,100);optionalWhole(p,"skillLevel",1,8);optionalWhole(p,"carry",1,200);optionalWhole(p,"observedFrequency",1,30000);
+            whole(p.path("ribbon"),0,4,"缎带");
+            if(!p.path("nature").isNull()&&find("natures",p.path("nature").asText())==null)throw VisionClient.bad("性格无效");
+            var subs=p.path("subskills");array(subs,5,"副技能");if(subs.size()!=5)throw VisionClient.bad("副技能槽数量无效");
+            var seen=new HashSet<String>();for(var sub:subs)if(!sub.isNull()&&(find("subskills",sub.asText())==null||!seen.add(sub.asText())))throw VisionClient.bad("副技能无效或重复");
+            var ingredients=p.path("ingredients");array(ingredients,3,"食材槽");if(ingredients.size()!=3)throw VisionClient.bad("食材槽数量无效");
+            for(int i=0;i<3;i++)if(!ingredients.get(i).isNull()){
+                boolean valid=false;for(var option:species.path("ingredientOptions").path(i))if(option.path("id").asText().equals(ingredients.get(i).asText()))valid=true;
+                if(!valid)throw VisionClient.bad("个体食材不在种类候选内");
+            }
+            if(p.path("nickname").asText().length()>40||p.path("notes").asText().length()>300)throw VisionClient.bad("个体文字过长");
+        }
+        counts(result.path("inventory"));counts(result.path("minimum"));
+        array(result.path("plans"),30,"预留计划");var planIds=new HashSet<String>();
+        for(var plan:result.path("plans")){
+            if(!planIds.add(text(plan.path("id"),100,"计划编号"))||find("recipes",plan.path("recipeId").asText())==null)throw VisionClient.bad("预留计划无效或重复");
+            whole(plan.path("servings"),1,21,"预留份数");
+        }
+        array(result.path("currentTeam"),5,"当前队伍");var team=new HashSet<String>();
+        for(var id:result.path("currentTeam"))if(!ids.contains(id.asText())||!team.add(id.asText()))throw VisionClient.bad("队伍成员无效或重复");
+        array(result.path("favorites"),18,"喜爱树果");for(var id:result.path("favorites"))if(find("berries",id.asText())==null)throw VisionClient.bad("树果无效");
+        if(!Set.of("curry","salad","dessert").contains(result.path("dishType").asText()))throw VisionClient.bad("料理类型无效");
+        var s=result.path("settings");if(!s.isObject())throw VisionClient.bad("计算条件无效");
+        whole(s.path("basePot"),1,1000,"基础锅容量");optionalWhole(s,"actualPot",1,2000);
+        whole(s.path("skillBonus"),0,200,"技能扩容");whole(s.path("eventPotBonus"),0,1000,"活动扩容");
+        whole(s.path("areaBonus"),0,200,"营地加成");whole(s.path("threshold"),0,100,"留用线");
+        decimal(s.path("energyMultiplier"),1,1/0.45+.001);decimal(s.path("collectionHours"),.5,12);
+        if(!s.path("recipeLevels").isObject())throw VisionClient.bad("菜谱等级无效");
+        s.path("recipeLevels").properties().forEach(entry->{if(find("recipes",entry.getKey())==null)throw VisionClient.bad("菜谱无效");whole(entry.getValue(),1,70,"菜谱等级");});
+        if(s.has("teamMode")&&!Set.of("balanced","berries","ingredients").contains(s.path("teamMode").asText()))throw VisionClient.bad("推荐方向无效");
+        if(result.has("islandId")) {
+            var island=findIsland(result.path("islandId").asText());if(island==null)throw VisionClient.bad("小岛无效");
+            validateBerries(result.path("favorites"),island);
+            var records=result.path("islands");if(!records.isObject()||records.size()>islands.size())throw VisionClient.bad("岛屿资料无效");
+            records.properties().forEach(entry->{
+                var definition=findIsland(entry.getKey());if(definition==null||!entry.getValue().isObject())throw VisionClient.bad("岛屿资料无效");
+                var record=entry.getValue();whole(record.path("areaBonus"),0,200,"岛屿营地加成");validateBerries(record.path("favorites"),definition);
+                array(record.path("currentTeam"),5,"岛屿队伍");var members=new HashSet<String>();
+                for(var id:record.path("currentTeam"))if(!ids.contains(id.asText())||!members.add(id.asText()))throw VisionClient.bad("岛屿队伍无效或重复");
+            });
+            var active=records.path(result.path("islandId").asText());
+            if(!active.isObject()||active.path("areaBonus").asInt(-1)!=s.path("areaBonus").asInt()||!active.path("favorites").equals(result.path("favorites"))||!active.path("currentTeam").equals(result.path("currentTeam")))throw VisionClient.bad("当前岛屿资料与本周设置不一致");
+            var week=result.path("week");
+            if(!week.isObject()||!week.path("key").asText().matches("\\d{4}-\\d{2}-\\d{2}")||!Set.of("berry","ingredient","skill").contains(week.path("expertBonus").asText()))throw VisionClient.bad("本周资料无效");
+            if(island.path("expert").asBoolean()&&!result.path("favorites").isEmpty()&&!island.path("mainOptions").isEmpty()){
+                boolean found=false;for(var id:island.path("mainOptions"))if(id.asText().equals(result.path("favorites").get(0).asText()))found=true;
+                if(!found)throw VisionClient.bad("EX 主树果无效");
+            }
+        }
+        array(result.path("appliedImports"),100,"导入记录");for(var id:result.path("appliedImports"))text(id,100,"导入编号");
+        array(result.path("meals"),20,"做饭记录");
+        return result;
+    }
+    private JsonNode find(String kind,String id){for(var entry:catalog.path(kind))if(entry.path("id").asText().equals(id))return entry;return null;}
+    private JsonNode findIsland(String id){for(var entry:islands)if(entry.path("id").asText().equals(id))return entry;return null;}
+    private void validateBerries(JsonNode values,JsonNode island){
+        array(values,3,"岛屿树果");var actual=new HashSet<String>();
+        for(var id:values)if(find("berries",id.asText())==null||!actual.add(id.asText()))throw VisionClient.bad("岛屿树果无效或重复");
+        if(!island.path("random").asBoolean()){
+            var expected=new HashSet<String>();for(var id:island.path("berries"))expected.add(id.asText());
+            if(!actual.equals(expected))throw VisionClient.bad("该营地树果为固定值");
+        }
+    }
+    private void counts(JsonNode values){if(!values.isObject()||values.size()>20)throw VisionClient.bad("库存或预留格式无效");values.properties().forEach(entry->{if(find("ingredients",entry.getKey())==null)throw VisionClient.bad("食材无效");whole(entry.getValue(),0,9999,"食材数量");});}
+    private static void array(JsonNode value,int max,String label){if(!value.isArray()||value.size()>max)throw VisionClient.bad(label+"数量或格式无效");}
+    private static String text(JsonNode value,int max,String label){if(!value.isTextual()||value.asText().isBlank()||value.asText().length()>max)throw VisionClient.bad(label+"无效");return value.asText();}
+    private static void optionalWhole(JsonNode node,String key,long min,long max){if(!node.path(key).isNull()&&!node.path(key).isMissingNode())whole(node.path(key),min,max,key);}
+    private static long whole(JsonNode node,long min,long max,String label){if(!node.isIntegralNumber()||node.asLong()<min||node.asLong()>max)throw VisionClient.bad(label+"无效");return node.asLong();}
+    private static void decimal(JsonNode node,double min,double max){if(!node.isNumber()||!Double.isFinite(node.asDouble())||node.asDouble()<min||node.asDouble()>max)throw VisionClient.bad("计算条件范围无效");}
+    static ResponseStatusException conflict(String message){return new ResponseStatusException(HttpStatus.CONFLICT,message);}
+}

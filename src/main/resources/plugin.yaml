@@ -1,0 +1,21 @@
+apiVersion: plugin.halo.run/v1alpha1
+kind: Plugin
+metadata:
+  name: lemonslice-sleepisle
+spec:
+  enabled: true
+  requires: ">=2.26.0"
+  author:
+    name: RoShioLeo
+    website: https://www.lemonslice.cloud
+  logo: logo.svg
+  homepage: https://www.lemonslice.cloud/tools/sleepisle/
+  repo: https://github.com/RoShioLeo/halo-plugin-sleepisle
+  issues: https://github.com/RoShioLeo/halo-plugin-sleepisle/issues
+  displayName: 眠岛研究所 · SleepIsle Lab
+  description: Pokémon Sleep 个体鉴定、食材追加规划、队伍推荐与视觉 AI 截图导入。
+  settingName: lemonslice-sleepisle-settings
+  configMapName: lemonslice-sleepisle-config
+  license:
+    - name: MIT (original code)
+      url: https://opensource.org/license/mit

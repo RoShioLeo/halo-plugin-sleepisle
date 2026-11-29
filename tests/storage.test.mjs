@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { catalog,example,MemoryStorage } from './helpers.mjs';
+import { Store,initialState,validateState } from '../web/core/storage.js';
+import { planMeal } from '../web/core/food.js';
+const create=()=>new Store(catalog,new MemoryStorage());
+test('temporary grading does not save; saving creates distinct individuals and survives reload',async()=>{
+  const store=create();assert.equal(store.load().profiles.length,0);
+  let s=await store.saveProfile(0,example);const first=s.profiles[0].id;
+  s=await store.saveProfile(s.revision,example);assert.equal(s.profiles.length,2);assert.notEqual(first,s.profiles[1].id);
+  s=await store.saveProfile(s.revision,{...s.profiles[0],nickname:'甲'});assert.equal(s.profiles.length,2);assert.equal(store.load().profiles[0].nickname,'甲');
+});
+test('bag confirmation updates seen counts, is idempotent and preserves absent foods',async()=>{
+  const store=create();let s=await store.applyInventory(0,[{id:'tail',quantity:4},{id:'milk',quantity:30}],'first');
+  s=await store.applyInventory(s.revision,[{id:'milk',quantity:25}],'second');assert.equal(s.inventory.tail,4);assert.equal(s.inventory.milk,25);
+  const repeated=await store.applyInventory(s.revision,[{id:'milk',quantity:99}],'second');assert.equal(repeated.revision,s.revision);assert.equal(repeated.inventory.milk,25);
+  await assert.rejects(()=>store.applyInventory(s.revision,[{id:'milk',quantity:-1}]));
+});
+test('cooking consumes one plan, resets single-meal expansion and undo restores only meal state',async()=>{
+  const store=create();let s=await store.mutate(0,s=>{s.inventory={apple:14,tail:4};s.plans=[{id:'plan',recipeId:'FANCY_APPLE_CURRY',servings:2}];s.settings.actualPot=7;s.settings.skillBonus=27;});
+  const before=structuredClone(s);
+  const meal=planMeal(catalog,{inventory:s.inventory,recipeId:'FANCY_APPLE_CURRY',plans:s.plans,currentPlanId:'plan',settings:s.settings});
+  s=await store.confirmMeal(s.revision,meal);assert.equal(s.inventory.apple,7);assert.equal(s.plans[0].servings,1);assert.equal(s.settings.actualPot,null);assert.equal(s.settings.skillBonus,0);
+  s=await store.saveProfile(s.revision,{...example,nickname:'做饭后保存'});
+  s=await store.undoMeal(s.revision);assert.deepEqual(s.inventory,before.inventory);assert.deepEqual(s.plans,before.plans);assert.equal(s.settings.actualPot,7);assert.equal(s.settings.skillBonus,27);assert.equal(s.profiles.length,1);
+});
+test('stale meal calculation and changed inventory cannot overwrite newer state',async()=>{
+  const store=create();let s=await store.applyInventory(0,[{id:'apple',quantity:20}]);
+  const meal=planMeal(catalog,{inventory:s.inventory,recipeId:'FANCY_APPLE_CURRY',settings:{actualPot:7}}),revision=s.revision;
+  s=await store.applyInventory(revision,[{id:'apple',quantity:19}]);await assert.rejects(()=>store.confirmMeal(revision,meal),/更新/);
+  s=await store.confirmMeal(s.revision,meal);s=await store.applyInventory(s.revision,[{id:'apple',quantity:8}]);
+  await assert.rejects(()=>store.undoMeal(s.revision),/修改/);assert.equal(store.load().inventory.apple,8);
+});
+test('backup rejects invalid data before replacement and imported receipts are never trusted',async()=>{
+  const store=create();let s=await store.saveProfile(0,example);
+  const invalid=initialState();invalid.inventory.tail=-1;
+  assert.throws(()=>validateState(catalog,invalid));assert.throws(()=>store.importBackup(s.revision,invalid));assert.equal(store.load().profiles.length,1);
+  const backup=structuredClone(s);backup.meals=[{id:'forged'}];s=await store.importBackup(s.revision,backup);assert.deepEqual(s.meals,[]);
+  const duplicates=structuredClone(s);duplicates.profiles.push(duplicates.profiles[0]);assert.throws(()=>validateState(catalog,duplicates),/重复/);
+  const plans=structuredClone(s);plans.plans=[{id:'same',recipeId:'FANCY_APPLE_CURRY',servings:1},{id:'same',recipeId:'FANCY_APPLE_CURRY',servings:1}];assert.throws(()=>validateState(catalog,plans),/编号重复/);
+});
+test('storage failure and invalid JSON preserve original bytes without silently resetting data',async()=>{
+  const memory=new MemoryStorage(),store=new Store(catalog,memory);memory.setItem(store.key,'broken json');assert.throws(()=>store.load(),/不会自动重置/);assert.equal(memory.getItem(store.key),'broken json');
+  const broken=new Store(catalog,{getItem:()=>null,setItem:()=>{throw new Error('quota');}});await assert.rejects(()=>broken.saveProfile(0,example),/保存失败/);
+});

@@ -1,0 +1,12 @@
+# 眠岛研究所文档
+
+| 文档 | 内容 |
+| --- | --- |
+| [产品规划](PRODUCT-PLAN.md) | 已确认的功能、修改清单与待办 |
+| [界面规范](design-system.md) | 博客样式适配、游戏控件、布局与动效 |
+| [计算口径](calculation-model.md) | 评分、产出、队伍与食材规划的公式及边界 |
+| [开发说明](development.md) | 构建、源码职责、本地预览与数据更新 |
+| [验收记录](verification.md) | 自动测试、页面检查与未验证项 |
+| [活动日历规划](event-calendar.md) | 官方来源、AI 整理流程、未知活动与规则扩展 |
+
+第三方数据、素材和代码来源见仓库根目录的 [NOTICE](../NOTICE.md)，原始来源提交与校验值见 [data-inputs.json](data-inputs.json)。

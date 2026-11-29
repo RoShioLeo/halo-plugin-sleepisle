@@ -1,0 +1,59 @@
+import { normalizeName } from './core/catalog.js';
+const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const chevron='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
+const lockIcon='<svg class="field-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
+const check='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>';
+const art=item=>item.stats?'':item.image?'<img src="'+escape(item.image)+'" alt="" width="80" height="80" loading="lazy" decoding="async">':'<span class="choice-placeholder" aria-hidden="true">'+(item.symbol||'+')+'</span>';
+
+const metadata=item=>item.stats?'<span class="nature-stats">'+item.stats.map(x=>'<span class="nature-stat '+x.direction+'"><span>'+escape(x.label)+'</span>'+(x.direction==='neutral'?'':'<b aria-label="'+(x.direction==='up'?'提高':'降低')+'">'+(x.direction==='up'?'▲':'▼')+'</b>')+'</span>').join('')+'</span>':item.partnerMeta?'<small class="partner-choice-meta"><span>'+escape(item.partnerMeta.level)+'</span><span class="meta-divider"> · </span><span class="meta-species">'+escape(item.partnerMeta.name)+'</span></small>':item.hint?'<small>'+escape(item.hint)+'</small>':'';
+export class PicturePicker {
+  constructor(enrich) {
+    this.enrich=enrich;this.fields=new Map();this.active=null;
+    this.dialog=document.createElement('dialog');this.dialog.id='picturePicker';this.dialog.className='game-dialog picture-picker';
+    this.dialog.setAttribute('aria-labelledby','pickerTitle');
+    this.dialog.innerHTML='<header class="dialog-heading"><div><p class="eyebrow">SLEEPISLE COLLECTION</p><h2 id="pickerTitle">选择</h2></div><button type="button" class="dialog-close" aria-label="关闭选择">×</button></header><div class="picker-toolbar"><label class="picker-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input type="search" id="pickerSearch" aria-label="搜索候选" autocomplete="off" placeholder="搜索名称"></label><span id="pickerCount" class="metadata" aria-live="polite"></span></div><div class="picker-grid" id="pickerGrid"></div>';
+    document.body.append(this.dialog);
+    this.dialog.querySelector('.dialog-close').onclick=()=>this.dialog.close();
+    this.dialog.querySelector('#pickerSearch').oninput=()=>this.render();
+    this.dialog.querySelector('#pickerSearch').onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();const first=this.dialog.querySelector('[data-pick-index]:not(:disabled)');first?.click();}};
+    this.dialog.onclick=event=>{
+      if(event.target===this.dialog){const r=this.dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)this.dialog.close();}
+      const item=event.target.closest('[data-pick-index]');if(item)this.choose(Number(item.dataset.pickIndex));
+    };
+    this.dialog.onclose=()=>{const field=document.querySelector('[data-picker="'+this.active+'"]');if(field?.isConnected)field.focus();};
+    document.addEventListener('click',event=>{const target=event.target.closest('[data-picker]');if(target)this.open(target.dataset.picker);});
+  }
+  field(id,label,items,value,options={}) {
+    const choices=this.enrich(id,items),selected=choices.find(x=>String(x.id)===String(value));
+    this.fields.set(id,{id,label,items,value,options,choices});
+    if(options.hidden)return '<input type="hidden" data-choice-field="'+id+'" id="'+id+'" value="'+escape(value??'')+'">';
+    const item=selected||{name:options.empty||'点这里选择',symbol:'+'};
+    return '<div class="field choice-field" data-choice-field="'+id+'"><span class="field-label">'+escape(label)+(options.locked?lockIcon:'')+'</span><input type="hidden" id="'+id+'" value="'+escape(value??'')+'"><button type="button" class="picture-choice" data-picker="'+id+'" aria-haspopup="dialog" aria-label="'+escape(label+(options.locked?'（未解锁）':'')+'：'+item.name)+'">'+art(item)+'<span class="choice-copy"><strong>'+escape(item.name)+'</strong>'+metadata(item)+'</span>'+chevron+'</button></div>';
+  }
+  replace(id,items,value) {
+    const old=this.fields.get(id),node=document.querySelector('[data-choice-field="'+id+'"]');
+    if(old&&node)node.outerHTML=this.field(id,old.label,items,value,old.options);
+  }
+  refresh(id,value){const old=this.fields.get(id);if(old)this.replace(id,old.items,value);}
+  open(id) {
+    const spec=this.fields.get(id);if(!spec||document.body.dataset.busy==='true')return;
+    this.active=id;this.choices=this.enrich(id,spec.items);this.selected=document.getElementById(id)?.value??'';
+    document.getElementById('pickerTitle').textContent=spec.label;
+    const search=document.getElementById('pickerSearch');search.value='';search.placeholder=id==='species'?'搜索名称 / 图鉴编号':/Recipe/.test(id)?'搜索料理 / 所需食材':'搜索名称';
+    this.render();this.dialog.showModal();search.focus();
+  }
+  render() {
+    const q=normalizeName(document.getElementById('pickerSearch').value);
+    const visible=this.choices.map((item,index)=>({item,index})).filter(({item})=>!q||normalizeName([item.name,item.id,item.key,item.hint,item.search,...(item.aliases||[])].join(' ')).includes(q));
+    document.getElementById('pickerCount').textContent=visible.length+' 项';
+    document.getElementById('pickerGrid').innerHTML=visible.length?visible.map(({item,index})=>{
+      const selected=String(item.id)===String(this.selected),foods=item.foods||[];
+      return '<button type="button" class="picker-option '+(item.kind||'')+' '+(item.tone||'')+'" data-pick-index="'+index+'" aria-label="'+escape('选择 '+item.name)+'" aria-pressed="'+selected+'"'+(item.disabled?' disabled':'')+'>'+(selected?'<span class="picked-mark">'+check+'</span>':'')+art(item)+'<strong>'+escape(item.name)+'</strong>'+metadata(item)+(foods.length?'<span class="picker-foods">'+foods.map(x=>'<span><img src="'+escape(x.image)+'" alt="'+escape(x.name)+'" width="24" height="24"><b>'+x.quantity+'</b></span>').join('')+'</span>':'')+'</button>';
+    }).join(''):'<p class="picker-empty">没有找到匹配项，换个名称试试。</p>';
+  }
+  choose(index) {
+    const item=this.choices[index],spec=this.fields.get(this.active);if(!item||item.disabled||!spec)return;
+    this.dialog.close();this.replace(spec.id,spec.items,item.id);
+    document.getElementById(spec.id)?.dispatchEvent(new Event('change',{bubbles:true}));
+  }
+}

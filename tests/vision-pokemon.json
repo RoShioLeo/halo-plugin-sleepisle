@@ -1,0 +1,24 @@
+{
+  "kind": "pokemon",
+  "pokemon": {
+    "speciesName": "水箭龜",
+    "level": 40,
+    "mainSkillLevel": 3,
+    "nature": "頑皮",
+    "carryLimit": 33,
+    "frequencySeconds": 2160,
+    "subskills": [
+      {"slot": 1, "name": "食材機率提升M", "unlockLevel": 10, "locked": false},
+      {"slot": 2, "name": "幫忙速度S", "unlockLevel": 25, "locked": false},
+      {"slot": 3, "name": "幫忙速度M", "unlockLevel": 50, "locked": true},
+      {"slot": 4, "name": "技能機率提升M", "unlockLevel": 70, "locked": true},
+      {"slot": 5, "name": "持有上限提升L", "unlockLevel": 80, "locked": true}
+    ],
+    "ingredients": [
+      {"slot": 1, "name": "哞哞鮮奶", "quantity": 2, "unlockLevel": 1, "locked": false},
+      {"slot": 2, "name": "放鬆可可", "quantity": 3, "unlockLevel": 30, "locked": false},
+      {"slot": 3, "name": "放鬆可可", "quantity": 5, "unlockLevel": 60, "locked": true}
+    ]
+  },
+  "warnings": []
+}

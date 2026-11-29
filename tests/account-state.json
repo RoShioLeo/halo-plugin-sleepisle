@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "revision": 0,
+  "profiles": [],
+  "inventory": {},
+  "plans": [],
+  "minimum": {},
+  "currentTeam": [],
+  "settings": {
+    "basePot": 57,
+    "actualPot": null,
+    "skillBonus": 0,
+    "eventPotBonus": 0,
+    "sunday": false,
+    "goodCamp": false,
+    "areaBonus": 0,
+    "energyMultiplier": 1.8,
+    "collectionHours": 3,
+    "threshold": 80,
+    "recipeLevels": {}
+  },
+  "favorites": [],
+  "dishType": "curry",
+  "appliedImports": [],
+  "meals": []
+}

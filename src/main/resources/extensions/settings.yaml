@@ -1,0 +1,43 @@
+apiVersion: v1alpha1
+kind: Setting
+metadata:
+  name: lemonslice-sleepisle-settings
+spec:
+  forms:
+    - group: vision
+      label: 视觉 AI
+      formSchema:
+        - $formkit: switch
+          name: enabled
+          label: 启用截图识别
+          value: false
+        - $formkit: text
+          name: baseUrl
+          label: API 基础地址
+          help: 支持图像输入的 OpenAI 兼容 Chat Completions 接口，例如以 /v1 结尾的基础地址。
+          validation: url
+        - $formkit: text
+          name: model
+          label: 视觉模型
+          help: 填写服务提供方支持图像输入的模型名称。
+        - $formkit: password
+          name: apiKey
+          label: API 密钥
+          help: 仅由服务器调用，不下发到公开页面。调用费用由所配置的服务决定。
+        - $formkit: switch
+          name: jsonMode
+          label: 使用 JSON 输出模式
+          value: true
+          help: 若服务不支持 response_format，请关闭；返回内容仍必须是 JSON。
+        - $formkit: switch
+          name: allowAuthenticated
+          label: 允许已登录用户识别
+          value: false
+          help: 默认仅超级管理员可使用截图识别。手动录入和计算对访客开放。
+        - $formkit: number
+          name: hourlyLimit
+          label: 每位用户每小时识别上限
+          value: 10
+          min: 1
+          max: 100
+          validation: required|min:1|max:100

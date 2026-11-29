@@ -1,0 +1,610 @@
+{
+  "version": "20261128.2",
+  "recipes": {
+    "FANCY_APPLE_CURRY": {
+      "name": "特选苹果咖哩",
+      "traditional": "特選蘋果咖哩",
+      "english": "Fancy Apple Curry",
+      "order": 1001
+    },
+    "SIMPLE_CHOWDER": {
+      "name": "单纯白酱浓汤",
+      "traditional": "單純白醬濃湯",
+      "english": "Simple Chowder",
+      "order": 1010
+    },
+    "MILD_HONEY_CURRY": {
+      "name": "宝宝甜蜜咖哩",
+      "traditional": "寶寶甜蜜咖哩",
+      "english": "Mild Honey Curry",
+      "order": 1012
+    },
+    "BEANBURGER_CURRY": {
+      "name": "豆制肉排咖哩",
+      "traditional": "豆製肉排咖哩",
+      "english": "Beanburger Curry",
+      "order": 1011
+    },
+    "HEARTY_CHEESEBURGER_CURRY": {
+      "name": "吃饱饱起司肉排咖哩",
+      "traditional": "吃飽飽起司肉排咖哩",
+      "english": "Hearty Cheeseburger Curry",
+      "order": 1008
+    },
+    "DROUGHT_KATSU_CURRY": {
+      "name": "日照炸肉排咖哩",
+      "traditional": "日照炸肉排咖哩",
+      "english": "\"Drought\" Katsu Curry",
+      "order": 1014
+    },
+    "SOLAR_POWER_TOMATO_CURRY": {
+      "name": "太阳之力番茄咖哩",
+      "traditional": "太陽之力番茄咖哩",
+      "english": "\"Solar Power\" Tomato Curry",
+      "order": 1003
+    },
+    "MELTY_OMELETTE_CURRY": {
+      "name": "入口即化蛋卷咖哩",
+      "traditional": "入口即化蛋捲咖哩",
+      "english": "Melty Omelette Curry",
+      "order": 1015
+    },
+    "SOFT_POTATO_CHOWDER": {
+      "name": "窝心白酱浓汤",
+      "traditional": "窩心白醬濃湯",
+      "english": "Soft Potato Chowder",
+      "order": 1009
+    },
+    "BULK_UP_BEAN_CURRY": {
+      "name": "健美豆子咖哩",
+      "traditional": "健美豆子咖哩",
+      "english": "\"Bulk Up\" Bean Curry",
+      "order": 1016
+    },
+    "SPORE_MUSHROOM_CURRY": {
+      "name": "蘑菇孢子咖哩",
+      "traditional": "蘑菇孢子咖哩",
+      "english": "\"Spore\" Mushroom Curry",
+      "order": 1006
+    },
+    "EGG_BOMB_CURRY": {
+      "name": "亲子爱咖哩",
+      "traditional": "親子愛咖哩",
+      "english": "\"Egg Bomb\" Curry",
+      "order": 1007
+    },
+    "LIMBER_CORN_STEW": {
+      "name": "柔软玉米浓汤",
+      "traditional": "柔軟玉米濃湯",
+      "english": "\"Limber\" Corn Stew",
+      "order": 1017
+    },
+    "DIZZY_PUNCH_SPICY_CURRY": {
+      "name": "迷昏拳辣味咖哩",
+      "traditional": "迷昏拳辣味咖哩",
+      "english": "\"Dizzy Punch\" Spicy Curry",
+      "order": 1019
+    },
+    "SPICY_LEEK_CURRY": {
+      "name": "辣味葱劲十足咖哩",
+      "traditional": "辣味蔥勁十足咖哩",
+      "english": "Spicy Leek Curry",
+      "order": 1005
+    },
+    "NINJA_CURRY": {
+      "name": "忍者咖哩",
+      "traditional": "忍者咖哩",
+      "english": "Ninja Curry",
+      "order": 1013
+    },
+    "GRILLED_TAIL_CURRY": {
+      "name": "炙烧尾肉咖哩",
+      "traditional": "炙燒尾肉咖哩",
+      "english": "Grilled Tail Curry",
+      "order": 1002
+    },
+    "DREAM_EATER_BUTTER_CURRY": {
+      "name": "绝对睡眠奶油咖哩",
+      "traditional": "絕對睡眠奶油咖哩",
+      "english": "\"Dream Eater\" Butter Curry",
+      "order": 1004
+    },
+    "INFERNO_CORN_KEEMA_CURRY": {
+      "name": "炼狱玉米干咖哩",
+      "traditional": "煉獄玉米乾咖哩",
+      "english": "\"Inferno\" Corn Keema Curry",
+      "order": 1018
+    },
+    "HIDDEN_POWER_PERK_UP_STEW": {
+      "name": "觉醒力量浓汤",
+      "traditional": "覺醒力量濃湯",
+      "english": "\"Hidden Power\" Perk-Up Stew",
+      "order": 1020
+    },
+    "CUT_SUKIYAKI_CURRY": {
+      "name": "居合斩寿喜烧咖哩",
+      "traditional": "居合斬壽喜燒咖哩",
+      "english": "\"Cut\" Sukiyaki Curry",
+      "order": 1021
+    },
+    "ROLE_PLAY_PUMPKABOO_STEW": {
+      "name": "扮演南瓜精浓汤",
+      "traditional": "扮演南瓜精濃湯",
+      "english": "\"Role Play\" Pumpkaboo Stew",
+      "order": 1022
+    },
+    "OVERGROW_AVOCADO_GRATIN": {
+      "name": "茂盛焗烤酪梨",
+      "traditional": "茂盛焗烤酪梨",
+      "english": "\"Overgrow\" Avocado Gratin",
+      "order": 1023
+    },
+    "GREENGRASS_CURRY_BUN": {
+      "name": "萌绿咖哩面包",
+      "traditional": "萌綠咖哩麵包",
+      "english": "Greengrass Curry Bun",
+      "order": 1024
+    },
+    "BOUNCE_CURRY_UDON": {
+      "name": "弹跳咖哩乌龙面",
+      "traditional": "彈跳咖哩烏龍麵",
+      "english": "\"Bounce\" Curry Udon",
+      "order": 1025
+    },
+    "SEED_BOMB_NAAN_CURRY": {
+      "name": "种子炸弹烤饼咖哩",
+      "traditional": "種子炸彈烤餅咖哩",
+      "english": "\"Seed Bomb\" Naan and Curry",
+      "order": 1026
+    },
+    "FANCY_APPLE_SALAD": {
+      "name": "特选苹果沙拉",
+      "traditional": "特選蘋果沙拉",
+      "english": "Fancy Apple Salad",
+      "order": 2012
+    },
+    "BEAN_HAM_SALAD": {
+      "name": "豆制火腿沙拉",
+      "traditional": "豆製火腿沙拉",
+      "english": "Bean Ham Salad",
+      "order": 2007
+    },
+    "SNOOZY_TOMATO_SALAD": {
+      "name": "好眠番茄沙拉",
+      "traditional": "好眠番茄沙拉",
+      "english": "Snoozy Tomato Salad",
+      "order": 2008
+    },
+    "SNOW_CLOAK_CAESAR_SALAD": {
+      "name": "拨雪凯撒沙拉",
+      "traditional": "撥雪凱撒沙拉",
+      "english": "\"Snow Cloak\" Caesar Salad",
+      "order": 2003
+    },
+    "WATER_VEIL_TOFU_SALAD": {
+      "name": "湿润豆腐沙拉",
+      "traditional": "濕潤豆腐沙拉",
+      "english": "\"Water Veil\" Tofu Salad",
+      "order": 2005
+    },
+    "HEAT_WAVE_TOFU_SALAD": {
+      "name": "热风豆腐沙拉",
+      "traditional": "熱風豆腐沙拉",
+      "english": "\"Heat Wave\" Tofu Salad",
+      "order": 2016
+    },
+    "DAZZLING_APPLE_CHEESE_SALAD": {
+      "name": "迷人苹果起司沙拉",
+      "traditional": "迷人蘋果起司沙拉",
+      "english": "\"Dazzling\" Apple Cheese Salad",
+      "order": 2014
+    },
+    "FURY_ATTACK_CORN_SALAD": {
+      "name": "乱击玉米沙拉",
+      "traditional": "亂擊玉米沙拉",
+      "english": "\"Fury Attack\" Corn Salad",
+      "order": 2019
+    },
+    "MOOMOO_CAPRESE_SALAD": {
+      "name": "哞哞起司番茄沙拉",
+      "traditional": "哞哞起司番茄沙拉",
+      "english": "Moomoo Caprese Salad",
+      "order": 2009
+    },
+    "IMMUNITY_LEEK_SALAD": {
+      "name": "免疫葱花沙拉",
+      "traditional": "免疫蔥花沙拉",
+      "english": "\"Immunity\" Leek Salad",
+      "order": 2013
+    },
+    "SUPERPOWER_EXTREME_SALAD": {
+      "name": "蛮力豪迈沙拉",
+      "traditional": "蠻力豪邁沙拉",
+      "english": "\"Superpower\" Extreme Salad",
+      "order": 2006
+    },
+    "CONTRARY_CHOCOLATE_MEAT_SALAD": {
+      "name": "心情不定肉沙拉淋巧克力酱",
+      "traditional": "心情不定肉沙拉淋巧克力醬",
+      "english": "\"Contrary\" Chocolate Meat Salad",
+      "order": 2010
+    },
+    "GLUTTONY_POTATO_SALAD": {
+      "name": "贪吃鬼洋芋沙拉",
+      "traditional": "貪吃鬼洋芋沙拉",
+      "english": "\"Gluttony\" Potato Salad",
+      "order": 2004
+    },
+    "OVERHEAT_GINGER_SALAD": {
+      "name": "过热沙拉",
+      "traditional": "過熱沙拉",
+      "english": "\"Overheat\" Ginger Salad",
+      "order": 2011
+    },
+    "SPORE_MUSHROOM_SALAD": {
+      "name": "蘑菇孢子沙拉",
+      "traditional": "蘑菇孢子沙拉",
+      "english": "\"Spore\" Mushroom Salad",
+      "order": 2002
+    },
+    "CALM_MIND_FRUIT_SALAD": {
+      "name": "冥想香甜沙拉",
+      "traditional": "冥想香甜沙拉",
+      "english": "\"Calm Mind\" Fruit Salad",
+      "order": 2018
+    },
+    "SLOWPOKE_TAIL_PEPPER_SALAD": {
+      "name": "呆呆兽尾巴的胡椒沙拉",
+      "traditional": "呆呆獸尾巴的胡椒沙拉",
+      "english": "Slowpoke Tail Pepper Salad",
+      "order": 2001
+    },
+    "NINJA_SALAD": {
+      "name": "忍者沙拉",
+      "traditional": "忍者沙拉",
+      "english": "Ninja Salad",
+      "order": 2015
+    },
+    "CROSS_CHOP_SALAD": {
+      "name": "十字切碎丁沙拉",
+      "traditional": "十字切碎丁沙拉",
+      "english": "\"Cross Chop\" Salad",
+      "order": 2020
+    },
+    "GREENGRASS_SALAD": {
+      "name": "萌绿沙拉",
+      "traditional": "萌綠沙拉",
+      "english": "Greengrass Salad",
+      "order": 2017
+    },
+    "PETAL_BLIZZARD_LAYERED_SALAD": {
+      "name": "落英缤纷含羞草蛋沙拉",
+      "traditional": "落英繽紛含羞草蛋沙拉",
+      "english": "\"Petal Blizzard\" Layered Salad",
+      "order": 2022
+    },
+    "APPLE_ACID_YOGURT_DRESSED_SALAD": {
+      "name": "苹果酸优格沙拉",
+      "traditional": "蘋果酸優格沙拉",
+      "english": "\"Apple Acid\" Yogurt-Dressed Salad",
+      "order": 2023
+    },
+    "DEFIANT_COFFEE_DRESSED_SALAD": {
+      "name": "不服输咖啡沙拉",
+      "traditional": "不服輸咖啡沙拉",
+      "english": "\"Defiant\" Coffee-Dressed Salad",
+      "order": 2021
+    },
+    "LUSCIOUS_AVOCADO_SALAD": {
+      "name": "碎裂酪梨沙拉",
+      "traditional": "碎裂酪梨沙拉",
+      "english": "Luscious Avocado Salad",
+      "order": 2024
+    },
+    "BULLDOZE_GUACAMOLE_AND_CHIPS": {
+      "name": "重踏酪梨酱脆片",
+      "traditional": "重踏酪梨醬脆片",
+      "english": "\"Bulldoze\" Guacamole and Chips",
+      "order": 2025
+    },
+    "SCALD_CHUNKY_SALAD": {
+      "name": "大块满满热水沙拉",
+      "traditional": "大塊滿滿熱水沙拉",
+      "english": "\"Scald\" Chunky Salad",
+      "order": 2026
+    },
+    "GRASS_KNOT_SALAD_WRAP": {
+      "name": "打草结沙拉卷",
+      "traditional": "打草結沙拉捲",
+      "english": "\"Grass Knot\" Salad Wrap",
+      "order": 2027
+    },
+    "WARM_MOOMOO_MILK": {
+      "name": "哞哞热鲜奶",
+      "traditional": "哞哞熱鮮奶",
+      "english": "Warm Moomoo Milk",
+      "order": 3011
+    },
+    "FANCY_APPLE_JUICE": {
+      "name": "特选苹果汁",
+      "traditional": "特選蘋果汁",
+      "english": "Fancy Apple Juice",
+      "order": 3003
+    },
+    "CRAFT_SODA_POP": {
+      "name": "手制劲爽汽水",
+      "traditional": "手製勁爽汽水",
+      "english": "Craft Soda Pop",
+      "order": 3004
+    },
+    "LUCKY_CHANT_APPLE_PIE": {
+      "name": "祈愿苹果派",
+      "traditional": "祈願蘋果派",
+      "english": "\"Lucky Chant\" Apple Pie",
+      "order": 3008
+    },
+    "FLUFFY_SWEET_POTATOES": {
+      "name": "熟成甜薯烧",
+      "traditional": "熟成甜薯燒",
+      "english": "\"Fluffy\" Sweet Potatoes",
+      "order": 3001
+    },
+    "EMBER_GINGER_TEA": {
+      "name": "火花姜茶",
+      "traditional": "火花薑茶",
+      "english": "\"Ember\" Ginger Tea",
+      "order": 3005
+    },
+    "CLOUD_NINE_SOY_CAKE": {
+      "name": "轻装豆香蛋糕",
+      "traditional": "輕裝豆香蛋糕",
+      "english": "\"Cloud Nine\" Soy Cake",
+      "order": 3012
+    },
+    "STALWART_VEGETABLE_JUICE": {
+      "name": "我行我素蔬菜汁",
+      "traditional": "我行我素蔬菜汁",
+      "english": "\"Stalwart\" Vegetable Juice",
+      "order": 3014
+    },
+    "BIG_MALASADA": {
+      "name": "大马拉萨达",
+      "traditional": "大馬拉薩達",
+      "english": "Big Malasada",
+      "order": 3015
+    },
+    "HUSTLE_PROTEIN_SMOOTHIE": {
+      "name": "活力蛋白饮",
+      "traditional": "活力蛋白飲",
+      "english": "\"Hustle\" Protein Smoothie",
+      "order": 3013
+    },
+    "HUGE_POWER_SOY_DONUTS": {
+      "name": "大力士豆香甜甜圈",
+      "traditional": "大力士豆香甜甜圈",
+      "english": "\"Huge Power\" Soy Donuts",
+      "order": 3016
+    },
+    "SWEET_SCENT_CHOCOLATE_CAKE": {
+      "name": "甜甜香气巧克力蛋糕",
+      "traditional": "甜甜香氣巧克力蛋糕",
+      "english": "\"Sweet Scent\" Chocolate Cake",
+      "order": 3010
+    },
+    "PETAL_DANCE_CHOCOLATE_TART": {
+      "name": "花瓣舞巧克力塔",
+      "traditional": "花瓣舞巧克力塔",
+      "english": "\"Petal Dance\" Chocolate Tart",
+      "order": 3019
+    },
+    "LOVELY_KISS_SMOOTHIE": {
+      "name": "恶魔之吻水果牛奶",
+      "traditional": "惡魔之吻水果牛奶",
+      "english": "\"Lovely Kiss\" Smoothie",
+      "order": 3007
+    },
+    "STEADFAST_GINGER_COOKIES": {
+      "name": "不屈姜饼",
+      "traditional": "不屈薑餅",
+      "english": "\"Steadfast\" Ginger Cookies",
+      "order": 3002
+    },
+    "NEROLIS_RESTORATIVE_TEA": {
+      "name": "橙梦的排毒茶",
+      "traditional": "橙夢的排毒茶",
+      "english": "Neroli's Restorative Tea",
+      "order": 3009
+    },
+    "EXPLOSION_POPCORN": {
+      "name": "大爆炸爆米花",
+      "traditional": "大爆炸爆米花",
+      "english": "\"Explosion\" Popcorn",
+      "order": 3017
+    },
+    "EARLY_BIRD_COFFEE_JELLY": {
+      "name": "早起咖啡冻",
+      "traditional": "早起咖啡凍",
+      "english": "\"Early Bird\" Coffee Jelly",
+      "order": 3021
+    },
+    "MOLD_BREAKER_CORN_TIRAMISU": {
+      "name": "破格玉米香提拉米苏",
+      "traditional": "破格玉米香提拉米蘇",
+      "english": "\"Mold Breaker\" Corn Tiramisu",
+      "order": 3023
+    },
+    "JIGGLYPUFFS_FRUITY_FLAN": {
+      "name": "胖丁百汇布丁",
+      "traditional": "胖丁百匯布丁",
+      "english": "Jigglypuff's Fruity Flan",
+      "order": 3006
+    },
+    "TEATIME_CORN_SCONES": {
+      "name": "茶会玉米司康",
+      "traditional": "茶會玉米司康",
+      "english": "\"Teatime\" Corn Scones",
+      "order": 3018
+    },
+    "FLOWER_GIFT_MACARONS": {
+      "name": "花之礼马卡龙",
+      "traditional": "花之禮馬卡龍",
+      "english": "\"Flower Gift\" Macarons",
+      "order": 3020
+    },
+    "ZING_ZAP_SPICED_COLA": {
+      "name": "电光香料可乐",
+      "traditional": "電光香料可樂",
+      "english": "\"Zing Zap\" Spiced Cola",
+      "order": 3022
+    },
+    "CLODSIRE_ECLAIR": {
+      "name": "土王闪电泡芙",
+      "traditional": "土王閃電泡芙",
+      "english": "Clodsire Éclair",
+      "order": 3024
+    },
+    "HONEY_GATHER_CHOCOLATE_WAFFLES": {
+      "name": "采蜜巧克力格子松饼",
+      "traditional": "採蜜巧克力格子鬆餅",
+      "english": "\"Honey Gather\" Chocolate Waffles",
+      "order": 3027
+    },
+    "SCARY_FACE_PANCAKES": {
+      "name": "心跳加速鬼面松饼",
+      "traditional": "心跳加速鬼面鬆餅",
+      "english": "\"Scary Face\" Pancakes",
+      "order": 3025
+    },
+    "LEAF_TORNADO_SMOOTHIE": {
+      "name": "青草搅拌器冰沙",
+      "traditional": "青草攪拌器冰沙",
+      "english": "\"Leaf Tornado\" Smoothie",
+      "order": 3026
+    },
+    "SLOWPOKE_TAIL_ROLL_CAKE": {
+      "name": "美味尾巴蛋糕卷",
+      "traditional": "美味尾巴蛋糕捲",
+      "english": "Slowpoke Tail Roll Cake",
+      "order": 3028
+    }
+  },
+  "islands": [
+    {
+      "id": "greengrass",
+      "name": "萌绿之岛",
+      "berries": [],
+      "random": true,
+      "image": "img/island/greengrass.png"
+    },
+    {
+      "id": "cyan",
+      "name": "天青沙滩",
+      "berries": [
+        "oran",
+        "pamtre",
+        "pecha"
+      ],
+      "image": "img/island/cyan.png"
+    },
+    {
+      "id": "taupe",
+      "name": "灰褐洞窟",
+      "berries": [
+        "figy",
+        "leppa",
+        "sitrus"
+      ],
+      "image": "img/island/taupe.png"
+    },
+    {
+      "id": "snowdrop",
+      "name": "白花雪原",
+      "berries": [
+        "rawst",
+        "persim",
+        "wiki"
+      ],
+      "image": "img/island/snowdrop.png"
+    },
+    {
+      "id": "lapis",
+      "name": "宝蓝湖畔",
+      "berries": [
+        "durin",
+        "mago",
+        "cheri"
+      ],
+      "image": "img/island/lapis.png"
+    },
+    {
+      "id": "powerplant",
+      "name": "黄金旧发电厂",
+      "berries": [
+        "grepa",
+        "bluk",
+        "belue"
+      ],
+      "image": "img/island/powerplant.png"
+    },
+    {
+      "id": "amber",
+      "name": "琥褐溪谷",
+      "berries": [
+        "chesto",
+        "lum",
+        "yache"
+      ],
+      "image": "img/island/amber.png"
+    },
+    {
+      "id": "greengrass-ex",
+      "name": "萌绿之岛 EX",
+      "berries": [],
+      "random": true,
+      "expert": true,
+      "mainOptions": [],
+      "effects": {
+        "mainSpeed": 0.9,
+        "offSpeed": 1.15,
+        "carry": 0
+      },
+      "image": "img/island/greengrass.png"
+    },
+    {
+      "id": "cyan-ex",
+      "name": "天青沙滩 EX",
+      "berries": [],
+      "random": true,
+      "expert": true,
+      "mainOptions": [
+        "oran",
+        "pamtre",
+        "pecha"
+      ],
+      "effects": {
+        "mainSpeed": 0.8,
+        "offSpeed": 1.35,
+        "carry": 5
+      },
+      "image": "img/island/cyan.png"
+    }
+  ],
+  "sources": {
+    "names": {
+      "url": "https://wiki.52poke.com/zh-hant/料理（Pokémon_Sleep）",
+      "kind": "Game Traditional Chinese names and recipe numbers, transcribed by the community",
+      "sha256": "b9b6c9078fd33672fea030cfa29c7720639b6649d23091cbb3dbd164aa3d49e8"
+    },
+    "conversion": {
+      "tool": "GlyphLens",
+      "dictionary": "1.0.0",
+      "kind": "Character conversion; original Traditional names retained"
+    },
+    "fields": {
+      "url": "https://github.com/nitoyon/pokesleep-tool/blob/660dcbdcfe848bde02cd6ee1f7f162cc264401f3/src/data/fields.ts"
+    },
+    "expert": {
+      "url": "https://github.com/nerolis-lab/nerolis-lab/tree/fe88bbbe96a35c8b97d200704e0a68f3f88ed76a/common/src/events/events"
+    }
+  }
+}

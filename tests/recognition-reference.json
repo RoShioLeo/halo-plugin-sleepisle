@@ -1,0 +1,190 @@
+{
+  "schemaVersion": 1,
+  "purpose": "用户截图的人工标注基准；用于结构化校验回归测试，不代表真实视觉模型的像素识别准确率已经验收。",
+  "ingredientBag": {
+    "sourceFileName": "codex-clipboard-2cf92a64-bd40-4c06-a61f-2b4792be43c1.jpg",
+    "language": "zh-Hant",
+    "reportedUsed": 245,
+    "reportedCapacity": 360,
+    "visibleEntries": [
+      {
+        "id": "leek",
+        "rawName": "粗枝大蔥",
+        "quantity": 5
+      },
+      {
+        "id": "egg",
+        "rawName": "特選蛋",
+        "quantity": 5
+      },
+      {
+        "id": "apple",
+        "rawName": "特選蘋果",
+        "quantity": 25
+      },
+      {
+        "id": "herb",
+        "rawName": "火辣香草",
+        "quantity": 11
+      },
+      {
+        "id": "sausage",
+        "rawName": "豆製肉",
+        "quantity": 22
+      },
+      {
+        "id": "milk",
+        "rawName": "哞哞鮮奶",
+        "quantity": 30
+      },
+      {
+        "id": "honey",
+        "rawName": "甜甜蜜",
+        "quantity": 10
+      },
+      {
+        "id": "oil",
+        "rawName": "純粹油",
+        "quantity": 38
+      },
+      {
+        "id": "ginger",
+        "rawName": "暖暖薑",
+        "quantity": 51
+      },
+      {
+        "id": "cacao",
+        "rawName": "放鬆可可",
+        "quantity": 44
+      },
+      {
+        "id": "tail",
+        "rawName": "美味尾巴",
+        "quantity": 4
+      }
+    ],
+    "visibleQuantitySum": 245,
+    "sumMatchesReportedUsed": true,
+    "notes": [
+      "245 为已持有食材总数，360 为背包容量，不能作为任一食材数量。",
+      "名称位于图标下方，数量位于同一格图标附近，按格子位置配对。",
+      "苹果数量附近有触摸提示圈；总数校验用于辅助核对，不据此臆造看不清的数字。",
+      "默认仅更新已确认食材；未出现的食材仍不自动清零。"
+    ]
+  },
+  "pokemonDetailBottom": {
+    "sourceFileName": "codex-clipboard-5875cce7-6a54-4ca5-9acf-b5f45e9e0b06.jpg",
+    "language": "zh-Hant",
+    "observed": {
+      "speciesName": "水箭龜",
+      "currentLevel": 40,
+      "displayedSp": 2090,
+      "currentCarryLimit": 33,
+      "mainSkill": {
+        "rawName": "食材獲取S",
+        "level": 3,
+        "displayedRandomIngredientAmount": 11
+      },
+      "nature": {
+        "rawName": "頑皮",
+        "upLabel": "幫忙速度",
+        "downLabel": "主技能發動機率"
+      },
+      "subskills": [
+        {
+          "slot": 1,
+          "rawName": "食材機率提升M",
+          "displayedUnlockLevel": null,
+          "active": true
+        },
+        {
+          "slot": 2,
+          "rawName": "幫忙速度S",
+          "displayedUnlockLevel": null,
+          "active": true
+        },
+        {
+          "slot": 3,
+          "rawName": "幫忙速度M",
+          "displayedUnlockLevel": 50,
+          "active": false
+        },
+        {
+          "slot": 4,
+          "rawName": "技能機率提升M",
+          "displayedUnlockLevel": 70,
+          "active": false
+        },
+        {
+          "slot": 5,
+          "rawName": "持有上限提升L",
+          "displayedUnlockLevel": 80,
+          "active": false
+        }
+      ],
+      "ingredientCombination": null
+    },
+    "catalogMapping": {
+      "species": "BLASTOISE",
+      "pokedexNumber": 9,
+      "specialty": "Ingredients",
+      "nature": "Naughty",
+      "subskillUnlockLevels": [
+        10,
+        25,
+        50,
+        70,
+        80
+      ],
+      "subskillNames": [
+        "Ingredient Finder M",
+        "Helping Speed S",
+        "Helping Speed M",
+        "Skill Trigger M",
+        "Inventory Up L"
+      ],
+      "mappingNote": "种类与专长、性格别名、前两槽解锁等级来自图鉴和规则映射，不冒充截图中的显式文字。"
+    },
+    "notes": [
+      "从顶部浮动条读取水箭龟 Lv.40；主技能 Lv.3 和未解锁副技能等级不能误当成当前等级。",
+      "主技能食材獲取S与副技能食材機率提升M是不同字段。",
+      "当前只计前两项副技能；Lv.50、70、80 的锁定项保留给未来预览。",
+      "食材组合未出现在截图中，保留未知，不从物种可能食材推断个体路线。",
+      "相遇日期、地点等与本次鉴定无关的字段不纳入本参考记录。"
+    ]
+  },
+  "pokemonDetailComplete": {
+    "sourceFileName": "codex-clipboard-94bed906-e211-4f92-ae00-19f61636970a.jpg",
+    "language": "zh-Hant",
+    "speciesName": "水箭龜",
+    "currentLevel": 40,
+    "displayedSp": 2090,
+    "currentCarryLimit": 33,
+    "frequencySeconds": 2160,
+    "ingredientCombination": "ABB",
+    "ingredients": [
+      {
+        "slot": 1,
+        "id": "milk",
+        "quantity": 2,
+        "unlockLevel": 1,
+        "locked": false
+      },
+      {
+        "slot": 2,
+        "id": "cacao",
+        "quantity": 3,
+        "unlockLevel": 30,
+        "locked": false
+      },
+      {
+        "slot": 3,
+        "id": "cacao",
+        "quantity": 5,
+        "unlockLevel": 60,
+        "locked": true
+      }
+    ],
+    "note": "同一个体其余主副技能与性格参见底部截图标注；完整字段的模型返回格式样例见 tests/vision-pokemon.json。"
+  }
+}

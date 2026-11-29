@@ -1,0 +1,77 @@
+[
+  {
+    "file": "Berry.ts",
+    "normalization": "LF; one final newline",
+    "sha256": "0f2255a2f25dcaa81fc43c61c20c5ad1da97417b7af9190592b26191318be6a0"
+  },
+  {
+    "file": "MainSkill.ts",
+    "normalization": "LF; one final newline",
+    "sha256": "bc5e48907c44f368caedb4a03781d06a05bf01e779e2be8f560729e3e36ef17f"
+  },
+  {
+    "file": "Nature.ts",
+    "normalization": "LF; one final newline",
+    "sha256": "7b7bd534bcf2fe24d594bdd2ad6f192b2b017d1b11d30ef62f0d978d6d240a14"
+  },
+  {
+    "file": "curry.ts",
+    "normalization": "LF; one final newline",
+    "sha256": "0d19a663f2f7b65afbc54ff680e022409f5e2c75f47ee46c4f4ae8206f577a85"
+  },
+  {
+    "file": "dessert.ts",
+    "normalization": "LF; one final newline",
+    "sha256": "a15ad76c5ad159b05f17246611c4bce2da83809e95c2861ffded7de487c311b0"
+  },
+  {
+    "file": "ingredients.ts",
+    "normalization": "LF; one final newline",
+    "sha256": "98c90a29f5259a84ab7ac92e5b727b77498926bad9efbba4cff9e109528e9f4c"
+  },
+  {
+    "file": "pokemon.json",
+    "normalization": "LF; one final newline",
+    "sha256": "c0b7fba9e707f0d5914f3231ff3594920db256807ae4d38ea0e0bccdc42cd17e"
+  },
+  {
+    "file": "recipe-utils.ts",
+    "normalization": "LF; one final newline",
+    "sha256": "2d76efd703a590f982d1fe7427bba68c5854f0380de9cfc7c42151c45799a578"
+  },
+  {
+    "file": "salad.ts",
+    "normalization": "LF; one final newline",
+    "sha256": "102a9c3f5e38830bf1c9e0704b75ae27a38c86d830942d3a4b994e418e5562be"
+  },
+  {
+    "file": "tw-data.json",
+    "normalization": "LF; one final newline",
+    "sha256": "c75908e295aebcaf7861811cffc63ee7b026ce1cdbe198d7a59e1779395461de"
+  },
+  {
+    "file": "tw-pokemon.json",
+    "normalization": "LF; one final newline",
+    "sha256": "f6a246ced1e03e045e1deaf890154ad4aec942667352966d9d0531d3dbd0c567"
+  },
+  {
+    "file": "tw-skills.json",
+    "normalization": "LF; one final newline",
+    "sha256": "47489ffad0134844b4021816dd0c38ef5af3262cc77e3cffce80747f578368d9"
+  },
+  {
+    "file": "zh-data.json",
+    "normalization": "LF; one final newline",
+    "sha256": "cb785567fc94db41ad9599f28dd71c99772716ce493b228037316de58b423254"
+  },
+  {
+    "file": "zh-pokemon.json",
+    "normalization": "LF; one final newline",
+    "sha256": "9c73a65bc7d03d22220c764f0bd85fc46c2238c9dfe653aff100b4a5abd44d30"
+  },
+  {
+    "file": "zh-skills.json",
+    "normalization": "LF; one final newline",
+    "sha256": "f65ce051865cd69bc5bd5443209c0dcfc0d9641040257b61bda1e4d8040d80a9"
+  }
+]

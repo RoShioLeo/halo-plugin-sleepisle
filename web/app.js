@@ -1,0 +1,574 @@
+import { Catalog, UNLOCKS, INGREDIENT_UNLOCKS, normalizeName } from './core/catalog.js';
+import { grade, production,profileAtLevel } from './core/math.js';
+import { DISH_TYPES, getRecipe, mixedRecipe, potCapacity, planMeal, bestMeal } from './core/food.js';
+import { Store, validateState } from './core/storage.js';
+import { AccountStore,AccountTransport } from './core/account.js';
+import { normalizeBag, normalizePokemon, confirmedBagItems } from './core/recognition.js';
+import { PicturePicker } from './picker.js';
+import { createGameViews } from './game-view.js';
+import { createWeekViews } from './week-view.js';
+import { ISLANDS,islandById,switchIsland,rememberIsland,weekKey,weekNeedsUpdate,currentForecast,forecastSettings,projectedInventory,waitForIngredients,potExpansionPresets } from './core/week.js';
+
+const $=id=>document.getElementById(id);
+const e=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(n,d=0)=>n==null?'—':Number(n).toLocaleString('zh-CN',{maximumFractionDigits:d});
+const option=(value,label,selected)=>'<option value="'+e(value)+'"'+(String(value)===String(selected)?' selected':'')+'>'+e(label)+'</option>';
+const select=(id,label,items,value,options={})=>picturePicker.field(id,label,items,value,options);
+const input=(id,label,value,extra='')=>'<label class="field">'+e(label)+'<input id="'+id+'" value="'+e(value)+'" '+extra+'></label>';
+const countInput=(id,label,value,min=0,max=9999,extra='')=>'<span class="number-stepper"><button type="button" data-step="'+id+'" data-direction="-1" aria-label="减少'+e(label)+'">−</button><input id="'+id+'" aria-label="'+e(label)+'" value="'+e(value)+'" type="number" min="'+min+'" max="'+max+'" '+extra+'><button type="button" data-step="'+id+'" data-direction="1" aria-label="增加'+e(label)+'">+</button></span>';
+const number=(id,label,value,min=0,max=9999,extra='',hint='')=>'<label class="field">'+(hint?'<span class="field-caption">'+e(label)+help(hint)+'</span>':e(label))+countInput(id,label,value,min,max,extra)+'</label>';
+const checkbox=(id,label,checked)=>'<label class="checkbox"><input type="checkbox" id="'+id+'"'+(checked?' checked':'')+'>'+e(label)+'</label>';
+const button=(action,label,cls='',extra='')=>'<button type="button" data-action="'+action+'" class="'+cls+'" '+extra+'>'+e(label)+'</button>';
+const notice=(messages,error=false)=>messages?.length?'<div class="notice'+(error?' error':'')+'"><ul>'+messages.map(x=>'<li>'+e(x)+'</li>').join('')+'</ul></div>':'';
+let helpSequence=0;
+const infoIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 10.5V17"/><circle cx="12" cy="7" r="1" fill="currentColor" stroke="none"/></svg>';
+const help=(text,label='查看说明')=>{const id='help-'+(++helpSequence);return '<span class="inline-help" tabindex="0" role="img" aria-label="'+e(label)+'" aria-describedby="'+id+'">'+infoIcon+'<span class="help-popup" popover="manual" role="tooltip" id="'+id+'">'+e(text)+'</span></span>';};
+let activeHelp=null;
+function hideHelp(){const popup=activeHelp?.querySelector('.help-popup');if(popup?.isConnected&&popup.matches(':popover-open'))popup.hidePopover();activeHelp=null;}
+function showHelp(trigger){
+  if(activeHelp!==trigger)hideHelp();activeHelp=trigger;
+  const popup=trigger.querySelector('.help-popup');if(!popup.matches(':popover-open'))popup.showPopover();
+  const anchor=trigger.getBoundingClientRect(),box=popup.getBoundingClientRect(),width=document.documentElement.clientWidth;
+  popup.style.left=Math.max(16,Math.min(anchor.left,width-box.width-16))+'px';
+  popup.style.top=(anchor.bottom+8+box.height<=innerHeight-16?anchor.bottom+8:Math.max(16,anchor.top-box.height-8))+'px';
+}
+document.addEventListener('pointerover',event=>{const trigger=event.target.closest('.inline-help');if(trigger&&!trigger.contains(event.relatedTarget))showHelp(trigger);});
+document.addEventListener('pointerout',event=>{const trigger=event.target.closest('.inline-help');if(trigger&&!trigger.contains(event.relatedTarget)&&!trigger.matches(':focus'))hideHelp();});
+document.addEventListener('focusin',event=>{if(event.target.matches('.inline-help'))showHelp(event.target);});
+document.addEventListener('focusout',event=>{if(event.target.matches('.inline-help')&&!event.target.matches(':hover'))hideHelp();});
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&activeHelp){hideHelp();event.preventDefault();}});
+document.addEventListener('scroll',()=>{if(activeHelp?.isConnected)showHelp(activeHelp);else hideHelp();},true);
+window.addEventListener('resize',()=>{if(activeHelp?.isConnected)showHelp(activeHelp);});
+function archiveStatusContent(local,name=''){
+  const shape=local?'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/>':'<path d="M6 18h11a4 4 0 0 0 .3-8A6 6 0 0 0 6 8a5 5 0 0 0 0 10Z"/><path d="m9 13 2 2 4-4"/>';
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+shape+'</svg><span class="archive-label">'+e(local?'本机存档':'账号存档 · '+name)+'</span>'+help(local?'资料保存在当前浏览器。登录后可主动导入账号，在其他设备继续使用。':'资料保存在当前博客账号，可在其他设备登录后读取。','存档说明');
+}
+let catalog,store,state,page='judge',draft,evalLevel=30,judged=false,meal=null,mealRevision=null;
+let aiStatus={canRecognize:false},recognition=null,recognitionId=null,files=[],imageUrls=[],busy=false;
+let teamResult=null,teamWorker=null,locked=new Set();
+let guestStore,picturePicker,gameViews,weekViews,actionPending=false;
+let islandAutoTimer=null;
+const foodDraft={type:'',mealRecipe:'auto',recipeLevel:1,currentPlanId:'',avoidOtherRecipes:true,hours:0};let teamTarget='',teamType='';
+const dialogSnapshots=new WeakMap();
+const species=()=>[...catalog.pokemon.values()];
+const ingredients=()=>[...catalog.ingredients.values()];
+const profileName=p=>p.nickname||catalog.pokemon.get(p.speciesId)?.name||'未知';
+const skillName=id=>catalog.subskills.get(id)?.name||'未确认';
+const speciesLabel=s=>s.name+' · '+({Berries:'树果',Ingredients:'食材',Skills:'技能',All:'复合'}[s.specialty]||s.specialty)+(s.available?'':'（参数待补）');
+function status(message,error=false){
+  $('status').textContent=message;$('status').dataset.error=String(error);
+  const dialog=[...document.querySelectorAll('dialog[open]')].at(-1);
+  if(dialog&&dialog.id!=='picturePicker'){
+    let feedback=dialog.querySelector('.dialog-status');
+    if(!feedback){feedback=document.createElement('p');feedback.className='dialog-status';feedback.setAttribute('role','status');dialog.querySelector('.dialog-heading').after(feedback);}
+    feedback.textContent=message;feedback.dataset.error=String(error);
+  }
+}
+async function perform(work){
+  if(actionPending)return;
+  actionPending=true;document.body.dataset.busy='true';$('content').setAttribute('aria-busy','true');
+  const controls=[...document.querySelectorAll('button,input,select,textarea')].map(el=>({el,disabled:el.disabled}));
+  controls.forEach(({el})=>el.disabled=true);
+  try{return await work();}
+  finally{
+    controls.forEach(({el,disabled})=>{if(el.isConnected)el.disabled=disabled;});
+    actionPending=false;delete document.body.dataset.busy;$('content').removeAttribute('aria-busy');
+  }
+}
+function image(path,alt='',cls='compact-img'){
+  return path?'<img class="'+cls+'" src="'+e(path)+'?v='+e(catalog.data.version)+'" alt="'+e(alt)+'" loading="lazy">':'';
+}
+function monImage(p,cls='compact-img'){const s=catalog.pokemon.get(p.speciesId);return image(p.shiny?s.shinyImage||s.image:s.image,s.name,cls);}
+function foodName(id){const x=catalog.ingredients.get(id);return '<span class="ingredient-name">'+image(x.image,x.name,'')+e(x.name)+'</span>';}
+const val=id=>$(id)?.value;
+const nullable=id=>val(id)===''||val(id)==null?null:Number(val(id));
+const blank={id:'',name:'未确认'};
+function readProfile(overrideSpecies=null) {
+  if(!$('species'))return draft;
+  return catalog.profile({id:draft?.id,speciesId:overrideSpecies||val('species'),nickname:val('nickname'),level:nullable('level'),
+    nature:val('nature')||null,skillLevel:nullable('skillLevel'),carry:nullable('carry'),
+    observedFrequency:nullable('observedFrequency'),ribbon:nullable('ribbon')||0,shiny:$('shiny').checked,
+    subskills:UNLOCKS.map((_,i)=>val('sub'+i)||null),ingredients:INGREDIENT_UNLOCKS.map((_,i)=>val('ing'+i)||null),
+    eligible:draft?.eligible!==false,notes:draft?.notes||''});
+}
+function profileForm(){return gameViews.profile();}
+function productionView(p,level) {
+  const projected=profileAtLevel(catalog,p,level),r=production(catalog,projected,state.settings);
+  if(!r.available)return notice(['Lv.'+level+' 日均预估待补齐：'+r.missing.join('、')]);
+  return '<h3>Lv.'+level+' 日均估算 '+help('平均帮忙倍率 '+fmt(state.settings.energyMultiplier,2)+'；白天每 '+fmt(state.settings.collectionHours,1)+' 小时收取，夜间按 8.5 小时不收取估算。'+(level!==p.level?'预览按目标等级解锁食材与副技能；面板携带量和主技能等级按副技能差额调整，不假设进化或种子投入。':''))+'</h3>'+
+    '<div class="metrics"><div class="metric"><strong>'+fmt(r.rates.frequency)+'</strong><span>面板间隔 / 秒</span></div><div class="metric"><strong>'+fmt(r.triggers,2)+'</strong><span>预计技能次数 / 日</span></div><div class="metric"><strong>'+fmt(r.berries,1)+'</strong><span>预计树果 / 日</span></div></div>'+
+    '<div class="table-wrap"><table><thead><tr><th>普通帮忙食材</th><th>预计数量 / 日</th></tr></thead><tbody>'+Object.entries(r.ingredients).map(([id,n])=>'<tr><td>'+foodName(id)+'</td><td>'+fmt(n,1)+'</td></tr>').join('')+'</tbody></table></div>'+
+    '<p class="metadata">'+e(r.effect.name)+' · Lv.'+projected.skillLevel+' · '+(r.effect.amount==null?'特殊效果':fmt(r.effect.amount,1))+' / 次 '+help('日均估算不保证每餐前收齐；暂未折算的特殊技能会单独提示。')+'</p>'+notice(r.warning?[r.warning]:[]);
+}
+function gradeView() {
+  if(!judged)return '<div class="game-result-empty"><h2>评分</h2><span class="score-placeholder">—</span></div>';
+  const g=grade(catalog,draft,evalLevel,state.settings.threshold);
+  let html='<h2>评分 '+help('100 表示同种、同等级、同条件下合法配置的最高效率，不是捕获百分位。食材路线与技能等级另看。')+'</h2><div class="grade-list">'+[draft.level,30,60,70,80].filter((x,i,a)=>x&&a.indexOf(x)===i).map(n=>button('eval','Lv.'+n,'','data-level="'+n+'" aria-pressed="'+(n===evalLevel)+'"')).join('')+'</div>';
+  if(!g.available)return html+notice(g.missing,true);
+  html+='<div class="score-row"><div class="score">'+fmt(g.score,1)+'<small>/ 100</small></div><div><strong>'+e(g.recommendation)+(g.notes.length?' '+help(g.notes.join('；'),'留用说明'):'')+'</strong><p class="muted metadata">留用线 '+state.settings.threshold+' · 同种同条件效率达成率</p></div></div>'+
+    '<div class="metrics">'+Object.entries({berry:'树果效率',ingredient:'食材效率',skill:'技能效率'}).map(([id,label])=>'<div class="metric"><strong>'+fmt(g.scores[id],1)+'</strong><span>'+label+'</span></div>').join('')+'</div>'+
+    productionView(draft,evalLevel);
+  return html;
+}
+function renderJudge(slide=false){$('content').innerHTML='<div class="split game-split">'+profileForm()+'<section class="game-panel result-panel">'+gradeView()+'</section></div>';syncSegment('.grade-list',slide);}
+function capacityForm() {
+  const settings=state.settings,levels=potExpansionPresets(catalog,state);
+  return '<div class="pot-controls"><div class="pot-topline">'+number('basePot','基础锅容量',settings.basePot,1,1000)+'<strong id="potPreview">'+potCapacity(settings).total+' 个锅位</strong></div><div class="pot-expansion"><div class="section-caption"><h3>已生效扩锅</h3>'+help('快捷档位按本周队伍当前主技能等级生成。只登记已触发的扩容，每点一次累计一次，最多 +200；也可直接填写实际扩容量。')+'</div>'+number('skillBonus','扩容量',settings.skillBonus,0,200)+'<div class="pot-presets">'+levels.map(n=>'<button type="button" data-pot-add="'+n+'">+'+n+'</button>').join('')+'<button type="button" data-pot-reset>清零</button></div></div><div class="pot-flags"><label class="icon-toggle" title="周日"><input type="checkbox" id="sunday"'+(settings.sunday?' checked':'')+'>'+image('img/sunday.svg','','')+'<span>周日</span></label><label class="icon-toggle" title="好营地券"><input type="checkbox" id="goodCamp"'+(settings.goodCamp?' checked':'')+'>'+image('img/misc/camp.png','','')+'<span>好营地券</span></label></div><details class="plain"><summary>额外设置</summary><div class="field-grid">'+number('actualPot','游戏显示总容量',settings.actualPot,1,2000,'','填写游戏显示的总容量后，以该数值为准。修改基础容量、扩锅或图标开关会切回自动计算。')+number('eventPotBonus','活动额外容量',settings.eventPotBonus,0,1000)+'</div>'+'</details></div>';
+}
+function recipeChoices(type,withMixed=true) {
+  const list=[...catalog.recipes.values()].filter(r=>r.type===type).sort((a,b)=>(a.order||0)-(b.order||0));
+  return withMixed?[mixedRecipe(type),...list]:list;
+}
+function renderInventory() {
+  return '<div class="inventory-grid">'+ingredients().map(x=>'<div class="inventory-item">'+image(x.image,x.name,'')+
+    '<label>'+e(x.name)+'<input type="number" min="0" max="9999" data-inventory="'+x.id+'" value="'+(state.inventory[x.id]||0)+'" aria-label="'+e(x.name)+'库存"></label></div>').join('')+'</div>';
+}
+function reservationForm() {
+  return '<details class="plain"><summary>自选预留 · '+(Object.values(state.minimum).some(n=>n>0)||state.plans.length?'已设置':'未设置，不限制本餐')+'</summary>'+
+    '<p class="muted metadata">按食材保留最低数量，或为未来菜谱保留几份。没选就不会自动留料；目标没攒够时保留已有储备。</p>'+
+    '<div class="reservation-grid">'+ingredients().map(x=>'<label>'+e(x.name)+'<input type="number" min="0" max="9999" data-minimum="'+x.id+'" value="'+(state.minimum[x.id]||0)+'" aria-label="'+e(x.name)+'最低保留"></label>').join('')+'</div>'+
+    '<div class="form-row" style="margin-top:16px">'+select('reserveRecipe','未来菜谱',[...catalog.recipes.values()],state.plans[0]?.recipeId||catalog.data.recipes[0].id)+
+    number('reserveServings','份数',1,1,21)+button('add-plan','添加菜谱预留')+'</div>'+
+    state.plans.map(x=>'<p>'+e(catalog.recipes.get(x.recipeId).name)+' ×'+x.servings+' '+button('remove-plan','移除','quiet','data-id="'+e(x.id)+'"')+'</p>').join('')+
+    '<div class="actions">'+button('save-minimum','保存食材预留')+button('clear-reserves','清除全部预留','quiet')+'</div></details>';
+}
+function mealView() {
+  if(!meal)return '<div class="game-result-empty"><h2>本餐方案</h2><span class="score-placeholder">—</span></div>';
+  if(!meal.ok)return notice(meal.issues,true);
+  const rows=ingredients().filter(x=>(meal.used[x.id]||0)>0||(meal.reserve.protected[x.id]||0)>0);
+  return '<div class="result-title"><div><h2>本餐方案</h2><p class="recipe-name">'+e(meal.recipe.name)+'</p></div>'+image(meal.recipe.image,meal.recipe.name)+'</div>'+
+    '<div class="metrics"><div class="metric"><strong>'+fmt(meal.strength)+'</strong><span>预计普通收益</span></div><div class="metric"><strong>'+meal.usedQuantity+' / '+meal.capacity.total+'</strong><span>使用容量</span></div><div class="metric"><strong>'+fmt(meal.extraEnergy)+'</strong><span>追加食材基础能量</span></div></div>'+
+    '<div class="table-wrap"><table><thead><tr><th>食材</th><th>主料</th><th>追加</th><th>剩余</th><th>保护</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+foodName(x.id)+'</td><td>'+(meal.base[x.id]||0)+'</td><td>'+(meal.extra[x.id]||0)+'</td><td>'+(meal.remaining[x.id]||0)+'</td><td>'+(meal.reserve.protected[x.id]||0)+'</td></tr>').join('')+'</tbody></table></div>'+
+    notice(Object.entries(meal.reserve.missing).map(([id,n])=>catalog.ingredients.get(id).name+'的预留目标还缺 '+n))+
+    '<p class="muted metadata">'+(meal.reserve.enabled?'按玩家选择保护库存。':'本餐没有预留约束。')+'主料收益 '+fmt(meal.mainEnergy)+'；剩余 '+meal.emptySlots+' 个锅位。'+(!meal.searchComplete?'本餐采用可行追加方案，约束搜索达到上限。':'')+'</p>'+
+    '<div class="actions">'+(meal.projected?'<span class="forecast-notice">预计 '+meal.forecastHours+' 小时后的备料方案</span><button type="button" data-dialog="inventoryDialog">更新实际背包</button>':button('confirm-meal','确认已做饭','primary'))+button('undo-meal','撤销上次')+'</div>';
+}
+function renderFood(){
+  if(!state.plans.some(x=>x.id===foodDraft.currentPlanId))foodDraft.currentPlanId='';
+  $('content').innerHTML=gameViews.food(mealView());
+}
+function renderTeam(slide=false){$('content').innerHTML=gameViews.team(teamView());syncSegment('.recommend-modes',slide);}
+function teamView() {
+  if(!teamResult)return '<div class="game-result-empty team-start">'+button('recommend','推荐队伍','primary')+'</div>';
+  let html=notice(teamResult.missingSlots?['完整参选个体不足五只，还差 '+teamResult.missingSlots+' 只']:[]);
+  if(teamResult.invalid?.length)html+=notice(teamResult.invalid.map(x=>x.name+'未参与：'+x.missing.join('、')));
+  if(!teamResult.teams.length)return html+'<p class="empty">还没有可推荐的完整个体。</p>';
+  const mode=state.settings.teamMode,objective=mode==='berries'?'树果能量':mode==='ingredients'?'食材基础能量':'总能量';html+='<p class="metadata">'+objective+' / 日 '+help(teamResult.note)+'</p>';
+  if(teamResult.baseline?.available)html+='<p>当前队伍：<strong>'+fmt(teamResult.baseline.score)+'</strong> / 日</p>';
+  else if(teamResult.baseline)html+=notice(['当前队伍资料不完整，暂不计算换人收益']);
+  return html+teamResult.teams.map((team,i)=>'<article class="team-result"><div class="result-title"><h2>'+(i===0?'推荐队伍':'备选 '+i)+'</h2><div class="score">'+fmt(team.score)+'</div></div>'+
+    '<p class="muted metadata">日均估算：树果 '+fmt(team.berryEnergy)+' · 主技能直接能量 '+fmt(team.skillEnergy)+' · 料理 '+fmt(team.cooking.energy*(1+state.settings.areaBonus/100))+'</p>'+
+    '<div class="team-members">'+team.members.map((m,index)=>'<div class="member">'+monImage(m.profile,'')+'<span>'+e(profileName(m.profile))+'</span><small>'+(index===0?'队长 · ':'')+'Lv.'+m.profile.level+'</small></div>').join('')+'</div>'+
+    '<p>换上：'+e(team.added.map(id=>profileName(state.profiles.find(p=>p.id===id))).join('、')||'无需换人')+'；换下：'+e(team.removed.map(id=>profileName(state.profiles.find(p=>p.id===id))).join('、')||'无')+'</p>'+
+    (team.delta!==null?'<p>相对当前队伍：'+(team.delta>=0?'+':'')+fmt(team.delta)+' 能量 / 日</p>':'')+
+    '<p class="recipe-name">参考三餐：'+e(team.cooking.meals.map(x=>x.name).join('；'))+'</p>'+
+    '<div class="table-wrap"><table><thead><tr><th>食材</th><th>普通帮忙预计 / 日</th></tr></thead><tbody>'+Object.entries(team.ingredients).filter(([,n])=>n>0).map(([id,n])=>'<tr><td>'+foodName(id)+'</td><td>'+fmt(n,1)+'</td></tr>').join('')+'</tbody></table></div>'+
+    notice(team.warnings)+button('use-recommended','设为当前队伍',i===0?'primary':'','data-index="'+i+'"')+'</article>').join('');
+}
+function renderBox(){$('content').innerHTML=gameViews.box();}
+function renderShared(){
+  $('weekSummary').innerHTML=weekViews.summary();$('weekPanels').innerHTML=weekViews.dialogs();
+  updateWeekReminder();
+}
+function updateWeekReminder(){
+  const reminder=$('weekReminder'),pending=weekNeedsUpdate(state);
+  if(reminder.hidden===pending){reminder.hidden=!pending;$('weekSummary').innerHTML=weekViews.summary();}
+}
+function planReadiness(plan){
+  const target=Object.fromEntries(catalog.recipes.get(plan.recipeId).ingredients.map(x=>[x.id,x.quantity*plan.servings]));
+  const result=waitForIngredients(target,state.inventory,currentForecast(catalog,state));
+  if(result.ready)return '已备齐';const gaps=Object.entries(result.missing).map(([id,n])=>catalog.ingredients.get(id).name+' ×'+n).join('、');return '缺 '+gaps+(result.hours===null?' · 队伍暂无供给':' · 预计 '+result.hours+' 小时备齐');
+}
+function animateReveal(node){
+  if(node&&!matchMedia('(prefers-reduced-motion: reduce)').matches)node.animate([{opacity:.65,transform:'translateY(4px)'},{opacity:1,transform:'translateY(0)'}],{duration:160,easing:'ease-out'});
+}
+const segmentPositions=new Map();
+function syncSegment(selector,slide=false){
+  const root=document.querySelector(selector),active=root?.querySelector('button[aria-selected="true"],button[aria-pressed="true"]');
+  if(!active||!root.getClientRects().length)return;
+  let indicator=root.querySelector('.segment-indicator'),from=segmentPositions.get(selector);
+  const previous=from,existed=Boolean(indicator);
+  if(indicator){
+    const a=indicator.getBoundingClientRect(),b=root.getBoundingClientRect();
+    from={x:a.left-b.left-root.clientLeft,y:a.top-b.top-root.clientTop,width:a.width,height:a.height};
+  }else{
+    indicator=document.createElement('span');indicator.className='segment-indicator';indicator.setAttribute('aria-hidden','true');root.append(indicator);
+  }
+  root.classList.add('has-segment-indicator');
+  const to={x:active.offsetLeft,y:selector==='.tabs'?(root.clientHeight-active.offsetHeight)/2:active.offsetTop,width:active.offsetWidth,height:active.offsetHeight};
+  if(!slide&&existed&&previous&&Object.keys(to).every(key=>to[key]===previous[key]))return;
+  indicator.getAnimations().forEach(animation=>animation.cancel());
+  const frame=p=>({transform:'translate('+p.x+'px,'+p.y+'px)',width:p.width+'px',height:p.height+'px'});
+  Object.assign(indicator.style,frame(to));
+  if(slide&&from&&!matchMedia('(prefers-reduced-motion: reduce)').matches)indicator.animate([frame(from),frame(to)],{duration:200,easing:'cubic-bezier(.2,.8,.2,1)'});
+  segmentPositions.set(selector,to);
+}
+function render(slide=false) {
+  document.querySelectorAll('[data-page]').forEach(x=>x.setAttribute('aria-selected',String(x.dataset.page===page)));
+  $('content').dataset.page=page;
+  renderShared();
+  ({judge:renderJudge,food:renderFood,team:renderTeam,box:renderBox,islands:()=>{$('content').innerHTML=weekViews.page();}}[page])();
+  syncSegment('.tabs',slide);
+}
+function refreshReservePlans(){
+  meal=null;$('reservePlanGrid').innerHTML=gameViews.reservePlanCards();$('mealResult').innerHTML=mealView();
+  const count=state.plans.length+Object.values(state.minimum).filter(n=>n>0).length;
+  const label=document.querySelector('button[data-dialog="reserveDialog"]>span:not(.entry-arrow)');if(label)label.textContent=count?'预留 · '+count:'预留';
+  if(!state.plans.some(plan=>plan.id===foodDraft.currentPlanId))foodDraft.currentPlanId='';
+  picturePicker.replace('currentPlan',[{id:'',name:'未指定'},...state.plans.filter(plan=>catalog.recipes.get(plan.recipeId).type===state.dishType).map(plan=>({id:plan.id,name:catalog.recipes.get(plan.recipeId).name+' ×'+plan.servings}))],foodDraft.currentPlanId);
+}
+async function mutate(action,expected=state.revision){state=await store.mutate(expected,action);return state;}
+function readCounts(attribute) {
+  return Object.fromEntries([...document.querySelectorAll('['+attribute+']')].map(x=>{
+    if(x.value==='')throw new Error('请填写数量；明确没有时填 0');
+    return [x.getAttribute(attribute),Number(x.value)];
+  }));
+}
+async function foodSettings() {
+  const selected=val('mealRecipe'),level=nullable('recipeLevel');
+  Object.assign(foodDraft,{type:val('dishType'),mealRecipe:selected,recipeLevel:level||1,currentPlanId:val('currentPlan')||'',avoidOtherRecipes:$('avoidRecipe').checked});
+  const inventory=readCounts('data-inventory'),minimum=readCounts('data-minimum');
+  const settings={basePot:nullable('basePot'),actualPot:nullable('actualPot'),skillBonus:nullable('skillBonus')||0,eventPotBonus:nullable('eventPotBonus')||0,sunday:$('sunday').checked,goodCamp:$('goodCamp').checked};
+  await mutate(s=>{
+    s.inventory=inventory;s.minimum=minimum;
+    s.dishType=foodDraft.type;Object.assign(s.settings,settings);
+    if(selected&&selected!=='auto'&&!selected.startsWith('mixed-'))s.settings.recipeLevels[selected]=level||1;
+  });
+}
+async function teamSettings(extra={}) {
+  const ids=Array.from({length:5},(_,i)=>val('member'+i)).filter(Boolean);
+  locked=new Set([...document.querySelectorAll('[data-locked]:checked')].map(x=>x.dataset.locked));
+  await mutate(s=>{
+    s.currentTeam=ids;s.dishType=val('teamType');Object.assign(s.settings,extra);rememberIsland(s);
+  });
+}
+async function action(name,target) {
+  if(name==='save-week'){
+    const id=val('weekIslandId'),type=val('weekDishType'),bonus=nullable('weekAreaBonus'),favorites=readWeekBerries(),expertBonus=val('weekExpertBonus')||'berry';
+    await mutate(s=>{switchIsland(s,id);s.settings.areaBonus=bonus;s.dishType=type;s.favorites=favorites;s.week={key:weekKey(),expertBonus};rememberIsland(s);});
+    foodDraft.type=state.dishType;foodDraft.mealRecipe='auto';foodDraft.recipeLevel=1;foodDraft.currentPlanId='';teamType=state.dishType;teamTarget='';meal=null;teamResult=null;render();status('本周设置已保存');
+  }
+  else if(name==='save-islands'){
+    const values=[...document.querySelectorAll('[data-island-bonus]')].map(el=>[el.dataset.islandBonus,Number(el.value)]);
+    await mutate(s=>{for(const [id,areaBonus]of values){const island=islandById(id);s.islands[id]={areaBonus,favorites:island.random?s.islands[id]?.favorites||[]:[...island.berries],currentTeam:s.islands[id]?.currentTeam||[]};if(id===s.islandId)s.settings.areaBonus=areaBonus;}rememberIsland(s);});
+    meal=null;teamResult=null;render();status('各岛营地加成已保存');
+  }
+  else if(name==='choose-island'){picturePicker.refresh('weekIslandId',target.dataset.id);updateWeekFields(target.dataset.id);openGameDialog('weekDialog',true);}
+  else if(name==='team-mode'){await teamSettings({teamMode:target.dataset.value});teamResult=null;renderTeam(true);}
+  else if(name==='judge'){draft=readProfile();judged=true;evalLevel=nullable('level')||30;renderJudge();animateReveal(document.querySelector('.result-panel'));}
+  else if(name==='eval'){draft=readProfile();judged=true;evalLevel=Number(target.dataset.level);renderJudge(true);}
+  else if(name==='new-profile'){draft=catalog.profile({speciesId:'9',level:1,skillLevel:1});judged=false;page='judge';render();}
+  else if(name==='example'){
+    draft=catalog.profile(await fetch('data/example.json').then(r=>r.json()));judged=true;evalLevel=draft.level;page='judge';render();status('已载入你提供的水箭龟截图样例，尚未保存到盒子');
+  }
+  else if(name==='save-profile'){draft=readProfile();state=await store.saveProfile(state.revision,draft);draft=state.profiles.find(x=>x.id===draft.id)||state.profiles.at(-1);render();status(store instanceof AccountStore?'个体资料已保存到当前账号':'个体资料已保存到本机草稿，登录后可导入账号');}
+  else if(name==='edit-profile'){draft=structuredClone(state.profiles.find(x=>x.id===target.dataset.id));judged=true;evalLevel=draft.level||30;page='judge';render();}
+  else if(name==='remove-profile'){
+    if(!confirm('从存档盒子移出这只宝可梦？这不会操作游戏。'))return;
+    const id=target.dataset.id;await mutate(s=>{s.profiles=s.profiles.filter(x=>x.id!==id);s.currentTeam=s.currentTeam.filter(x=>x!==id);});locked.delete(id);teamResult=null;render();
+  }
+  else if(name==='save-threshold'){await mutate(s=>s.settings.threshold=nullable('threshold'));render();status('留用线已保存');}
+  else if(name==='save-inventory'){await mutate(s=>s.inventory=readCounts('data-inventory'));meal=null;renderFood();status('当前库存已保存');}
+  else if(name==='save-minimum'){await mutate(s=>s.minimum=readCounts('data-minimum'));meal=null;renderFood();status('自选预留已保存');}
+  else if(name==='add-plan'){
+    const recipeId=val('reserveRecipe'),servings=nullable('reserveServings');
+    await mutate(s=>s.plans.push({id:crypto.randomUUID(),recipeId,servings}));$('reservePlanDialog').close();refreshReservePlans();
+  }
+  else if(name==='remove-plan'){await mutate(s=>s.plans=s.plans.filter(x=>x.id!==target.dataset.id));refreshReservePlans();}
+  else if(name==='clear-reserves'){
+    await mutate(s=>{s.minimum={};s.plans=[];});refreshReservePlans();document.querySelectorAll('[data-minimum]').forEach(field=>field.value='0');
+    for(const saved of dialogSnapshots.get($('reserveDialog'))||[])if(saved.el.matches('[data-minimum]'))saved.value='0';
+  }
+  else if(name==='plan-meal'){
+    const requested=val('mealRecipe'),currentPlanId=val('currentPlan')||null,avoidOtherRecipes=$('avoidRecipe').checked;
+    await foodSettings();
+    const projected=foodDraft.hours>0?projectedInventory(state.inventory,currentForecast(catalog,state),foodDraft.hours):null;
+    const args={inventory:projected?.inventory||state.inventory,settings:state.settings,plans:state.plans,minimum:state.minimum,currentPlanId,avoidOtherRecipes,recipeLevels:state.settings.recipeLevels};
+    const assigned=currentPlanId?state.plans.find(x=>x.id===currentPlanId).recipeId:null;
+    meal=assigned||requested!=='auto'?planMeal(catalog,{...args,recipeId:assigned||requested,recipeLevel:state.settings.recipeLevels[assigned||requested]||1}):bestMeal(catalog,args,state.dishType)[0];
+    if(meal){meal.projected=Boolean(projected);meal.forecastHours=projected?.hours||0;}
+    mealRevision=state.revision;renderFood();animateReveal($('mealResult'));status(meal?.ok?(meal.projected?'已按预计备料计算':'本餐方案已计算'):'本餐缺料或容量不足',!meal?.ok);
+  }
+  else if(name==='confirm-meal'){state=await store.confirmMeal(mealRevision,meal);meal=null;renderFood();status('已记录本餐，库存与本次扩容已更新');}
+  else if(name==='undo-meal'){state=await store.undoMeal(state.revision);meal=null;renderFood();status('已撤销上次');}
+  else if(name==='save-team'){await teamSettings();teamResult=null;renderTeam();status('当前队伍和本周条件已保存');}
+  else if(name==='save-team-conditions'){await teamSettings();teamResult=null;renderTeam();status('本周条件已保存');}
+  else if(name==='save-food-conditions'){await foodSettings();meal=null;renderFood();status('本餐条件已保存');}
+  else if(name==='recommend'){
+    const targetId=val('targetRecipe')||null;await teamSettings();
+    if(teamWorker)teamWorker.terminate();
+    const worker=new Worker(new URL('team-worker.js',import.meta.url),{type:'module'});teamWorker=worker;
+    const revision=state.revision;
+    $('teamResults').innerHTML='<p>正在比较现有伙伴、料理供给与树果收益…</p>';
+    worker.onmessage=event=>{
+      worker.terminate();if(teamWorker!==worker)return;teamWorker=null;
+      if(event.data.error){status(event.data.error,true);if($('teamResults'))$('teamResults').innerHTML=teamView();return;}
+      if(state.revision!==revision){status('资料已变化，请重新推荐',true);return;}
+      teamResult=event.data.result;if($('teamResults')){$('teamResults').innerHTML=teamView();animateReveal($('teamResults'));}status('队伍推荐已完成');
+    };
+    worker.onerror=()=>{worker.terminate();if(teamWorker===worker){teamWorker=null;status('队伍计算失败，请检查资料后重试',true);}};
+    worker.postMessage({catalog:catalog.data,args:{profiles:state.profiles,currentTeam:state.currentTeam,locked:[...locked],settings:forecastSettings(state),type:state.dishType,targetId}});
+  }
+  else if(name==='use-recommended'){const result=teamResult.teams[Number(target.dataset.index)];await mutate(s=>s.currentTeam=result.ids);status('推荐成员已设为插件中的当前队伍');renderTeam();}
+}
+function recognitionView() {
+  if(!recognition){$('recognitionPreview').innerHTML='';return;}
+  if(recognition.kind==='pokemon') {
+    $('recognitionPreview').innerHTML=notice(recognition.warnings)+'<p>已识别 '+e(catalog.pokemon.get(recognition.profile.speciesId).name)+'，请在鉴定表单核对性格、技能和食材槽。尚未保存到盒子。</p>';
+  } else {
+    const cards=recognition.items.map((x,i)=>'<article class="recognition-card"><label class="checkbox"><input type="checkbox" data-recognized-include="'+i+'" checked aria-label="使用第 '+(i+1)+' 条识别记录">使用这条记录</label><p class="metadata">'+e(x.rawName)+(x.conflict?'（冲突，请核对）':'')+'</p>'+select('recognizedFood'+i,'确认食材',[blank,...ingredients()],x.id||'')+'<label class="field">实际数量<input data-recognized-quantity="'+i+'" type="number" min="0" max="9999" value="'+e(x.quantity)+'" aria-label="第 '+(i+1)+' 条数量"></label></article>').join('');
+    $('recognitionPreview').innerHTML=notice(recognition.warnings)+'<p class="muted metadata">取消勾选重复、冲突或暂时无法确认的记录；未勾选的食材保留原库存。</p><div class="recognition-grid">'+cards+'</div><div class="actions"><button id="applyRecognition" class="primary">确认更新已识别库存</button><button id="discardRecognition">取消本次导入</button></div>';
+    $('applyRecognition').onclick=async()=>{
+      try {
+        const items=confirmedBagItems(catalog,recognition.items.map((x,i)=>({
+          include:document.querySelector('[data-recognized-include="'+i+'"]').checked,
+          id:val('recognizedFood'+i),
+          quantity:document.querySelector('[data-recognized-quantity="'+i+'"]').value
+        })));
+        await perform(async()=>{state=await store.applyInventory(state.revision,items,recognitionId);recognition=null;meal=null;page='food';render();recognitionView();$('captureDialog').close();status('已更新本次确认的库存，未出现的食材保持原记录');});
+      }catch(error){status(error.message,true);}
+    };
+    $('discardRecognition').onclick=()=>{recognition=null;recognitionView();};
+  }
+}
+function updateCaptureHelp(){
+  const detail=val('captureKind')==='inventory'?'上传食材包包页，可用多张补全；识别后的数量先核对再导入。':'同一只宝可梦可分多张截图，覆盖名称、食材、性格和副技能。';
+  $('captureHelp').innerHTML='<span>最多 6 张 · PNG / JPEG</span>'+help(detail+' 单张最多 5 MiB，合计最多 10 MiB。','截图要求');
+}
+function showVisionStatus(label,href='',action=''){
+  $('aiStatus').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4L12 3Z"/></svg><span>'+e(label)+'</span>'+(href?'<a href="'+e(href)+'">'+e(action)+'</a>':'');
+}
+async function loadAiStatus() {
+  try {
+    const response=await fetch('api/status',{credentials:'same-origin',cache:'no-store'});
+    if(!response.ok)throw new Error();
+    aiStatus=await response.json();
+    $('settingsLink').hidden=!aiStatus.administrator;
+    if(aiStatus.canRecognize)showVisionStatus('视觉识别已就绪');
+    else if(!aiStatus.authenticated)showVisionStatus('视觉识别需登录','/login?redirect_uri='+encodeURIComponent(location.pathname),'登录账号');
+    else if(!aiStatus.configured||!aiStatus.enabled)showVisionStatus('视觉识别未启用',aiStatus.administrator?'/console/plugins/lemonslice-sleepisle':'',aiStatus.administrator?'配置服务':'');
+    else showVisionStatus('视觉识别暂未开放');
+  } catch {showVisionStatus('视觉服务连接失败');}
+  $('recognize').disabled=!aiStatus.canRecognize||!files.length||busy;
+}
+async function recognize() {
+  if(!files.length||!aiStatus.canRecognize)return;
+  const captureKind=$('captureKind').value;
+  busy=true;$('recognize').disabled=true;status('视觉 AI 正在读取截图…');
+  try {
+    const images=await Promise.all(files.map(file=>new Promise((resolve,reject)=>{
+      const reader=new FileReader();reader.onload=()=>resolve({dataUrl:reader.result});reader.onerror=reject;reader.readAsDataURL(file);
+    })));
+    const csrf=await fetch('api/csrf',{credentials:'same-origin',cache:'no-store'}).then(r=>r.json());
+    const headers={'Content-Type':'application/json'};if(csrf.token)headers[csrf.headerName]=csrf.token;
+    const response=await fetch('api/recognize',{method:'POST',credentials:'same-origin',headers,body:JSON.stringify({kind:captureKind,images})});
+    const raw=await response.json();if(!response.ok)throw new Error(raw.message||'截图识别失败');
+    recognition=captureKind==='inventory'?normalizeBag(catalog,raw):normalizePokemon(catalog,raw);recognitionId=crypto.randomUUID();
+    if(recognition.kind==='pokemon'){draft=recognition.profile;judged=false;page='judge';render();$('captureDialog').close();}
+    recognitionView();status('识别完成，请核对后使用。个人资料尚未自动保存。');
+  }catch(error){status(error.message||'截图识别失败，请重试',true);}
+  finally{busy=false;$('recognize').disabled=!aiStatus.canRecognize||!files.length;}
+}
+
+function readProfileForSpecies(){return readProfile(draft.speciesId);}
+function readWeekBerries(){
+  const tiles=[...document.querySelectorAll('[data-week-berry]')];if(!tiles.length)return Array.from({length:3},(_,i)=>val('weekFavorite'+i)).filter(Boolean);
+  const selected=tiles.filter(el=>el.checked).map(el=>el.dataset.weekBerry),main=document.querySelector('[data-week-main]:checked')?.dataset.weekMain;
+  return main?[main,...selected.filter(id=>id!==main)]:selected;
+}
+function updateWeekFields(id){
+  const island=islandById(id),record=state.islands[id];
+  $('weekAreaBonus').value=id===state.islandId?state.settings.areaBonus:record?.areaBonus||0;
+  $('weekBerryFields').innerHTML=weekViews.berryFields(id);$('weekExpertFields').hidden=!island.expert;
+}
+function updatePotPreview(){
+  if(!$('potPreview'))return;
+  try{$('potPreview').textContent=potCapacity({basePot:nullable('basePot'),actualPot:nullable('actualPot'),skillBonus:nullable('skillBonus')||0,eventPotBonus:nullable('eventPotBonus')||0,sunday:$('sunday').checked,goodCamp:$('goodCamp').checked}).total+' 个锅位';}
+  catch{$('potPreview').textContent='请检查容量';}
+}
+function enrichChoices(field,items) {
+  const labels={speed:'帮忙速度',ingredient:'食材几率',skill:'技能几率',energy:'活力回复',exp:'经验获得'};
+  return items.map(raw=>{
+    const item={...raw},key=String(item.id);
+    const mon=field==='species'?catalog.pokemon.get(key):null;
+    const owned=/^member\d/.test(field)?state.profiles.find(p=>p.id===key):null;
+    const plan=field==='currentPlan'?state.plans.find(p=>p.id===key):null;
+    const recipe=catalog.recipes.get(plan?.recipeId||key)||(key.startsWith('mixed-')?mixedRecipe(key.slice(6)):null);
+    if(mon){item.image=mon.image;item.symbol='?';item.hint='No.'+String(mon.dex).padStart(3,'0')+(!mon.image?' · 暂无图片':'');item.search=mon.dex+' '+mon.key;item.kind='pokemon-option';}
+    else if(owned){const sp=catalog.pokemon.get(owned.speciesId);item.image=owned.shiny?sp.shinyImage:sp.image;item.hint='Lv.'+(owned.level||'?')+' · '+sp.name;item.partnerMeta={level:'Lv.'+(owned.level||'?'),name:sp.name};item.aliases=sp.aliases;
+      item.disabled=Array.from({length:5},(_,i)=>'member'+i).some(id=>id!==field&&val(id)===key);item.kind='pokemon-option';}
+    else if(recipe){item.image=recipe.image||mixedRecipe(state.dishType).image;item.hint=recipe.mixed?'':('Lv.'+(state.settings.recipeLevels[recipe.id]||1)+' · '+recipe.quantity+' 个食材');item.foods=recipe.ingredients.map(x=>({...catalog.ingredients.get(x.id),quantity:x.quantity}));item.search=item.foods.map(x=>[x.name,...x.aliases].join(' ')).join(' ');item.kind='recipe-option';}
+    else if(catalog.ingredients.has(key)){const food=catalog.ingredients.get(key);item.image=food.image;item.aliases=food.aliases;item.hint=item.quantity?'×'+item.quantity:food.energy+' 基础能量';item.kind='ingredient-option';}
+    else if(catalog.berries.has(key)){const berry=catalog.berries.get(key);item.image=berry.image;item.aliases=berry.aliases||[];item.kind='berry-option';item.disabled=Array.from({length:3},(_,i)=>'weekFavorite'+i).some(id=>id!==field&&val(id)===key);}
+    else if(field==='weekIslandId'){const island=islandById(key);item.image=island?.image;item.hint=(state.islands[key]?.areaBonus||0)+'%';item.kind='island-option';}
+    else if(field==='nature'&&catalog.natures.has(key)){const n=catalog.natures.get(key);item.hint='';item.stats=n.up===n.down?[{label:'能力无变化',direction:'neutral'}]:[{label:labels[n.up]||n.up,direction:'up'},{label:labels[n.down]||n.down,direction:'down'}];item.kind='nature-option';}
+    else if(/^sub\d/.test(field)&&catalog.subskills.has(key)){const sub=catalog.subskills.get(key);item.symbol=key.match(/ [SML]$/)?.[0]?.trim()||'✦';item.kind='skill-option';item.tone=key.includes('Bonus')||key==='Berry Finding S'?'gold':key.endsWith('M')||key.endsWith('L')?'blue':'';
+      item.disabled=UNLOCKS.some((_,i)=>'sub'+i!==field&&val('sub'+i)===key);const fx=sub.effects;item.hint=fx.speed?'速度 +'+Math.round(fx.speed*100)+'%':fx.ingredient?'食材 +'+Math.round(fx.ingredient*100)+'%':fx.skill?'技能 +'+Math.round(fx.skill*100)+'%':fx.carry?'持有上限 +'+fx.carry:fx.berries?'每次多 1 颗树果':fx.helpingBonus?'全队帮忙加速':fx.skillLevel?'主技能等级 +'+fx.skillLevel:'';}
+    else if(['dishType','teamType','weekDishType'].includes(field)){item.image=mixedRecipe(key).image;item.kind='dish-option';}
+    else if(field==='ribbon'){item.image=Number(key)?'img/misc/ribbon'+key+'.png':null;item.symbol='—';item.kind='ribbon-option';}
+    else if(key==='auto'||field==='targetRecipe'||field==='currentPlan'){item.image=mixedRecipe(state.dishType).image;}
+    return item;
+  });
+}
+function openGameDialog(id,fromAction=false) {
+  const dialog=$(id);if((actionPending&&!fromAction)||!dialog||dialog.open)return;
+  dialog.querySelector('.dialog-status')?.remove();
+  dialogSnapshots.set(dialog,[...dialog.querySelectorAll('input:not([type=file]),select,textarea')].map(el=>({el,id:el.id,value:el.value,checked:el.checked})));
+  dialog.showModal();
+  if(id==='captureDialog')syncSegment('.capture-kinds');
+}
+document.addEventListener('close',event=>{
+  const dialog=event.target;if(!(dialog instanceof HTMLDialogElement)||!dialog.isConnected||dialog.id==='picturePicker')return;
+  try {
+    if(dialog.hasAttribute('data-profile-dialog')&&page==='judge'){draft=readProfile();judged=false;renderJudge();}
+    else if(dialog.id==='teamLocks'){
+      locked=new Set([...document.querySelectorAll('[data-locked]:checked')].map(x=>x.dataset.locked));
+      teamWorker?.terminate();teamWorker=null;teamResult=null;if(page==='team')renderTeam();
+    }
+    else if(dialog.id==='teamGoals'){teamTarget=val('targetRecipe')||'';teamResult=null;renderTeam();}
+    else if(dialog.id==='weekDialog'){renderShared();$('weekSummary').querySelector('button')?.focus();}
+    else if(!['captureDialog','archiveTools'].includes(dialog.id)){
+      for(const saved of dialogSnapshots.get(dialog)||[]){if(saved.el.type==='checkbox')saved.el.checked=saved.checked;else if(saved.id&&picturePicker?.fields.has(saved.id))picturePicker.refresh(saved.id,saved.value);else saved.el.value=saved.value;}
+      if(page==='food'&&$('recipeLevel'))Object.assign(foodDraft,{recipeLevel:nullable('recipeLevel')||1,currentPlanId:val('currentPlan')||'',avoidOtherRecipes:$('avoidRecipe').checked});
+    }
+  }catch(error){status(error.message,true);}
+},true);
+document.addEventListener('cancel',event=>{if(actionPending)event.preventDefault();},true);
+document.addEventListener('input',event=>{
+  if(event.target.matches('[data-island-bonus]')){
+    clearTimeout(islandAutoTimer);const field=event.target;status('');
+    islandAutoTimer=setTimeout(()=>{if(field.isConnected&&!actionPending)field.dispatchEvent(new Event('change',{bubbles:true}));},600);return;
+  }
+  const id=event.target.dataset.filter;if(!id)return;
+  const q=normalizeName(event.target.value),parent=$(id);if(!parent)return;
+  parent.querySelectorAll('[data-filter-text]').forEach(el=>el.hidden=Boolean(q&&!normalizeName(el.dataset.filterText).includes(q)));
+});
+document.addEventListener('click',event=>{
+  const kind=event.target.closest('[data-capture-kind]');if(!kind)return;
+  $('captureKind').value=kind.dataset.captureKind;document.querySelectorAll('[data-capture-kind]').forEach(el=>el.setAttribute('aria-pressed',String(el===kind)));
+  updateCaptureHelp();syncSegment('.capture-kinds',true);
+});
+
+async function boot() {
+  const [response,details]=await Promise.all([fetch('data/catalog.json',{cache:'no-cache'}),fetch('data/game-details.json',{cache:'no-cache'})]);
+  if(!response.ok||!details.ok)throw new Error('图鉴资料未能载入');
+  catalog=new Catalog({...await response.json(),gameDetails:await details.json()});guestStore=new Store(catalog,localStorage);
+  const archiveResponse=await fetch('api/archive',{credentials:'same-origin',cache:'no-store'});
+  if(archiveResponse.ok){
+    store=new AccountStore(catalog,new AccountTransport(),await archiveResponse.json());
+    $('archiveStatus').innerHTML=archiveStatusContent(false,store.accountName);$('refreshArchive').hidden=false;
+    try{const local=guestStore.load();$('migrateArchive').hidden=!(local.profiles.length||Object.values(local.inventory).some(n=>n>0)||local.plans.length);}catch{}
+  }else if(archiveResponse.status===401){store=guestStore;$('archiveStatus').innerHTML=archiveStatusContent(true);$('archiveLogin').hidden=false;}
+  else throw new Error('账号存档未能读取，请稍后重试；原存档不会被覆盖');
+  state=store.load();draft=catalog.profile({speciesId:'9',level:1,skillLevel:1});
+  picturePicker=new PicturePicker(enrichChoices);
+  const viewContext={e,image,monImage,select,number,countInput,input,checkbox,button,recipeChoices,capacityForm,fmt,help,planReadiness,
+    read:()=>({catalog,state,draft,locked,foodDraft,teamTarget,teamType,hasTeamResult:Boolean(teamResult)})};
+  gameViews=createGameViews(viewContext);weekViews=createWeekViews({...viewContext,modal:gameViews.modal});viewContext.weekViews=weekViews;
+  render();updateCaptureHelp();loadAiStatus();$('backupHelp').innerHTML=help('包含宝可梦、食材库存、自选预留、料理等级、队伍、本周条件和各岛设置。恢复备份会替换当前存档，导入前会再次确认。','备份范围');
+  const tabResizeObserver=new ResizeObserver(()=>['.tabs','.grade-list','.recommend-modes','.capture-kinds'].forEach(selector=>syncSegment(selector)));tabResizeObserver.observe(document.querySelector('.tabs'));
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateWeekReminder();});
+  setInterval(()=>{if(!document.hidden)updateWeekReminder();},60000);
+  document.addEventListener('click',async event=>{
+    const pot=event.target.closest('[data-pot-add]');if(pot&&!actionPending){$('skillBonus').value=Math.min(200,Math.max(0,Number($('skillBonus').value||0)+Number(pot.dataset.potAdd)));$('actualPot').value='';updatePotPreview();return;}
+    const reset=event.target.closest('[data-pot-reset]');if(reset&&!actionPending){$('skillBonus').value=0;$('actualPot').value='';updatePotPreview();return;}
+    const step=event.target.closest('[data-step]');if(step&&!actionPending){const field=$(step.dataset.step),amount=Number(field.step)||1;field.value=String(Math.max(Number(field.min),Math.min(Number(field.max),Number((Number(field.value||0)+Number(step.dataset.direction)*amount).toFixed(2)))));field.dispatchEvent(new Event('change',{bubbles:true}));return;}
+    const open=event.target.closest('[data-dialog]');if(open){openGameDialog(open.dataset.dialog);return;}
+    const close=event.target.closest('[data-dialog-close]');if(close){close.closest('dialog')?.close();return;}
+    const target=event.target.closest('button[data-action],button[data-page]');
+    if(!target||actionPending)return;
+    try {
+      if(target.dataset.page){
+        const changed=page!==target.dataset.page;
+        if(page==='judge')draft=readProfile();document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());page=target.dataset.page;
+        if(page==='food'){
+          foodDraft.type=state.dishType;
+          if(foodDraft.mealRecipe!=='auto'&&getRecipe(catalog,foodDraft.mealRecipe)?.type!==foodDraft.type){foodDraft.mealRecipe='auto';foodDraft.recipeLevel=1;}
+        }
+        if(page==='team'){teamType=state.dishType;if(teamTarget&&catalog.recipes.get(teamTarget)?.type!==teamType)teamTarget='';}
+        render(changed);status('');
+      }
+      else await perform(()=>action(target.dataset.action,target));
+    }catch(error){status(error.message,true);}
+  });
+  document.addEventListener('change',async event=>{
+    try {
+      if(event.target.matches('[data-week-berry]')){
+        const selected=[...document.querySelectorAll('[data-week-berry]:checked')].map(el=>el.dataset.weekBerry);
+        if(selected.length>3){event.target.checked=false;status('最多选择三种树果',true);return;}
+        document.querySelectorAll('[data-week-berry]').forEach(el=>el.disabled=selected.length>=3&&!el.checked);
+        $('weekBerryCount').textContent=selected.length+' / 3';
+        const main=document.querySelector('[data-week-main]:checked')?.dataset.weekMain||'';
+        $('weekPrimaryBerries').innerHTML=weekViews.primaryFields(val('weekIslandId'),selected,main);status('');
+      } else if(event.target.id==='weekIslandId'){updateWeekFields(val('weekIslandId'));
+      } else if(event.target.matches('[data-island-bonus]')){
+        clearTimeout(islandAutoTimer);if(actionPending)return;
+        if(event.target.value==='')throw new Error('请填写营地加成，范围为 0–200');
+        const field=event.target,focused=document.activeElement===field;
+        const id=event.target.dataset.islandBonus,areaBonus=Number(event.target.value),island=islandById(id);
+        await perform(()=>mutate(s=>{s.islands[id]={areaBonus,favorites:island.random?s.islands[id]?.favorites||[]:[...island.berries],currentTeam:s.islands[id]?.currentTeam||[]};if(id===s.islandId)s.settings.areaBonus=areaBonus;rememberIsland(s);}));
+        meal=null;teamResult=null;renderShared();if(focused&&field.isConnected)field.focus();status('营地加成已保存');
+      } else if(/^member\d$/.test(event.target.id)){
+        await perform(()=>teamSettings());teamResult=null;renderTeam();
+      } else if(event.target.id==='forecastHours'){
+        const hours=nullable('forecastHours');
+        if(hours==null||!Number.isInteger(hours)||hours<0||hours>168){$('forecastHours').value=foodDraft.hours;throw new Error('备料时间应为 0–168 小时的整数');}
+        foodDraft.hours=hours;meal=null;renderFood();
+      } else if(['basePot','actualPot','skillBonus','eventPotBonus','sunday','goodCamp'].includes(event.target.id)){
+        if(event.target.id!=='actualPot')$('actualPot').value='';updatePotPreview();
+      } else if(page==='judge'&&(['level','skillLevel','nature','ribbon'].includes(event.target.id)||/^(sub|ing)\d$/.test(event.target.id))){
+        draft=readProfile();judged=false;renderJudge();
+      } else if(event.target.id==='species'){
+        const id=val('species'),s=catalog.pokemon.get(id),old=readProfileForSpecies();
+        draft=catalog.profile({...old,speciesId:id,id:null,ingredients:old.ingredients.map((x,i)=>s.ingredientOptions[i].some(y=>y.id===x)?x:null)});
+        judged=false;renderJudge();
+      } else if(event.target.id==='dishType'){
+        const type=val('dishType');Object.assign(foodDraft,{type,mealRecipe:'auto',recipeLevel:1});$('recipeLevel').value=1;picturePicker.replace('mealRecipe',[{id:'auto',name:'帮我选一道'},...recipeChoices(type)],'auto');meal=null;$('mealResult').innerHTML=mealView();
+      } else if(event.target.id==='teamType'){
+        teamType=val('teamType');teamTarget='';teamResult=null;$('teamResults').innerHTML=teamView();picturePicker.replace('targetRecipe',[{id:'',name:'按食材供给推荐'},...recipeChoices(teamType,false)],'');
+      } else if(event.target.id==='mealRecipe'){foodDraft.mealRecipe=val('mealRecipe');foodDraft.recipeLevel=state.settings.recipeLevels[foodDraft.mealRecipe]||1;meal=null;renderFood();
+      } else if(event.target.id==='recipeLevel'){
+        const level=nullable('recipeLevel'),recipeId=foodDraft.mealRecipe;
+        if(catalog.recipes.has(recipeId)){try{await perform(()=>mutate(s=>s.settings.recipeLevels[recipeId]=level));foodDraft.recipeLevel=level;meal=null;renderFood();}catch(error){$('recipeLevel').value=state.settings.recipeLevels[recipeId]||1;throw error;}}
+      } else if(event.target.id==='targetRecipe'){teamTarget=val('targetRecipe');teamWorker?.terminate();teamWorker=null;
+      } else if(event.target.matches('[data-eligible]')){
+        const id=event.target.dataset.eligible,value=event.target.checked;
+        try{await perform(()=>mutate(s=>{s.profiles.find(x=>x.id===id).eligible=value;}));if(!value)locked.delete(id);teamResult=null;}
+        catch(error){event.target.checked=!value;throw error;}
+      }
+    }catch(error){status(error.message,true);}
+  });
+  $('captureFiles').onchange=()=>{
+    files=[...$('captureFiles').files];recognition=null;recognitionView();
+    imageUrls.forEach(URL.revokeObjectURL);imageUrls=[];
+    if(files.length>6||files.some(x=>!['image/png','image/jpeg'].includes(x.type)||x.size>5*1024*1024)||files.reduce((a,x)=>a+x.size,0)>10*1024*1024){
+      files=[];status('支持最多 6 张 PNG / JPEG，单张 5 MiB，合计 10 MiB',true);
+    }
+    $('imagePreviews').innerHTML='';for(const file of files){const url=URL.createObjectURL(file);imageUrls.push(url);const img=document.createElement('img');img.src=url;img.alt=file.name;$('imagePreviews').append(img);}
+    $('recognize').disabled=!aiStatus.canRecognize||!files.length||busy;
+  };
+  $('recognize').onclick=()=>perform(recognize).catch(error=>status(error.message,true));
+  $('refreshArchive').onclick=()=>perform(async()=>{
+    if(!confirm('重新读取账号存档？页面中尚未保存的编辑需要重新填写。'))return;state=await store.refresh();meal=null;teamResult=null;locked.clear();render();status('已读取当前账号的最新存档');
+  }).catch(error=>status(error.message,true));
+  $('migrateArchive').onclick=()=>perform(async()=>{
+    const local=guestStore.load();if(!confirm('用本机草稿替换 '+store.accountName+' 的账号存档？原账号存档可先导出备份；本机草稿仍会保留。'))return;state=await store.importBackup(state.revision,local);meal=null;teamResult=null;render();status('本机草稿已导入当前账号');
+  }).catch(error=>status(error.message,true));
+  $('exportBackup').onclick=()=>{
+    const blob=new Blob([JSON.stringify({...state,meals:[]},null,2)],{type:'application/json'});
+    const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='SleepIsle-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  };
+  $('backupFile').onchange=async()=>{
+    try {
+      const file=$('backupFile').files[0];if(!file)return;if(file.size>5*1024*1024)throw new Error('备份不能超过 5 MiB');
+      const imported=validateState(catalog,JSON.parse(await file.text()));
+      if(!confirm('导入 '+imported.profiles.length+' 只宝可梦的备份，并替换当前存档？建议先导出当前资料。'))return;
+      await perform(async()=>{state=await store.importBackup(state.revision,imported);meal=null;teamResult=null;locked.clear();render();status('备份已导入');});
+    }catch(error){status(error.message,true);}finally{$('backupFile').value='';}
+  };
+  window.addEventListener('storage',event=>{
+    if(store.key&&event.key===store.key){try{state=store.load();meal=null;teamResult=null;render();status('本机草稿已从另一个页面更新');}catch(error){status(error.message,true);}}
+  });
+}
+document.addEventListener('error',event=>{if(event.target instanceof HTMLImageElement)event.target.hidden=true;},true);
+boot().catch(error=>{status(error.message,true);$('content').innerHTML='<p class="error">工具未能完整载入。现有资料不会被自动清空，请保留浏览器数据后重试。</p>';});

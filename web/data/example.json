@@ -1,0 +1,12 @@
+{
+  "speciesId": "9",
+  "level": 40,
+  "skillLevel": 3,
+  "nature": "Naughty",
+  "subskills": ["Ingredient Finder M", "Helping Speed S", "Helping Speed M", "Skill Trigger M", "Inventory Up L"],
+  "ingredients": ["milk", "cacao", "cacao"],
+  "carry": 33,
+  "observedFrequency": 2160,
+  "ribbon": 0,
+  "shiny": false
+}

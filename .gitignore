@@ -1,0 +1,10 @@
+.gradle/
+build/
+dist/
+.research/
+.runtime/
+node_modules/
+*.log
+.env
+.env.*
+!.env.example

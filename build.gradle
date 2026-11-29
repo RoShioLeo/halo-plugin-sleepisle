@@ -1,0 +1,32 @@
+plugins {
+    id 'java'
+    id 'run.halo.plugin.devtools' version '0.9.0'
+}
+group = 'cloud.lemonslice.sleepisle'
+repositories { mavenCentral() }
+dependencies {
+    implementation platform('run.halo.tools.platform:plugin:2.25.0')
+    compileOnly 'run.halo.app:api'
+    testImplementation 'run.halo.app:api'
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'io.projectreactor:reactor-test'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.release = 21 }
+test { useJUnitPlatform() }
+tasks.register('coreTest', Exec) {
+    commandLine 'node', '--test', '--test-timeout=10000', 'tests/core.test.mjs', 'tests/import.test.mjs', 'tests/storage.test.mjs', 'tests/account.test.mjs', 'tests/week.test.mjs'
+}
+tasks.register('designCheck', Exec) { commandLine 'node', 'design/generate.mjs', '--check' }
+check { dependsOn coreTest, designCheck }
+processResources {
+    from('web') { into 'web' }
+    from('LICENSE') { into 'web' }
+    from('NOTICE.md') { into 'web'; rename { 'NOTICE.txt' } }
+    from('LICENSE') { into 'META-INF' }
+    from('NOTICE.md') { into 'META-INF' }
+    from('licenses') { into 'META-INF/licenses' }
+}
+tasks.named('generatePluginComponentsIdx') { notCompatibleWithConfigurationCache('Plugin component indexing uses Task.project.') }
+halo { version = '2.27.2' }

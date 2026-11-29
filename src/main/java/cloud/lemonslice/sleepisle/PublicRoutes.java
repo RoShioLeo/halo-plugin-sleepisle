@@ -1,0 +1,103 @@
+package cloud.lemonslice.sleepisle;
+
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
+import java.util.Set;
+import org.springframework.context.annotation.Bean;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.buffer.DataBuffer;
+import org.springframework.core.io.buffer.DataBufferUtils;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
+import org.springframework.security.web.server.csrf.CsrfToken;
+import org.springframework.stereotype.Component;
+import org.springframework.web.reactive.function.BodyInserters;
+import org.springframework.web.reactive.function.server.RouterFunction;
+import org.springframework.web.reactive.function.server.RouterFunctions;
+import org.springframework.web.reactive.function.server.ServerRequest;
+import org.springframework.web.reactive.function.server.ServerResponse;
+import org.springframework.web.server.ResponseStatusException;
+import reactor.core.publisher.Mono;
+import run.halo.app.plugin.ReactiveSettingFetcher;
+
+@Component
+public final class PublicRoutes {
+    private final ReactiveSettingFetcher settings;
+    private final VisionClient vision;
+    private final Access access;
+    private final AccountArchives archives;
+    public PublicRoutes(ReactiveSettingFetcher settings,VisionClient vision,Access access,AccountArchives archives){this.settings=settings;this.vision=vision;this.access=access;this.archives=archives;}
+    private Mono<VisionConfig> config(){return settings.fetch("vision",VisionConfig.class).defaultIfEmpty(VisionConfig.empty());}
+    @Bean public RouterFunction<ServerResponse> sleepIsleWeb() {
+        return RouterFunctions.route()
+            // Halo may normalize a trailing slash before plugin routing; the absolute <base> supports both forms.
+            .GET("/tools/sleepisle",request->file("index.html"))
+            .GET("/tools/sleepisle/",request->file("index.html"))
+            .GET("/tools/sleepisle/api/status",request->guard(Mono.zip(config(),access.identity()).flatMap(pair->{
+                var c=pair.getT1();var actor=pair.getT2();
+                return json(Map.of("enabled",c.enabled(),"configured",c.configured(),
+                    "canRecognize",actor.authenticated()&&(actor.administrator()||c.allowAuthenticated())&&c.enabled()&&c.configured(),
+                    "authenticated",actor.authenticated(),"administrator",actor.administrator(),"hourlyLimit",c.limit(),
+                    "maxImages",VisionClient.MAX_IMAGES,"maxBytes",VisionClient.MAX_TOTAL_BYTES));
+            })))
+            .GET("/tools/sleepisle/api/csrf",this::csrf)
+            .GET("/tools/sleepisle/api/archive",request->guard(access.identity().flatMap(archives::read).flatMap(PublicRoutes::json)))
+            .PUT("/tools/sleepisle/api/archive",request->guard(access.identity().flatMap(actor->{
+                AccountArchives.accountId(actor);
+                return DataBufferUtils.join(request.bodyToFlux(DataBuffer.class),1024*1024).map(buffer->{
+                    try{var bytes=new byte[buffer.readableByteCount()];buffer.read(bytes);return vision.decode(bytes);}
+                    finally{DataBufferUtils.release(buffer);}
+                }).switchIfEmpty(Mono.error(VisionClient.bad("存档内容为空")))
+                    .flatMap(body->archives.write(actor,body)).flatMap(PublicRoutes::json);
+            })))
+            .POST("/tools/sleepisle/api/recognize",request->guard(Mono.zip(config(),access.identity()).flatMap(pair->{
+                Access.require(pair.getT2(),pair.getT1());
+                return DataBufferUtils.join(request.bodyToFlux(DataBuffer.class),15*1024*1024).map(buffer->{
+                    try{var bytes=new byte[buffer.readableByteCount()];buffer.read(bytes);return vision.decode(bytes);}
+                    finally{DataBufferUtils.release(buffer);}
+                }).switchIfEmpty(Mono.error(VisionClient.bad("请选择截图")))
+                .flatMap(body->vision.recognize(pair.getT1(),pair.getT2().name(),body)).flatMap(PublicRoutes::json);
+            })))
+            .GET("/tools/sleepisle/{*path}",request->file(request.pathVariable("path").replaceFirst("^/","")))
+            .build();
+    }
+    private Mono<ServerResponse> csrf(ServerRequest request) {
+        Mono<CsrfToken> token=request.exchange().getAttribute(CsrfToken.class.getName());
+        return token==null?json(Map.of("token","","headerName","X-XSRF-TOKEN")):
+            token.flatMap(value->json(Map.of("token",value.getToken(),"headerName",value.getHeaderName())));
+    }
+    private Mono<ServerResponse> file(String name) {
+        boolean allowed=Set.of("index.html","app.js","picker.js","game-view.js","week-view.js","styles.css","game-ui.css","design-tokens.css","appearance.js","team-worker.js","data/catalog.json","data/game-details.json","data/extra-assets.json","data/example.json","data/assets.json","img/sleepisle.svg","img/sunday.svg","LICENSE","NOTICE.txt").contains(name)
+            ||name.matches("core/[a-z-]+\\.js")
+            ||name.matches("img/(pokemon|ingredient|berries|recipe|mainskill|type|misc|island)/[a-zA-Z0-9_-]+\\.png");
+        if(!allowed||name.contains(".."))return ServerResponse.notFound().build();
+        Resource resource=new ClassPathResource("web/"+name,PublicRoutes.class.getClassLoader());
+        // Optional filesystem resources are enabled only by the local preview launch command.
+        String previewRoot=System.getProperty("sleepisle.preview.webRoot");
+        if(previewRoot!=null)try{
+            Path root=Path.of(previewRoot).toRealPath(),file=root.resolve(name).normalize();
+            if(file.startsWith(root)&&Files.isRegularFile(file)&&file.toRealPath().startsWith(root))resource=new FileSystemResource(file);
+        }catch(java.io.IOException ignored){/* Keep the packaged resource. */}
+        if(!resource.exists())return ServerResponse.notFound().build();
+        String mime=name.equals("LICENSE")||name.endsWith(".txt")?"text/plain":name.endsWith(".html")?"text/html":name.endsWith(".css")?"text/css":name.endsWith(".js")?"text/javascript":
+            name.endsWith(".json")?"application/json":name.endsWith(".svg")?"image/svg+xml":"image/png";
+        var media=MediaType.parseMediaType(mime);
+        if(!mime.startsWith("image/"))media=new MediaType(media,StandardCharsets.UTF_8);
+        return ServerResponse.ok().contentType(media).cacheControl(CacheControl.noCache())
+            .header("X-Content-Type-Options","nosniff").body(BodyInserters.fromResource(resource));
+    }
+    private static Mono<ServerResponse> json(Object value){return ServerResponse.ok().contentType(MediaType.APPLICATION_JSON).cacheControl(CacheControl.noStore()).bodyValue(value);}
+    private static Mono<ServerResponse> guard(Mono<ServerResponse> action) {
+        return action.onErrorResume(failure->{
+            int status=failure instanceof ResponseStatusException error?error.getStatusCode().value():
+                failure instanceof org.springframework.core.io.buffer.DataBufferLimitException?413:500;
+            String message=failure instanceof ResponseStatusException error?error.getReason():status==413?"截图请求过大":"处理失败，请检查输入或稍后重试";
+            return ServerResponse.status(status).contentType(MediaType.APPLICATION_JSON).cacheControl(CacheControl.noStore()).bodyValue(Map.of("message",message==null?"请求失败":message));
+        });
+    }
+}
