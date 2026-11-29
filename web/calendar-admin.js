@@ -71,6 +71,6 @@ export class CalendarAdmin {
     this.busy=true;this.dialog.querySelectorAll('[data-admin-content] button,[data-admin-content] input,[data-admin-content] select').forEach(node=>node.disabled=true);this.message('正在保存…');
     try{this.data=await this.transport.save(id,body);this.select(id);await this.onSaved?.();this.message(reset?'已恢复官方数据':'活动修正已保存');}
     catch(error){this.message(error.message,true);}
-    finally{this.busy=false;this.renderList();this.renderEditor();}
+    finally{this.busy=false;this.dialog.querySelector('#calendarAdminSearch').disabled=false;this.renderList();this.renderEditor();}
   }
 }

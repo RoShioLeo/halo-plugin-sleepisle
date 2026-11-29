@@ -44,12 +44,17 @@ spec:
     - group: calendar
       label: 日历管理
       formSchema:
-        - $el: a
+        - $el: div
           attrs:
-            href: /tools/sleepisle/?manage=calendar
-            target: _blank
-            rel: noopener noreferrer
-          children: 打开活动修正
+            class: mb-4
+          children:
+            - $el: a
+              attrs:
+                class: btn btn-default btn-md
+                href: /tools/sleepisle/?manage=calendar
+                target: _blank
+                rel: noopener noreferrer
+              children: 打开活动修正
         - $formkit: switch
           name: enabled
           label: 展示活动日历

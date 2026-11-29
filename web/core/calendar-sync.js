@@ -1,7 +1,7 @@
 const failure='公告同步失败，请重试';
 
 export class CalendarAdminTransport {
-  constructor(fetchImpl=globalThis.fetch){this.fetch=fetchImpl;}
+  constructor(fetchImpl=globalThis.fetch){this.fetch=fetchImpl.bind(globalThis);}
   async request(path,options={}){
     const response=await this.fetch(path,{credentials:'same-origin',cache:'no-store',...options}),body=await response.json();
     if(!response.ok)throw new Error(body.message||'活动暂时无法保存，请重试');

@@ -3,6 +3,21 @@ import assert from 'node:assert/strict';
 import { normalizeCalendarFeed,calendarWindow,calendarTime,calendarIcon,calendarArticleBlocks,isCalendarActivity } from '../web/core/calendar.js';
 import { refreshOfficialCalendar,CalendarAdminTransport } from '../web/core/calendar-sync.js';
 
+test('calendar management keeps the browser global receiver for native fetch on read and CSRF-protected save',async()=>{
+  const original=globalThis.fetch,calls=[],next={schemaVersion:1,revision:2,events:[]};
+  globalThis.fetch=async function(path,options){
+    if(this!==globalThis)throw new TypeError("Failed to execute 'fetch' on 'Window': Illegal invocation");
+    calls.push({path,options});return {ok:true,json:async()=>path==='api/csrf'?{token:'test-token',headerName:'X-XSRF-TOKEN'}:next};
+  };
+  try{
+    const transport=new CalendarAdminTransport();
+    assert.deepEqual(await transport.read(),next);
+    assert.deepEqual(await transport.save('12345678',{revision:1,reset:true}),next);
+    assert.deepEqual(calls.map(call=>call.path),['api/calendar/manage','api/csrf','api/calendar/manage/12345678']);
+    assert.equal(calls[2].options.headers['X-XSRF-TOKEN'],'test-token');
+  }finally{globalThis.fetch=original;}
+});
+
 test('administrator activity corrections send the revision and CSRF without changing the source identity',async()=>{
   const calls=[],next={schemaVersion:1,revision:3,events:[]};
   const transport=new CalendarAdminTransport(async(path,options)=>{calls.push({path,options});return {ok:true,json:async()=>path==='api/csrf'?{token:'test-token',headerName:'X-XSRF-TOKEN'}:next};});
