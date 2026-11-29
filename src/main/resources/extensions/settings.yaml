@@ -19,6 +19,7 @@ spec:
         - $formkit: text
           name: model
           label: 默认模型
+          placeholder: gpt-6.1-terra
           help: 填写服务提供方支持图像输入的模型名称。
         - $formkit: password
           name: apiKey
@@ -34,6 +35,10 @@ spec:
           label: 允许已登录用户识别
           value: false
           help: 默认仅超级管理员可使用截图识别。手动录入和计算对访客开放。
+        - $cmp: SleepIsleAiTest
+          props:
+            kind: vision
+            values: '$get("vision").value'
         - $formkit: number
           name: hourlyLimit
           label: 每位用户每小时识别上限
@@ -68,7 +73,12 @@ spec:
         - $formkit: text
           name: model
           label: 公告整理模型（可选）
+          placeholder: gpt-6-luna
           help: 留空复用默认模型，可另填费用较低的文本模型。
+        - $cmp: SleepIsleAiTest
+          props:
+            kind: calendar
+            values: '$get("calendar").value'
         - $formkit: number
           name: refreshHours
           label: 官方公告同步间隔 / 小时

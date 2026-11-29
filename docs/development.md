@@ -2,7 +2,7 @@
 
 ## 构建
 
-使用 JDK 21、Node.js 22+，普通构建无需安装 npm 依赖，也不联网刷新游戏数据。
+使用 JDK 21、Node.js 24。首次构建会安装原生后台测试控件的 pnpm 依赖，普通构建不联网刷新游戏数据。
 
 ```powershell
 node --test tests/*.test.mjs
@@ -24,6 +24,7 @@ node design/generate.mjs --check
 | `web/data/`、`web/img/` | 固定版本的离线数据与图片 |
 | `src/main/java/` | Halo 路由、账号隔离、权限、AI 代理和官方公告同步 / 缓存 |
 | `src/main/resources/` | 插件元数据、设置、权限与标识 |
+| `ui/src/` | 注册到原生设置表单的 AI 测试组件，复用 Halo Vue 与按钮 |
 | `tests/`、`src/test/` | 核心计算、导入、库存和服务端回归 |
 
 ## 本地预览

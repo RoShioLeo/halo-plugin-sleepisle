@@ -18,6 +18,8 @@
 
 ## 外观与维护
 
+后台 AI 测试在原生设置表单内使用 Halo `VButton`，以原生字号、间距及成功 / 错误文字反馈结果；测试控件通过 Console UI 模块注册，没有独立后台页面。活动修正链接也使用原生按钮角色。复用 Halo 宿主共享依赖，不向其他产品注入样式。
+
 浅色、深色、跟随系统共用 `lemonslice-color-mode` 存储键。账号存档独立保存在 Halo 后端，外观偏好保留为浏览器级公共设置。
 
 页眉、页脚遵循主规范的[工具页页眉与页脚](https://github.com/RoShioLeo/halo-theme-lemonglow/blob/main/docs/design-system.md#工具页页眉与页脚)。本产品右侧为按权限显示的插件设置和外观入口；页脚左侧为产品版本、LemonSlice 与代码许可，右侧为非官方标识及素材来源。源码中的结构已与字镜对齐。

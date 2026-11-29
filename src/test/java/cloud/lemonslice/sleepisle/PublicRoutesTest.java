@@ -26,6 +26,7 @@ class PublicRoutesTest {
         http.get().uri("/tools/sleepisle/api/calendar").exchange().expectStatus().isOk().expectBody().jsonPath("$.events").isArray().jsonPath("$.enabled").isEqualTo(false).jsonPath("$.apiKey").doesNotExist();
         http.get().uri("/tools/sleepisle/api/calendar/12345678").exchange().expectStatus().isNotFound();
         http.post().uri("/tools/sleepisle/api/calendar/refresh").exchange().expectStatus().isUnauthorized();
+        http.post().uri("/tools/sleepisle/api/ai/test").contentType(org.springframework.http.MediaType.APPLICATION_JSON).bodyValue("{\"kind\":\"vision\"}").exchange().expectStatus().isUnauthorized();
         http.get().uri("/tools/sleepisle/img/misc/box.png").exchange().expectStatus().isOk().expectHeader().contentType("image/png");
         http.get().uri("/tools/sleepisle/img/island/greengrass.png").exchange().expectStatus().isOk();
         http.get().uri("/tools/sleepisle/data/game-details.json").exchange().expectStatus().isOk();

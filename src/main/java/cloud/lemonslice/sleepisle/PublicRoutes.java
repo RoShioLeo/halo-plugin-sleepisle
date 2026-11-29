@@ -32,7 +32,8 @@ public final class PublicRoutes {
     private final Access access;
     private final AccountArchives archives;
     private final CalendarService calendar;
-    public PublicRoutes(ReactiveSettingFetcher settings,VisionClient vision,Access access,AccountArchives archives,CalendarService calendar){this.settings=settings;this.vision=vision;this.access=access;this.archives=archives;this.calendar=calendar;}
+    private final AiConnectionTest aiTests;
+    public PublicRoutes(ReactiveSettingFetcher settings,VisionClient vision,Access access,AccountArchives archives,CalendarService calendar){this.settings=settings;this.vision=vision;this.access=access;this.archives=archives;this.calendar=calendar;this.aiTests=new AiConnectionTest(vision);}
     private Mono<VisionConfig> config(){return settings.fetch("vision",VisionConfig.class).defaultIfEmpty(VisionConfig.empty());}
     @Bean public RouterFunction<ServerResponse> sleepIsleWeb() {
         return RouterFunctions.route()
@@ -47,6 +48,7 @@ public final class PublicRoutes {
                     "maxImages",VisionClient.MAX_IMAGES,"maxBytes",VisionClient.MAX_TOTAL_BYTES));
             })))
             .GET("/tools/sleepisle/api/csrf",this::csrf)
+            .POST("/tools/sleepisle/api/ai/test",this::testAi)
             .GET("/tools/sleepisle/api/calendar",request->guard(calendar.read().flatMap(PublicRoutes::calendarJson)))
             .GET("/tools/sleepisle/api/calendar/manage",request->adminCalendar(request,false))
             .PUT("/tools/sleepisle/api/calendar/manage/{id}",request->adminCalendar(request,true))
@@ -88,6 +90,16 @@ public final class PublicRoutes {
             if(!write)return calendar.management().flatMap(PublicRoutes::calendarJson);
             return DataBufferUtils.join(request.bodyToFlux(DataBuffer.class),65536).map(buffer->{try{var bytes=new byte[buffer.readableByteCount()];buffer.read(bytes);return vision.decode(bytes);}finally{DataBufferUtils.release(buffer);}})
                 .switchIfEmpty(Mono.error(VisionClient.bad("活动修正内容为空"))).flatMap(body->calendar.edit(request.pathVariable("id"),body)).flatMap(PublicRoutes::calendarJson);
+        }));
+    }
+    private Mono<ServerResponse> testAi(ServerRequest request){
+        return guard(access.identity().flatMap(actor->{
+            if(!actor.authenticated())return Mono.error(new ResponseStatusException(org.springframework.http.HttpStatus.UNAUTHORIZED,"请先登录"));
+            if(!actor.administrator())return Mono.error(new ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN,"需要管理员权限"));
+            return DataBufferUtils.join(request.bodyToFlux(DataBuffer.class),32768).map(buffer->{try{var bytes=new byte[buffer.readableByteCount()];buffer.read(bytes);return vision.decode(bytes);}finally{DataBufferUtils.release(buffer);}})
+                .switchIfEmpty(Mono.error(VisionClient.bad("请选择测试类型")))
+                .flatMap(body->Mono.zip(config(),settings.fetch("calendar",CalendarConfig.class).defaultIfEmpty(CalendarConfig.defaults()))
+                    .flatMap(pair->aiTests.run(actor.name(),AiConnectionTest.resolve(body,pair.getT1(),pair.getT2())))).flatMap(PublicRoutes::json);
         }));
     }
     private Mono<ServerResponse> file(String name) {

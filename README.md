@@ -13,7 +13,7 @@
 
 ## 构建与本地开发
 
-需要 JDK 21、Node.js 22+。无需 npm 安装依赖。
+需要 JDK 21、Node.js 24+。首次构建会安装原生后台测试控件的 pnpm 依赖，公开工具页仍使用原生 JavaScript。
 
 ```powershell
 node --test tests/*.test.mjs
@@ -29,7 +29,7 @@ node design/generate.mjs --check
 
 ## 视觉服务设置
 
-在 Halo「插件 → 眠岛研究所 → 视觉 AI」设置中启用，填写支持图片输入的 OpenAI 兼容 Chat Completions API 基础地址、模型和密钥。可关闭 `response_format` 兼容不支持 JSON 模式的服务。模型名由所配置服务决定。
+在 Halo「插件 → 眠岛研究所 → AI 服务」设置中填写支持图片输入的 OpenAI 兼容 Chat Completions API 基础地址、模型和密钥，测试通过后启用。公告模型可在「日历管理」单独设置；测试入口和配置说明见 [AI 服务](docs/ai-services.md)。
 
 默认仅超级管理员可识别；站长可开放给已登录用户，并设每位用户每小时 1–100 次的限额。未配置服务时手动录入、计算与账号存档照常可用。图片只在识别请求中转发，不写入插件存档；第三方视觉服务如何留存图片取决于该服务。单张 PNG / JPEG ≤5 MiB，最多 6 张、合计 ≤10 MiB。
 

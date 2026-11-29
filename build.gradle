@@ -16,7 +16,7 @@ java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.release = 21 }
 test { useJUnitPlatform() }
 tasks.register('coreTest', Exec) {
-    commandLine 'node', '--test', '--test-timeout=30000', 'tests/core.test.mjs', 'tests/import.test.mjs', 'tests/storage.test.mjs', 'tests/account.test.mjs', 'tests/week.test.mjs', 'tests/calendar.test.mjs', 'tests/optimization.test.mjs'
+    commandLine 'node', '--test', '--test-timeout=30000', 'tests/core.test.mjs', 'tests/import.test.mjs', 'tests/storage.test.mjs', 'tests/account.test.mjs', 'tests/week.test.mjs', 'tests/calendar.test.mjs', 'tests/ai-test.test.mjs', 'tests/optimization.test.mjs'
 }
 tasks.register('designCheck', Exec) { commandLine 'node', 'design/generate.mjs', '--check' }
 check { dependsOn coreTest, designCheck }
@@ -29,4 +29,11 @@ processResources {
     from('licenses') { into 'META-INF/licenses' }
 }
 tasks.named('generatePluginComponentsIdx') { notCompatibleWithConfigurationCache('Plugin component indexing uses Task.project.') }
+tasks.register('processUiResources', Sync) {
+    from project(':ui').layout.buildDirectory.dir('dist')
+    into layout.buildDirectory.dir('resources/main/ui')
+    dependsOn project(':ui').tasks.named('assemble')
+    shouldRunAfter tasks.named('processResources')
+}
+tasks.named('classes') { dependsOn tasks.named('processUiResources') }
 halo { version = '2.27.2' }
