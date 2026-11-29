@@ -29,7 +29,7 @@ class CalendarAiTest {
             // Screenshot recognition is disabled, while the separate calendar feature may use the configured provider.
             var provider=new VisionConfig(false,"http://127.0.0.1:"+server.getAddress().getPort()+"/v1","vision-model","calendar-fixture-key",true,false,1);
             var settings=(ReactiveSettingFetcher)Proxy.newProxyInstance(getClass().getClassLoader(),new Class<?>[]{ReactiveSettingFetcher.class},(proxy,method,args)->Mono.just(args[0].equals("calendar")?config:provider));
-            var db=new AccountArchivesTest();var source=new CalendarServiceTest.Source();var service=new CalendarService(db.client,settings,source,new VisionClient());
+            var db=new AccountArchivesTest();var source=new CalendarServiceTest.Source();var service=new CalendarService(db.client,settings,source,new VisionClient(),CalendarServiceTest.glyphLens());
             service.read().block(Duration.ofSeconds(3));
             boolean saved=false;
             for(int i=0;i<150;i++){
@@ -41,7 +41,7 @@ class CalendarAiTest {
             var input=CalendarSource.JSON.readTree(sent.path("messages").get(1).path("content").asText());
             assertTrue(input.has("body"));assertTrue(input.has("times"));assertFalse(input.has("images"));assertFalse(input.has("profiles"));assertFalse(input.has("apiKey"));
             var current=service.read().block(Duration.ofSeconds(3));assertEquals("ai",current.path("events").get(0).path("extraction").asText());
-            var reloaded=new CalendarService(db.client,settings,source,new VisionClient()).read().block(Duration.ofSeconds(3));
+            var reloaded=new CalendarService(db.client,settings,source,new VisionClient(),CalendarServiceTest.glyphLens()).read().block(Duration.ofSeconds(3));
             assertEquals("ai",reloaded.path("events").get(0).path("extraction").asText());assertEquals(1,calls.get());
         }finally{server.stop(0);}
     }

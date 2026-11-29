@@ -48,6 +48,8 @@ public final class PublicRoutes {
             })))
             .GET("/tools/sleepisle/api/csrf",this::csrf)
             .GET("/tools/sleepisle/api/calendar",request->guard(calendar.read().flatMap(PublicRoutes::calendarJson)))
+            .GET("/tools/sleepisle/api/calendar/manage",request->adminCalendar(request,false))
+            .PUT("/tools/sleepisle/api/calendar/manage/{id}",request->adminCalendar(request,true))
             .GET("/tools/sleepisle/api/calendar/{id}",request->guard(calendar.article(request.pathVariable("id")).flatMap(PublicRoutes::calendarJson)))
             .POST("/tools/sleepisle/api/calendar/refresh",request->guard(access.identity().flatMap(actor->{
                 if(!actor.authenticated())return Mono.error(new ResponseStatusException(org.springframework.http.HttpStatus.UNAUTHORIZED,"请先登录"));
@@ -79,8 +81,17 @@ public final class PublicRoutes {
         return token==null?json(Map.of("token","","headerName","X-XSRF-TOKEN")):
             token.flatMap(value->json(Map.of("token",value.getToken(),"headerName",value.getHeaderName())));
     }
+    private Mono<ServerResponse> adminCalendar(ServerRequest request,boolean write){
+        return guard(access.identity().flatMap(actor->{
+            if(!actor.authenticated())return Mono.error(new ResponseStatusException(org.springframework.http.HttpStatus.UNAUTHORIZED,"请先登录"));
+            if(!actor.administrator())return Mono.error(new ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN,"需要管理员权限"));
+            if(!write)return calendar.management().flatMap(PublicRoutes::calendarJson);
+            return DataBufferUtils.join(request.bodyToFlux(DataBuffer.class),65536).map(buffer->{try{var bytes=new byte[buffer.readableByteCount()];buffer.read(bytes);return vision.decode(bytes);}finally{DataBufferUtils.release(buffer);}})
+                .switchIfEmpty(Mono.error(VisionClient.bad("活动修正内容为空"))).flatMap(body->calendar.edit(request.pathVariable("id"),body)).flatMap(PublicRoutes::calendarJson);
+        }));
+    }
     private Mono<ServerResponse> file(String name) {
-        boolean allowed=Set.of("index.html","app.js","picker.js","game-view.js","week-view.js","calendar-view.js","styles.css","game-ui.css","design-tokens.css","appearance.js","team-worker.js","planning-worker.js","data/catalog.json","data/game-details.json","data/extra-assets.json","data/example.json","data/assets.json","img/sleepisle.svg","img/sunday.svg","LICENSE","NOTICE.txt").contains(name)
+        boolean allowed=Set.of("index.html","app.js","picker.js","game-view.js","week-view.js","calendar-view.js","calendar-admin.js","styles.css","game-ui.css","design-tokens.css","appearance.js","team-worker.js","planning-worker.js","data/catalog.json","data/game-details.json","data/extra-assets.json","data/example.json","data/assets.json","img/sleepisle.svg","img/sleepisle-small.svg","img/sunday.svg","LICENSE","NOTICE.txt").contains(name)
             ||name.matches("core/[a-z-]+\\.js")
             ||name.matches("img/(pokemon|ingredient|berries|recipe|mainskill|type|misc|island)/[a-zA-Z0-9_-]+\\.png");
         if(!allowed||name.contains(".."))return ServerResponse.notFound().build();

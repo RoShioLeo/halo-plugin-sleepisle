@@ -1,20 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none" role="img" aria-labelledby="logo-title logo-description">
   <title id="logo-title">眠岛研究所</title>
-  <desc id="logo-description">浅薄荷底、暖金月牙与深青绿的椰树、岛岸线。</desc>
+  <desc id="logo-description">小尺寸图标：薄荷底、金色月牙和深青绿椰树小岛。</desc>
   <rect width="64" height="64" rx="16" fill="#EAF4ED"/>
-  <svg x="5.6" y="3.9" width="56" height="56" viewBox="288 166 732 732" color="#426B5B" fill="none" aria-hidden="true">
-<!-- Crescent: exact intersections of two circles; outer radius 121, inner radius 113. -->
-  <path id="moon" d="M489.541368 219.917871 A121 121 0 1 0 530.330268 434.739413 A113 113 0 0 1 489.541368 219.917871 Z" stroke="#946D12" stroke-width="16" stroke-linejoin="round"/>
-  <g id="palm" fill="currentColor">
-    <circle cx="755" cy="417" r="8"/>
-    <path id="trunk" d="M749 410 C768 511 736 633 685 719 L721 729 C771 627 796 508 761 411 Z"/>
-    <path id="frond-upper-left" d="M756 418 C739 344 684 282 622 300 C597 302 580 316 568 328 C563 333 565 337 572 333 C642 306 710 352 756 418 Z"/>
-    <path id="frond-upper-right" d="M753 417 C774 327 840 268 899 299 C911 303 923 309 926 313 C931 318 928 319 920 316 C841 288 796 343 753 417 Z"/>
-    <path id="frond-left" d="M757 414 C702 377 641 396 594 442 C574 465 564 497 559 525 C556 538 562 541 568 527 C604 454 670 420 757 423 Z"/>
-    <path id="frond-right" d="M756 411 C823 367 907 390 944 450 C952 464 958 486 958 496 C958 505 953 502 949 491 C912 427 835 403 756 420 Z"/>
-    <path id="frond-lower-right" d="M756 420 C821 441 864 508 856 560 C854 575 852 585 849 592 C845 600 841 596 842 587 C847 521 800 463 756 420 Z"/>
+  <!-- Circular crescent, optically weighted for favicon and plugin-list sizes. -->
+  <path id="moon" d="M15.95509 7.55764 A9.5 9.5 0 1 0 25.31414 21.59621 A8.5 8.5 0 0 1 15.95509 7.55764 Z" stroke="#946D12" stroke-width="2.8" stroke-linejoin="round"/>
+  <g id="palm" fill="#426B5B" stroke="#426B5B" stroke-width="1.2" stroke-linejoin="round">
+    <path d="M42.3 23 C46 29 44 37.5 38 45 L34.8 43.8 C40.3 35.8 42.8 30 42.3 23Z"/>
+    <path d="M43 23 C38.5 12.2 32 9.6 26.8 14.2 C34 12.5 38.3 17.4 43 23Z"/>
+    <path d="M43 23 C47.5 12 54 10.2 58 15.5 C51.5 13.9 47.5 18.3 43 23Z"/>
+    <path d="M43 23 C33 18.5 25.8 24.5 24.7 33.6 C30 27.1 35.7 24.5 43 23Z"/>
+    <path d="M43 23 C51.1 18.6 58 23.8 59.2 32.6 C53.7 26.4 49 24.7 43 23Z"/>
+    <path d="M43 23 C50 26.2 53.8 32.6 51.6 38.3 C50.6 31.8 47.1 27.1 43 23Z"/>
   </g>
-  <path id="island" fill="currentColor" d="M410 775 C535 691 686 686 834 776 C843 782 841 793 830 787 C687 726 548 714 416 782 C405 788 402 781 410 775 Z"/>
-  <path id="shoreline" d="M350 825 C442 801 534 801 626 825 S810 849 902 825" stroke="currentColor" stroke-width="20" stroke-linecap="round"/>
-  </svg>
+  <path id="island" d="M13.5 49 Q31.8 38.5 50.5 49" stroke="#426B5B" stroke-width="3" stroke-linecap="round"/>
+  <path id="shoreline" d="M9 56 Q21.5 53 34 56 T59 56" stroke="#426B5B" stroke-width="3.1" stroke-linecap="round"/>
 </svg>

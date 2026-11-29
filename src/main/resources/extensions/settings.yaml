@@ -44,11 +44,17 @@ spec:
     - group: calendar
       label: 日历管理
       formSchema:
+        - $el: a
+          attrs:
+            href: /tools/sleepisle/?manage=calendar
+            target: _blank
+            rel: noopener noreferrer
+          children: 打开活动修正
         - $formkit: switch
           name: enabled
           label: 展示活动日历
           value: true
-          help: 展示本周与下周的活动；这两周没有已确认活动时自动隐藏 banner。
+          help: 展示从本周起四周内的活动；本周固定显示，后面三周有活动才显示。
         - $formkit: switch
           name: useAi
           label: AI 整理官方公告
@@ -63,8 +69,9 @@ spec:
           label: 官方公告同步间隔 / 小时
           value: 6
           min: 1
-          max: 24
-          validation: required|min:1|max:24
+          step: 1
+          validation: required|number|min:1
+          help: 按小时填写，例如一周为 168 小时；也可在工具页手动同步公告。
         - $formkit: textarea
           name: extraUrls
           label: 补充官方公告

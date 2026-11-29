@@ -8,6 +8,6 @@
 | [连续三餐](meal-planning.md) | 跨餐留料、到货、选宠用途、组队搜索与验证依据 |
 | [开发说明](development.md) | 构建、源码职责、本地预览与数据更新 |
 | [验收记录](verification.md) | 自动测试、页面检查与未验证项 |
-| [活动日历](event-calendar.md) | 两周 banner、官方来源、AI 缓存、后台设置与规则扩展 |
+| [活动日历](event-calendar.md) | 四周 banner、活动修正、官方来源、字镜存档与 AI 整理 |
 
 第三方数据、素材和代码来源见仓库根目录的 [NOTICE](../NOTICE.md)，原始来源提交与校验值见 [data-inputs.json](data-inputs.json)。

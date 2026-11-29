@@ -1,6 +1,5 @@
 package cloud.lemonslice.sleepisle;
 
-import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -15,10 +14,8 @@ import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.util.HtmlUtils;
@@ -36,16 +33,7 @@ public class CalendarSource {
     private static final Pattern ATTR=Pattern.compile("([a-zA-Z0-9_-]+)\\s*=\\s*[\"']([^\"']*)[\"']");
     private final WebClient web=WebClient.builder().codecs(c->c.defaultCodecs().maxInMemorySize(1024*1024))
         .defaultHeader("User-Agent","SleepIsle-Lab/0.1 (+https://github.com/RoShioLeo/halo-plugin-sleepisle)").build();
-    private final Map<String,String> characters;
     public record Batch(List<ObjectNode> articles,boolean partial) {}
-    public CalendarSource(){
-        try(var input=new ClassPathResource("calendar-character-map.json",getClass().getClassLoader()).getInputStream()){
-            characters=JSON.readValue(input,new TypeReference<>(){});
-        }catch(Exception failure){throw new IllegalStateException("日历字镜快照未打包",failure);}
-    }
-    String simplify(String text){
-        var out=new StringBuilder();text.codePoints().forEach(cp->{String c=new String(Character.toChars(cp));out.append(characters.getOrDefault(c,c));});return out.toString();
-    }
     static String articleUrl(String value){
         if(value==null)return null;
         String url=value.trim();if(url.startsWith("/"))url=HOST+url;
@@ -78,6 +66,9 @@ public class CalendarSource {
             .replaceAll("(?i)<br\\s*/?>|</(?:p|div|li|h[1-6])>","\n").replaceAll("(?s)<[^>]+>",""))
             .replace('\u00a0',' ').replaceAll("[\\t ]+"," ").replaceAll(" *\\n *","\n").replaceAll("\\n{3,}","\n\n").trim();
     }
+    static String clip(String value,int length){
+        int end=Math.min(value.length(),length);if(end>0&&end<value.length()&&Character.isHighSurrogate(value.charAt(end-1)))end--;return value.substring(0,end);
+    }
     static String attr(String attributes,String name){
         var match=ATTR.matcher(attributes);while(match.find())if(match.group(1).equals(name))return HtmlUtils.htmlUnescape(match.group(2));return "";
     }
@@ -97,16 +88,16 @@ public class CalendarSource {
         int end=html.indexOf("</article>",bodyStart.end());
         String body=html.substring(bodyStart.end(),end<0?html.length():end);
         var article=JSON.createObjectNode();article.put("id",url.substring(0,url.length()-1).substring(url.substring(0,url.length()-1).lastIndexOf('/')+1));
-        article.put("title",simplify(title.replaceFirst("^[【\\[].*?[】\\]]\\s*","")));article.put("rawTitle",title);
+        article.put("title",title.replaceFirst("^[【\\[].*?[】\\]]\\s*",""));article.put("rawTitle",title);
         var category=Pattern.compile("/zh/news/category/([a-z]+)/").matcher(classContent(html,"header","header_4"));
         article.put("category",category.find()?category.group(1):"unknown");
         article.put("summary","活动详情以官方公告为准。");article.put("extraction","official");
-        var source=article.putObject("source");source.put("url",url);source.put("language","zh-Hant");source.put("adapterVersion","official-html-2");source.put("contentHash",hash(title+body));source.put("checkedAt",Instant.now().toString());
+        var source=article.putObject("source");source.put("url",url);source.put("language","zh-Hant");source.put("adapterVersion","official-html-3");source.put("contentHash",hash(title+body));source.put("checkedAt",Instant.now().toString());
         var published=TIME.matcher(classContent(html,"p","header_4__date"));
         if(published.find())try{source.put("publishedAt",Instant.ofEpochSecond(Long.parseLong(attr(published.group(1),"data-time"))).toString());}catch(RuntimeException ignored){}
         String original=text(body);
-        article.put("body",original.substring(0,Math.min(original.length(),16000)));
-        article.put("originalBody",original.substring(0,Math.min(original.length(),64000)));
+        article.put("body",clip(original,16000));
+        article.put("originalBody",clip(original,64000));
         article.put("originalTruncated",original.length()>64000);
         article.putArray("islands");article.putArray("bonuses");article.putArray("reviewIssues");article.putArray("unconfirmedPeriods");
         var times=article.putArray("times");var positions=new ArrayList<int[]>();var match=TIME.matcher(body);
@@ -126,7 +117,7 @@ public class CalendarSource {
             var start=times.get(i);var finish=times.get(i+1);if(!validRange(start,finish))continue;
             String key=start.path("at").asText()+finish.path("at").asText()+start.path("basis").asText();if(!seen.add(key))continue;
             String prefix=text(body.substring(Math.max(0,positions.get(i)[0]-600),positions.get(i)[0]));
-            var headings=Pattern.compile("[【〖]([^】〗]{1,35})[】〗]").matcher(prefix);String label="活动";while(headings.find())label=simplify(headings.group(1));
+            var headings=Pattern.compile("[【〖]([^】〗]{1,35})[】〗]").matcher(prefix);String label="活动";while(headings.find())label=headings.group(1);
             addPeriod(periods.addObject(),"p"+periods.size(),label,start,finish);
         }
         if(periods.isEmpty())article.withArray("reviewIssues").add("活动期间尚未确认");
@@ -150,13 +141,13 @@ public class CalendarSource {
         out.putArray("islands");out.putArray("bonuses");out.putArray("reviewIssues");out.putArray("unconfirmedPeriods");var basePeriods=out.putArray("periods");
         for(var period:article.path("periods"))if(!period.path("id").asText().startsWith("ai"))basePeriods.add(period);
         if(basePeriods.isEmpty())out.withArray("reviewIssues").add("活动期间尚未确认");
-        String summary=result.path("summary").asText("");if(!summary.isBlank())out.put("summary",simplify(summary.substring(0,Math.min(300,summary.length()))));
+        String summary=result.path("summary").asText("");if(!summary.isBlank())out.put("summary",summary.substring(0,Math.min(300,summary.length())));
         String category=result.path("category").asText("");if(category.matches("[a-z_-]{1,40}"))out.put("category",category);
-        if(result.path("islands").isArray())for(var item:result.path("islands"))if(item.isTextual()&&item.asText().length()<=60&&out.withArray("islands").size()<12)out.withArray("islands").add(simplify(item.asText()));
+        if(result.path("islands").isArray())for(var item:result.path("islands"))if(item.isTextual()&&item.asText().length()<=60&&out.withArray("islands").size()<12)out.withArray("islands").add(item.asText());
         if(result.path("bonuses").isArray())for(var bonus:result.path("bonuses")){
             if(out.withArray("bonuses").size()>=16)break;
             var clean=out.withArray("bonuses").addObject();String type=bonus.path("type").asText("unknown");clean.put("type",type.matches("[a-zA-Z0-9_.-]{1,80}")?type:"unknown");
-            clean.put("support","display_only");String raw=bonus.path("rawText").asText("");clean.put("rawText",simplify(raw.substring(0,Math.min(200,raw.length()))));
+            clean.put("support","display_only");String raw=bonus.path("rawText").asText("");clean.put("rawText",raw.substring(0,Math.min(200,raw.length())));
             if(bonus.path("params").isObject()&&bonus.path("params").toString().length()<=1500)clean.set("params",bonus.path("params"));else clean.putObject("params");
         }
         if(result.path("phases").isArray())for(var phase:result.path("phases")){
@@ -165,18 +156,24 @@ public class CalendarSource {
             for(var time:article.path("times")){if(time.path("id").asText().equals(phase.path("startRef").asText()))start=time;if(time.path("id").asText().equals(phase.path("endRef").asText()))end=time;}
             if(!validRange(start,end)){out.withArray("reviewIssues").add("AI 时段未能匹配官方时间数据");continue;}
             boolean duplicate=false;for(var period:out.path("periods"))if(period.path("startsAt").equals(start.path("at"))&&period.path("endsAt").equals(end.path("at")))duplicate=true;
-            if(!duplicate){String label=phase.path("name").asText("活动");addPeriod(out.withArray("unconfirmedPeriods").addObject(),"ai"+out.withArray("unconfirmedPeriods").size(),simplify(label.substring(0,Math.min(40,label.length()))),start,end);out.withArray("reviewIssues").add("AI 补充时段待核对，未加入日历");}
+            if(!duplicate){String label=phase.path("name").asText("活动");addPeriod(out.withArray("unconfirmedPeriods").addObject(),"ai"+out.withArray("unconfirmedPeriods").size(),label.substring(0,Math.min(40,label.length())),start,end);out.withArray("reviewIssues").add("AI 补充时段待核对，未加入日历");}
         }
-        if(result.path("reviewIssues").isArray())for(var issue:result.path("reviewIssues"))if(issue.isTextual()&&issue.asText().length()<=160&&out.withArray("reviewIssues").size()<12)out.withArray("reviewIssues").add(simplify(issue.asText()));
+        if(result.path("reviewIssues").isArray())for(var issue:result.path("reviewIssues"))if(issue.isTextual()&&issue.asText().length()<=160&&out.withArray("reviewIssues").size()<12)out.withArray("reviewIssues").add(issue.asText());
         return out;
+    }
+    static boolean isCalendarActivity(JsonNode article){
+        if(java.util.Set.of("information","maintenance","update","notice","product","goods").contains(article.path("category").asText("").toLowerCase(java.util.Locale.ROOT)))return false;
+        return !Pattern.compile("限定包|礼包|禮包|组合包|組合包|礼盒|禮盒").matcher(article.path("title").asText("")+" "+article.path("rawTitle").asText("")).find();
     }
     static ObjectNode publicArticle(ObjectNode article){
         var copy=JSON.createObjectNode();for(String key:List.of("id","title","rawTitle","category","summary","source","periods","islands","bonuses","reviewIssues","unconfirmedPeriods","extraction"))if(article.has(key))copy.set(key,article.get(key));
         return copy;
     }
-    static ObjectNode publicBody(ObjectNode article){
-        var copy=JSON.createObjectNode();copy.put("id",article.path("id").asText());copy.put("title",article.path("rawTitle").asText(article.path("title").asText()));
-        copy.put("body",article.path("originalBody").asText(article.path("body").asText()));copy.put("truncated",article.path("originalTruncated").asBoolean());
+    ObjectNode publicBody(ObjectNode article){
+        boolean converted=GlyphLensClient.ready(article);
+        var copy=JSON.createObjectNode();copy.put("id",article.path("id").asText());copy.put("title",converted?article.path("displayTitle").asText():article.path("rawTitle").asText(article.path("title").asText()));
+        String body=converted?article.path("displayBody").asText():article.path("originalBody").asText(article.path("body").asText());
+        copy.put("body",clip(body,64000));copy.put("truncated",article.path("originalTruncated").asBoolean()||body.length()>64000);copy.put("language",converted?"zh-Hans":"zh-Hant");
         copy.set("source",article.path("source"));return copy;
     }
 }

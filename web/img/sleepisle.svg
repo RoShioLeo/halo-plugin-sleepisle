@@ -4,8 +4,8 @@
   <rect width="64" height="64" rx="16" fill="#EAF4ED"/>
   <svg x="5.6" y="3.9" width="56" height="56" viewBox="288 166 732 732" color="#426B5B" fill="none" aria-hidden="true">
 <!-- Crescent: exact intersections of two circles; outer radius 121, inner radius 113. -->
-  <path id="moon" d="M489.541368 219.917871 A121 121 0 1 0 530.330268 434.739413 A113 113 0 0 1 489.541368 219.917871 Z" stroke="#946D12" stroke-width="16" stroke-linejoin="round"/>
-  <g id="palm" fill="currentColor">
+  <path id="moon" d="M489.541368 219.917871 A121 121 0 1 0 530.330268 434.739413 A113 113 0 0 1 489.541368 219.917871 Z" stroke="#946D12" stroke-width="22" stroke-linejoin="round"/>
+  <g id="palm" fill="currentColor" stroke="currentColor" stroke-width="6" stroke-linejoin="round">
     <circle cx="755" cy="417" r="8"/>
     <path id="trunk" d="M749 410 C768 511 736 633 685 719 L721 729 C771 627 796 508 761 411 Z"/>
     <path id="frond-upper-left" d="M756 418 C739 344 684 282 622 300 C597 302 580 316 568 328 C563 333 565 337 572 333 C642 306 710 352 756 418 Z"/>
@@ -14,7 +14,7 @@
     <path id="frond-right" d="M756 411 C823 367 907 390 944 450 C952 464 958 486 958 496 C958 505 953 502 949 491 C912 427 835 403 756 420 Z"/>
     <path id="frond-lower-right" d="M756 420 C821 441 864 508 856 560 C854 575 852 585 849 592 C845 600 841 596 842 587 C847 521 800 463 756 420 Z"/>
   </g>
-  <path id="island" fill="currentColor" d="M410 775 C535 691 686 686 834 776 C843 782 841 793 830 787 C687 726 548 714 416 782 C405 788 402 781 410 775 Z"/>
-  <path id="shoreline" d="M350 825 C442 801 534 801 626 825 S810 849 902 825" stroke="currentColor" stroke-width="20" stroke-linecap="round"/>
+  <path id="island" fill="currentColor" stroke="currentColor" stroke-width="6" stroke-linejoin="round" d="M410 775 C535 691 686 686 834 776 C843 782 841 793 830 787 C687 726 548 714 416 782 C405 788 402 781 410 775 Z"/>
+  <path id="shoreline" d="M350 825 C442 801 534 801 626 825 S810 849 902 825" stroke="currentColor" stroke-width="26" stroke-linecap="round"/>
   </svg>
 </svg>

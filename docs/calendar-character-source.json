@@ -1,7 +1,0 @@
-{
-  "tool": "GlyphLens",
-  "source": "https://github.com/RoShioLeo/halo-plugin-glyphlens/blob/main/dictionary/data/dictionary.json",
-  "sha256": "5927bb077899f89b7aaf8e29318274aeb2048f6551dd6766a38a24233c11c134",
-  "mode": "one2one, first candidate; no phrase expansion",
-  "entries": 12711
-}

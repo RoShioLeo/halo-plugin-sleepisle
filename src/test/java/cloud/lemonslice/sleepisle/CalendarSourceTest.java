@@ -5,12 +5,24 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 
 class CalendarSourceTest {
+    @Test void boundedOriginalAndAiTextNeverCutThroughASupplementaryCharacter(){
+        String value="甲".repeat(63999)+"𠀀";var article=new CalendarSource().parse(URL,html(value));
+        assertEquals(63999,article.path("originalBody").asText().length());assertTrue(article.path("originalTruncated").asBoolean());
+        assertEquals("甲",CalendarSource.clip("甲𠀀",2));assertEquals("甲𠀀",CalendarSource.clip("甲𠀀",3));
+    }
     static final String URL="https://www.pokemonsleep.net/zh/news/343537373035343036333435353130393133/";
     static String html(String body){return "<header class='header_4'><a href='/zh/news/category/event/'>活動</a><p class='header_4__date'><time data-time='1794538800'>2026/11/13</time></p><h1 class='header_4__h1'>【活動】第41次「好眠日」</h1></header><div class='article_2__content wp_content_4'>"+body+"</div></article>";}
     static String time(long epoch,boolean local){return "<time data-time='"+epoch+"' data-raw-date='"+(local?1:0)+"'>官方时间</time>";}
     static String body(){return "<p>【舉辦期間】<br>"+time(1795406400L,true)+"～"+time(1795665599L,true)+"</p>";}
     ObjectNode article(){return new CalendarSource().parse(URL,html(body()));}
-    ObjectNode result(){var value=CalendarSource.JSON.createObjectNode();value.put("summary","活動獎勵");value.putArray("phases");value.putArray("bonuses");value.putArray("islands");value.putArray("reviewIssues");return value;}
+    ObjectNode result(){var value=CalendarSource.JSON.createObjectNode();value.put("summary","活动奖励");value.putArray("phases");value.putArray("bonuses");value.putArray("islands");value.putArray("reviewIssues");return value;}
+    @Test void bundleAndInformationNoticesAreNotCalendarActivities(){
+        var value=article();assertTrue(CalendarSource.isCalendarActivity(value));
+        value.put("category","campaign");assertTrue(CalendarSource.isCalendarActivity(value));
+        value.put("title","新月日限定包vol.20");assertFalse(CalendarSource.isCalendarActivity(value));
+        value.put("title","新的活动").put("category","information");assertFalse(CalendarSource.isCalendarActivity(value));
+        value.put("category","future_event_kind");assertTrue(CalendarSource.isCalendarActivity(value));
+    }
     @Test void localOfficialTimestampsPreserveWallTimeAndDuplicateMissionRangesAreCollapsed(){
         var parsed=new CalendarSource().parse(URL,html(body()+"<p>【任務期間】"+time(1795406400L,true)+"～"+time(1795665599L,true)+"</p>"));
         assertEquals("第41次「好眠日」",parsed.path("title").asText());assertEquals("event",parsed.path("category").asText());assertEquals(1,parsed.path("periods").size());
@@ -44,8 +56,10 @@ class CalendarSourceTest {
     }
     @Test void originalNoticePreservesParagraphsAndCannotExposeScriptsOrInternalAiFields(){
         var source=new CalendarSource();var article=source.parse(URL,html("<p>第一段活動原文。</p><p>第二段<br>下一行。</p><script>alert('unsafe')</script>"));article.put("aiSignature","private");
-        var detail=CalendarSource.publicBody(article);
-        assertEquals("第一段活動原文。\n第二段\n下一行。",detail.path("body").asText());assertFalse(detail.has("aiSignature"));assertFalse(detail.has("times"));assertFalse(detail.path("truncated").asBoolean());
-        var longArticle=source.parse(URL,html("甲".repeat(20000)));assertEquals(20000,CalendarSource.publicBody(longArticle).path("body").asText().length());assertEquals(16000,longArticle.path("body").asText().length());
+        var detail=source.publicBody(article);
+        assertEquals("第一段活動原文。\n第二段\n下一行。",detail.path("body").asText());assertEquals("zh-Hant",detail.path("language").asText());assertTrue(article.path("originalBody").asText().contains("活動"));assertEquals(article.path("source"),detail.path("source"));assertFalse(detail.has("aiSignature"));assertFalse(detail.has("times"));assertFalse(detail.path("truncated").asBoolean());
+        var longArticle=source.parse(URL,html("甲".repeat(20000)));assertEquals(20000,source.publicBody(longArticle).path("body").asText().length());assertEquals(16000,longArticle.path("body").asText().length());
+        var numbers=source.parse(URL,html("<p>寶可夢活動獎勵：2026/12/7 04:00，幫忙速度 1.5 倍。</p>"));
+        assertEquals("寶可夢活動獎勵：2026/12/7 04:00，幫忙速度 1.5 倍。",source.publicBody(numbers).path("body").asText());
     }
 }

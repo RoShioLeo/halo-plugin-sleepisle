@@ -20,6 +20,7 @@ node design/generate.mjs --check
 | `web/app.js` | 页面状态、操作、账号连接、滑动选中底板与每周提醒 |
 | `web/game-view.js`、`web/week-view.js`、`web/picker.js` | 游戏内容、岛屿和图片选择控件 |
 | `web/calendar-view.js`、`web/core/calendar.js` | 活动日历展示、官方时间校验、游戏日边界与周筛选 |
+| `web/calendar-admin.js`、`web/core/calendar-sync.js` | 管理员活动修正表单、版本及 CSRF 请求、手动同步任务跟进 |
 | `web/data/`、`web/img/` | 固定版本的离线数据与图片 |
 | `src/main/java/` | Halo 路由、账号隔离、权限、AI 代理和官方公告同步 / 缓存 |
 | `src/main/resources/` | 插件元数据、设置、权限与标识 |
@@ -43,7 +44,7 @@ node design/generate.mjs --check
 
 `scripts/build-skill-details.mjs` 从同一组固定输入生成 42 项主技能说明、图标映射与等级上限，生成前核对原始文件哈希。结果为 `web/core/skill-details-data.js`，来源见 `docs/skill-details-source.json`；`web/core/pokemon-details.js` 将当前填写等级转成展示效果。它不修改计算图鉴，不把蓄力期望或依赖队伍的数值写成固定收益，缺少等级时保留通用说明。
 
-活动公告是独立的动态来源，使用版本化官方 HTML 适配器，不改离线图鉴快照。`scripts/build-calendar-glyphs.mjs` 从工作区字镜字典生成日历繁简显示映射，来源哈希记录在 `docs/calendar-character-source.json`，对应许可保存在 `licenses/`。适配、缓存与 AI 边界见[活动日历](event-calendar.md)。
+活动公告是独立的动态来源，使用版本化官方 HTML 适配器，不改离线图鉴快照。保存新公告或官方正文变更时，调用同站字镜 0.3.0 起的 `POST /apis/api.glyphlens.lemonslice.cloud/v1alpha1/convert`，保存当次转换结果与字库 / 词典修订信息；读取和未变更的同步不重转历史正文。接口地址从 Halo 配置的站点地址派生，不另存字镜字库快照。接口失败保留已有译文，新公告暂显示原文，后续同步重试。适配、缓存与 AI 边界见[活动日历](event-calendar.md)。
 
 好眠日、新月日与技能周图标为项目绘制的 SVG，使用 `scripts/build-calendar-icons.mjs` 和既有的 Resvg 模块生成 PNG；可通过 `SLEEPISLE_RESVG_MODULE` 指定模块路径。普通构建使用已纳入仓库的图片，不安装依赖或重新绘图。其余三个已确认活动图标直接复用已有游戏素材。
 

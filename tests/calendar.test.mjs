@@ -1,9 +1,56 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeCalendarFeed,calendarWindow,calendarTime,calendarIcon,calendarArticleBlocks } from '../web/core/calendar.js';
+import { normalizeCalendarFeed,calendarWindow,calendarTime,calendarIcon,calendarArticleBlocks,isCalendarActivity } from '../web/core/calendar.js';
+import { refreshOfficialCalendar,CalendarAdminTransport } from '../web/core/calendar-sync.js';
+
+test('administrator activity corrections send the revision and CSRF without changing the source identity',async()=>{
+  const calls=[],next={schemaVersion:1,revision:3,events:[]};
+  const transport=new CalendarAdminTransport(async(path,options)=>{calls.push({path,options});return {ok:true,json:async()=>path==='api/csrf'?{token:'test-token',headerName:'X-XSRF-TOKEN'}:next};});
+  const patch={revision:2,sourceHash:'source-hash',title:'修正名称',hidden:false,overridePeriods:false,periods:[]};
+  assert.deepEqual(await transport.save('12345678',patch),next);
+  assert.equal(calls[1].path,'api/calendar/manage/12345678');assert.equal(calls[1].options.method,'PUT');assert.equal(calls[1].options.headers['X-XSRF-TOKEN'],'test-token');
+  assert.deepEqual(JSON.parse(calls[1].options.body),patch);assert.equal(calls[1].options.credentials,'same-origin');
+  const rejected=new CalendarAdminTransport(async()=>({ok:false,json:async()=>({message:'活动已被修改，请刷新后重新编辑'})}));
+  await assert.rejects(()=>rejected.read(),/活动已被修改/);
+});
+
+test('manual announcement sync sends CSRF and follows a pending refresh until new content arrives',async()=>{
+  const calls=[],updates=[];
+  const pending={schemaVersion:1,enabled:true,status:'refreshing',events:[]};
+  const ready={...pending,status:'ready',events:[{id:'12345678'}]};
+  const replies=[{token:'test-token',headerName:'X-XSRF-TOKEN'},pending,pending,ready];
+  const result=await refreshOfficialCalendar({
+    fetchImpl:async(path,options)=>{calls.push({path,options});return {ok:true,json:async()=>replies.shift()};},
+    onUpdate:data=>updates.push(data),pause:async()=>{}
+  });
+  assert.equal(calls[1].path,'api/calendar/refresh');assert.equal(calls[1].options.method,'POST');
+  assert.equal(calls[1].options.headers['X-XSRF-TOKEN'],'test-token');
+  assert.ok(calls.every(call=>call.options.credentials==='same-origin'&&call.options.cache==='no-store'));
+  assert.equal(calls.filter(call=>call.path==='api/calendar/refresh').length,1);
+  assert.equal(calls.at(-1).path,'api/calendar');assert.deepEqual(result,ready);assert.deepEqual(updates,[pending,pending,ready]);
+});
+
+test('manual announcement sync reports denied requests and preserves cached data on failed refreshes',async()=>{
+  const deniedUpdates=[];let count=0;
+  await assert.rejects(()=>refreshOfficialCalendar({fetchImpl:async()=>++count===1?{ok:true,json:async()=>({token:'test',headerName:'X-XSRF-TOKEN'})}:{ok:false,json:async()=>({message:'需要管理员权限'})},onUpdate:data=>deniedUpdates.push(data)}),/需要管理员权限/);
+  assert.deepEqual(deniedUpdates,[]);
+  const cached={schemaVersion:1,enabled:true,status:'stale',events:[{id:'12345678'}]};count=0;
+  const result=await refreshOfficialCalendar({fetchImpl:async()=>({ok:true,json:async()=>++count===1?{}:cached}),pause:async()=>assert.fail('A completed failed refresh should not keep polling.')});
+  assert.deepEqual(result,cached);
+});
 
 const notice=(id='12345678',start='2026-11-23T04:00',end='2026-11-30T03:59:59')=>({id,title:'测试活动',category:'event',source:{url:'https://www.pokemonsleep.net/zh/news/'+id+'/'},periods:[{id:'main',startsAt:start,endsAt:end,timeBasis:'local'}]});
 const feed=events=>normalizeCalendarFeed({schemaVersion:1,enabled:true,events});
+
+test('calendar excludes sales bundles and information posts while retaining events and future activity kinds',()=>{
+  const bundle={...notice('12345679'),title:'新月日限定包vol.20',category:'information'};
+  const mislabeled={...notice('12345680'),title:'新月日限定包vol.20',category:'event'};
+  const information={...notice('12345681'),title:'宝可梦登场公告',category:'information'};
+  assert.equal(isCalendarActivity(bundle),false);assert.equal(isCalendarActivity(mislabeled),false);
+  assert.deepEqual(feed([bundle,mislabeled,information,notice()]).events.map(event=>event.id),['12345678']);
+  assert.equal(isCalendarActivity({...notice(),category:'campaign'}),true);
+  assert.equal(isCalendarActivity({...notice(),category:'future_event_kind'}),true);
+});
 
 test('original notices distinguish section headings, grouped lists and footnotes without rewriting the text',()=>{
   const blocks=calendarArticleBlocks('概要\n\n原文段落。\n獎勵\n【所有日子】\n・ 食材獲得量提升。\n\n· 睡眠EXP增加。\n※ 原文注意事項。\n1. 首項\n2. 次項\n5. 原文第五項\n<script>只是文字</script>');
@@ -23,17 +70,17 @@ test('established events reuse game icons while unknown events have no generated
   assert.equal(calendarIcon({title:'「强化发动！技能周vol.4」'}),'img/misc/calendar-skill-week.png');
 });
 
-test('calendar uses the current game week and next week, including cross-year windows',()=>{
+test('calendar uses four game weeks including the current week and cross-year windows',()=>{
   const result=calendarWindow(feed([notice()]),new Date(2026,10,29,12));
-  assert.equal(result.visible,true);assert.equal(result.days.length,14);assert.equal(result.days[0].key,'2026-11-23');assert.equal(result.days.at(-1).key,'2026-12-06');
+  assert.equal(result.visible,true);assert.equal(result.days.length,28);assert.equal(result.weeks.length,4);assert.equal(result.days[0].key,'2026-11-23');assert.equal(result.days.at(-1).key,'2026-12-20');
   const crossing=calendarWindow(feed([]),new Date(2026,11,31,12));
-  assert.equal(crossing.days[0].key,'2026-12-28');assert.equal(crossing.days.at(-1).key,'2027-01-10');
+  assert.equal(crossing.days[0].key,'2026-12-28');assert.equal(crossing.days.at(-1).key,'2027-01-24');
 });
 test('Monday 04:00 rollover and exclusive ends do not add an extra Monday to a weekly event',()=>{
   const data=feed([notice('12345678','2026-11-16T04:00','2026-11-23T04:00')]);
   const before=calendarWindow(data,new Date(2026,10,23,3,59));
   assert.equal(before.visible,true);assert.equal(before.weeks[0].segments[0].end,7);assert.equal(before.weeks[1].segments.length,0);
-  assert.equal(calendarWindow(data,new Date(2026,10,23,4)).visible,false);
+  assert.equal(calendarWindow(data,new Date(2026,10,23,4)).entries.length,0);
 });
 test('calendar timestamps distinguish local wall time from UTC and reject invented dates',()=>{
   assert.equal(calendarTime('2026-11-23T04:00','local'),new Date(2026,10,23,4).getTime());
@@ -46,26 +93,30 @@ test('unknown activities and bonus parameters survive without being treated as c
   assert.equal(result.events[0].category,'new_event_kind');assert.deepEqual(result.events[0].bonuses[0].params,{quantity:3,condition:'未知条件'});assert.equal(result.events[0].bonuses[0].support,'display_only');
   result.events[0].bonuses[0].params.quantity=5;assert.equal(input.bonuses[0].params.quantity,3);
 });
-test('empty, disabled and out-of-window feeds hide the banner while undated notices remain in the data',()=>{
+test('enabled calendars keep the current week even when empty while disabled calendars stay hidden',()=>{
   const now=new Date(2026,10,29,12);
-  assert.equal(calendarWindow(feed([]),now).visible,false);
+  assert.equal(calendarWindow(feed([]),now).visible,true);
+  assert.deepEqual(calendarWindow(feed([]),now).visibleWeeks.map(w=>w.index),[0]);
   assert.equal(calendarWindow({...feed([notice()]),enabled:false},now).visible,false);
-  assert.equal(calendarWindow(feed([notice('12345678','2026-10-01T04:00','2026-10-08T03:59')]),now).visible,false);
-  const undated=notice();undated.periods=[];const data=feed([undated]);assert.equal(data.events.length,1);assert.equal(calendarWindow(data,now).visible,false);
+  assert.equal(calendarWindow(feed([notice('12345678','2026-10-01T04:00','2026-10-08T03:59')]),now).entries.length,0);
+  const undated=notice();undated.periods=[];const data=feed([undated]);assert.equal(data.events.length,1);assert.equal(calendarWindow(data,now).entries.length,0);assert.equal(calendarWindow(data,now).visible,true);
 });
 
-test('only weeks with activities are shown without shifting the two-week window',()=>{
+test('the current week remains fixed while future weeks only appear when they have activities',()=>{
   const now=new Date(2026,10,29,12);
   const current=calendarWindow(feed([notice()]),now);
   assert.deepEqual(current.visibleWeeks.map(w=>w.index),[0]);assert.equal(current.visibleWeeks[0].days.length,7);
   const upcoming=calendarWindow(feed([notice('12345678','2026-12-02T04:00','2026-12-04T03:59')]),now);
-  assert.deepEqual(upcoming.visibleWeeks.map(w=>w.index),[1]);assert.equal(upcoming.visibleWeeks[0].days[0].key,'2026-11-30');
-  assert.deepEqual(calendarWindow(feed([]),now).visibleWeeks,[]);
+  assert.deepEqual(upcoming.visibleWeeks.map(w=>w.index),[0,1]);assert.equal(upcoming.visibleWeeks[1].days[0].key,'2026-11-30');
+  const later=calendarWindow(feed([notice('12345679','2026-12-09T04:00','2026-12-16T04:00')]),now);
+  assert.deepEqual(later.visibleWeeks.map(w=>w.index),[0,2,3]);
+  assert.equal(calendarWindow(feed([notice('12345680','2026-12-21T04:00','2026-12-23T04:00')]),now).entries.length,0);
+  assert.deepEqual(calendarWindow(feed([]),now).visibleWeeks.map(w=>w.index),[0]);
 });
 test('overlapping periods occupy separate lanes, clip across weeks and retain overflow entries',()=>{
   const data=feed(Array.from({length:5},(_,i)=>notice(String(12345678+i),'2026-11-27T04:00','2026-12-03T03:59')));
   const result=calendarWindow(data,new Date(2026,10,29,12));
-  for(const week of result.weeks){assert.equal(week.segments.length,3);assert.equal(week.overflow.length,2);assert.equal(new Set(week.segments.map(s=>s.lane)).size,3);}
+  for(const week of result.visibleWeeks){assert.equal(week.segments.length,3);assert.equal(week.overflow.length,2);assert.equal(new Set(week.segments.map(s=>s.lane)).size,3);}
   assert.equal(result.weeks[0].segments[0].start,4);assert.equal(result.weeks[0].segments[0].end,7);
   assert.equal(result.weeks[1].segments[0].start,0);assert.equal(result.weeks[1].segments[0].end,3);
 });

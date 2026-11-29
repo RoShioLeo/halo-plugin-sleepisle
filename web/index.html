@@ -7,7 +7,7 @@
   <meta name="description" content="Pokémon Sleep 选宠评分、食材追加规划、队伍推荐与截图导入。">
   <base href="/tools/sleepisle/">
   <title>眠岛研究所 · SleepIsle Lab</title>
-  <link rel="icon" href="img/sleepisle.svg" type="image/svg+xml">
+  <link rel="icon" href="img/sleepisle-small.svg" type="image/svg+xml">
   <script src="appearance.js"></script>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="game-ui.css">
@@ -22,7 +22,7 @@
       <span>主站</span>
     </a>
     <div class="site-tools">
-      <a href="/console/plugins/lemonslice-sleepisle" id="settingsLink" class="site-admin-link" target="_blank" rel="noopener noreferrer" hidden>后台管理</a>
+      <details id="settingsLink" class="site-admin-menu" hidden><summary class="site-admin-link">后台管理</summary><div class="site-admin-options"><button type="button" id="manageCalendar">活动修正</button><a href="/console/plugins/lemonslice-sleepisle" target="_blank" rel="noopener noreferrer">插件设置</a></div></details>
       <div class="appearance">
         <button id="appearanceToggle" type="button" class="appearance-toggle" aria-label="外观模式：跟随系统，点击切换为浅色" title="外观：跟随系统">
           <svg data-color-mode-icon="system" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.65 12.75 2.57 12.37M1.65 6.25 2.57 6.63M6.25 1.65 6.63 2.57M12.75 1.65 12.37 2.57"/><path d="M6.32 12.68a4.5 4.5 0 0 1 6.36-6.36"/><path d="M18.22 11.62a5.5 5.5 0 0 1-6.6 6.6 5.5 5.5 0 1 0 6.6-6.6Z"/><path d="M4 20 20 4"/></svg>
@@ -49,7 +49,7 @@
       <button role="tab" aria-selected="false" aria-controls="content" data-page="box"><img src="img/misc/box.png" alt="">宝可梦盒子</button>
       <button role="tab" aria-selected="false" aria-controls="content" data-page="islands"><img src="img/misc/island.png" alt="">岛屿管理</button>
     </div>
-    <div class="inline-actions"><button type="button" class="quiet" data-dialog="captureDialog">截图导入</button><button type="button" class="quiet" data-dialog="archiveTools">资料管理</button></div>
+    <div class="inline-actions"><button type="button" class="quiet" id="refreshCalendar" hidden>同步公告</button><button type="button" class="quiet" data-dialog="captureDialog">截图导入</button><button type="button" class="quiet" data-dialog="archiveTools">资料管理</button></div>
   </div>
   <dialog id="captureDialog" class="game-dialog" aria-labelledby="captureTitle">
     <header class="dialog-heading"><h2 id="captureTitle">从游戏截图导入</h2><button type="button" class="dialog-close" data-dialog-close aria-label="关闭截图导入">×</button></header>
@@ -67,7 +67,7 @@
   </dialog>
   <div id="weekPanels"></div>
   <p id="status" role="status" aria-live="polite"></p>
-  <div class="archive-bar"><div id="archiveStatus">正在读取存档…</div><a id="archiveLogin" href="/login?redirect_uri=/tools/sleepisle/" hidden>登录账号</a><button id="refreshArchive" class="quiet" hidden>刷新账号存档</button><button id="migrateArchive" hidden>导入本机草稿到账号</button></div>
+  <div class="archive-bar"><div id="archiveStatus">正在读取存档…</div><a id="archiveLogin" href="/login?redirect_uri=/tools/sleepisle/" hidden>登录账号</a><button id="refreshArchive" class="quiet" hidden>刷新</button><button id="migrateArchive" hidden>导入本机草稿到账号</button></div>
   <main id="content" tabindex="-1"><p>正在载入图鉴与个人资料…</p></main>
   <footer class="source-credit">
     <span>SleepIsle Lab · 插件 <span id="appVersion">v0.1.0</span> · LemonSlice · <a href="https://github.com/RoShioLeo/halo-plugin-sleepisle" target="_blank" rel="noopener noreferrer">源码</a> · <a href="LICENSE" rel="license">MIT</a></span>

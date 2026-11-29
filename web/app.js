@@ -10,6 +10,7 @@ import { PicturePicker } from './picker.js';
 import { createGameViews } from './game-view.js';
 import { createWeekViews } from './week-view.js';
 import { EventCalendarView } from './calendar-view.js';
+import { CalendarAdmin } from './calendar-admin.js';
 import { SPECIALTY_LABELS,SPECIALTY_ICONS } from './core/pokemon-details.js';
 import { ISLANDS,islandById,switchIsland,rememberIsland,weekKey,weekNeedsUpdate,currentForecast,forecastSettings,waitForIngredients,potExpansionPresets } from './core/week.js';
 
@@ -364,6 +365,7 @@ async function loadAiStatus() {
     if(!response.ok)throw new Error();
     aiStatus=await response.json();
     $('settingsLink').hidden=!aiStatus.administrator;
+    $('refreshCalendar').hidden=!aiStatus.administrator;
     if(aiStatus.canRecognize)showVisionStatus('视觉识别已就绪');
     else if(!aiStatus.authenticated)showVisionStatus('视觉识别需登录','/login?redirect_uri='+encodeURIComponent(location.pathname),'登录账号');
     else if(!aiStatus.configured||!aiStatus.enabled)showVisionStatus('视觉识别未启用',aiStatus.administrator?'/console/plugins/lemonslice-sleepisle':'',aiStatus.administrator?'配置服务':'');
@@ -435,6 +437,7 @@ function openGameDialog(id,fromAction=false) {
   dialog.querySelector('.dialog-status')?.remove();
   dialogSnapshots.set(dialog,[...dialog.querySelectorAll('input:not([type=file]),select,textarea')].map(el=>({el,id:el.id,value:el.value,checked:el.checked})));
   dialog.showModal();
+  dialog.querySelector('.dialog-body')?.scrollTo(0,0);
   if(id==='captureDialog')syncSegment('.capture-kinds');
 }
 document.addEventListener('close',event=>{
@@ -447,7 +450,7 @@ document.addEventListener('close',event=>{
     }
     else if(dialog.id==='teamGoals'){teamTarget=val('targetRecipe')||'';teamResult=null;renderTeam();}
     else if(dialog.id==='weekDialog'){renderShared();$('weekSummary').querySelector('button')?.focus();}
-    else if(!['captureDialog','archiveTools','calendarDetails'].includes(dialog.id)){
+    else if(!['captureDialog','archiveTools','calendarDetails','calendarAdmin'].includes(dialog.id)){
       for(const saved of dialogSnapshots.get(dialog)||[]){if(saved.el.type==='checkbox')saved.el.checked=saved.checked;else if(saved.id&&picturePicker?.fields.has(saved.id))picturePicker.refresh(saved.id,saved.value);else saved.el.value=saved.value;}
       if(page==='food'&&$('recipeLevel'))Object.assign(foodDraft,{recipeLevel:nullable('recipeLevel')||1,currentPlanId:val('currentPlan')||'',avoidOtherRecipes:$('avoidRecipe').checked});
     }
@@ -486,7 +489,21 @@ async function boot() {
     read:()=>({catalog,state,draft,locked,foodDraft,teamTarget,teamType,hasTeamResult:Boolean(teamResult)})};
   gameViews=createGameViews(viewContext);weekViews=createWeekViews({...viewContext,modal:gameViews.modal});viewContext.weekViews=weekViews;
   eventCalendar=new EventCalendarView($('eventCalendar'),{escape:e,help});eventCalendar.load();
-  render();updateCaptureHelp();loadAiStatus();$('backupHelp').innerHTML=help('包含宝可梦、食材库存、自选预留、料理等级、队伍、本周条件和各岛设置。恢复备份会替换当前存档，导入前会再次确认。','备份范围');
+  const calendarAdmin=new CalendarAdmin({escape:e,onSaved:async()=>{if(eventCalendar.loading)await eventCalendar.loading;await eventCalendar.load();}});
+  $('manageCalendar').onclick=()=>{if(aiStatus.administrator){$('settingsLink').open=false;calendarAdmin.open();}};
+  $('refreshCalendar').onclick=async()=>{
+    const control=$('refreshCalendar');if(control.disabled||!aiStatus.administrator)return;
+    control.disabled=true;control.textContent='同步中…';control.setAttribute('aria-busy','true');status('正在同步官方公告…');
+    try{
+      const result=await eventCalendar.refresh();
+      if(!result.enabled)status('请先在后台开启活动日历');
+      else if(result.status==='stale')status('公告同步暂未完成，已保留现有日历',true);
+      else if(result.status==='refreshing')status('公告仍在同步，稍后刷新页面即可查看');
+      else status('日历已刷新');
+    }catch(error){status(error.message||'公告同步失败，请重试',true);}
+    finally{control.disabled=false;control.textContent='同步公告';control.removeAttribute('aria-busy');}
+  };
+  render();updateCaptureHelp();loadAiStatus().then(()=>{if(aiStatus.administrator&&new URLSearchParams(location.search).get('manage')==='calendar')calendarAdmin.open();});$('backupHelp').innerHTML=help('包含宝可梦、食材库存、自选预留、料理等级、队伍、本周条件和各岛设置。恢复备份会替换当前存档，导入前会再次确认。','备份范围');
   const tabResizeObserver=new ResizeObserver(()=>['.tabs','.grade-list','.recommend-modes','.capture-kinds'].forEach(selector=>syncSegment(selector)));tabResizeObserver.observe(document.querySelector('.tabs'));
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateWeekReminder();eventCalendar?.render();eventCalendar?.load();}});
   setInterval(()=>{if(!document.hidden){updateWeekReminder();eventCalendar?.render();}},60000);

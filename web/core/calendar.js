@@ -1,7 +1,13 @@
 import { weekKey } from './week.js';
 
 export const OFFICIAL_NEWS='https://www.pokemonsleep.net/zh/news/';
+export const CALENDAR_WEEKS=4;
+export const calendarWeekLabel=index=>['本周','下周','第3周','第4周'][index]||'活动';
 export const officialArticle=url=>typeof url==='string'&&/^https:\/\/www\.pokemonsleep\.net\/zh\/news\/[0-9]{8,80}\/$/.test(url);
+export function isCalendarActivity(event){
+  if(['information','maintenance','update','notice','product','goods'].includes(String(event?.category||'').toLowerCase()))return false;
+  return !/限定包|礼包|禮包|组合包|組合包|礼盒|禮盒/.test(String(event?.title||'')+' '+String(event?.rawTitle||''));
+}
 // Fixed mappings use approved game assets or matching project icons; unknown events stay unillustrated.
 export function calendarIcon(event){
   const title=typeof event?.title==='string'?event.title:'';
@@ -43,7 +49,7 @@ export function normalizeCalendarFeed(input){
   if(input?.schemaVersion!==1||!Array.isArray(input.events))return {enabled:false,events:[],status:'unavailable',updatedAt:''};
   const events=[],ids=new Set();
   for(const raw of input.events.slice(0,60)){
-    if(!officialArticle(raw?.source?.url)||typeof raw.title!=='string'||!raw.title.trim()||!Array.isArray(raw.periods))continue;
+    if(!officialArticle(raw?.source?.url)||!isCalendarActivity(raw)||typeof raw.title!=='string'||!raw.title.trim()||!Array.isArray(raw.periods))continue;
     const id=clean(raw.id,100);if(!id||ids.has(id))continue;ids.add(id);
     const periods=[],seen=new Set();
     for(const p of raw.periods.slice(0,16)){
@@ -65,13 +71,13 @@ function dayAt(key){const [y,m,d]=key.split('-').map(Number);return new Date(y,m
 function advance(date,n){const next=new Date(date);next.setDate(next.getDate()+n);return next;}
 function keyOf(date){return date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');}
 export function calendarWindow(feed,now=new Date(),maxLanes=3){
-  const start=dayAt(weekKey(now)),end=advance(start,14);
+  const start=dayAt(weekKey(now)),end=advance(start,CALENDAR_WEEKS*7);
   // Game days run from local 04:00 to the following 04:00; weeks remain Monday-based.
   const current=new Date(now);current.setHours(current.getHours()-4);const todayKey=keyOf(current);
-  const days=Array.from({length:14},(_,i)=>{const date=advance(start,i);return {key:keyOf(date),month:date.getMonth()+1,day:date.getDate(),start:date.getTime(),end:advance(date,1).getTime(),today:keyOf(date)===todayKey};});
+  const days=Array.from({length:CALENDAR_WEEKS*7},(_,i)=>{const date=advance(start,i);return {key:keyOf(date),month:date.getMonth()+1,day:date.getDate(),start:date.getTime(),end:advance(date,1).getTime(),today:keyOf(date)===todayKey};});
   const entries=[];
   if(feed.enabled)for(const event of feed.events)for(const period of event.periods)if(period.start<end.getTime()&&period.end>start.getTime())entries.push({key:event.id+':'+period.id,event,period});
-  const weeks=[0,1].map(index=>{
+  const weeks=Array.from({length:CALENDAR_WEEKS},(_,index)=>{
     const weekDays=days.slice(index*7,index*7+7),segments=[];
     for(const entry of entries){const occupied=weekDays.flatMap((d,i)=>entry.period.start<d.end&&entry.period.end>d.start?[i]:[]);if(!occupied.length)continue;segments.push({...entry,start:occupied[0],end:occupied.at(-1)+1});}
     segments.sort((a,b)=>a.start-b.start||b.end-a.end||a.key.localeCompare(b.key));
@@ -79,5 +85,5 @@ export function calendarWindow(feed,now=new Date(),maxLanes=3){
     for(const segment of segments){let lane=laneEnds.findIndex(end=>end<=segment.start);if(lane<0)lane=laneEnds.length;laneEnds[lane]=segment.end;if(lane<maxLanes)visible.push({...segment,lane});else overflow.push(segment);}
     return {index,days:weekDays,segments:visible,overflow,lanes:Math.min(maxLanes,laneEnds.length)};
   });
-  return {visible:entries.length>0,days,weeks,visibleWeeks:weeks.filter(week=>week.segments.length||week.overflow.length),entries,start:start.getTime(),end:end.getTime()};
+  return {visible:Boolean(feed.enabled),days,weeks,visibleWeeks:feed.enabled?weeks.filter(week=>week.index===0||week.segments.length||week.overflow.length):[],entries,start:start.getTime(),end:end.getTime()};
 }
