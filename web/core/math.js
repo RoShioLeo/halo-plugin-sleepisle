@@ -7,6 +7,8 @@ export function effects(catalog, subskills, level) {
   });
   return value;
 }
+const berryYield=(species,fx)=>(species.specialty==='Berries'||species.specialty==='All'?2:1)+fx.berries;
+export function berriesPerHelp(catalog,p,level=p.level){return berryYield(catalog.pokemon.get(p.speciesId),effects(catalog,p.subskills,level));}
 export function missingFor(catalog,p,level,production=false) {
   const reasons=[],s=catalog.pokemon.get(p.speciesId);
   if(!s?.available)reasons.push('该种类尚未实装或基础参数待补齐');
@@ -25,12 +27,29 @@ export function frequency(catalog,p,level=p.level,teamHelpingBonus=0,externalFac
   if(s.evolutionLeft>0 && p.ribbon>=2)ribbon = s.evolutionLeft>=2 ? (p.ribbon>=4?0.75:0.89) : (p.ribbon>=4?0.88:0.95);
   return Math.max(1,Math.floor(s.frequency*(1-(level-1)*0.002)*n.speed*(1-Math.min(0.35,e.speed+0.05*(e.helpingBonus+teamHelpingBonus)))*ribbon*externalFactor));
 }
+// A recorded panel interval is the individual's baseline, before external team/camp modifiers.
+// Keep grading on the common catalog baseline and discard overrides for level projections.
+export function actualFrequency(catalog,p,teamHelpingBonus=0,externalFactor=1) {
+  const base=frequency(catalog,p,p.level),adjusted=frequency(catalog,p,p.level,teamHelpingBonus,externalFactor);
+  return p.observedFrequency?Math.max(1,Math.floor(p.observedFrequency*adjusted/base)):adjusted;
+}
+const energyCache=new Map();
+export function energyMean(start,heal=0) {
+  const key=start+':'+heal;if(energyCache.has(key))return energyCache.get(key);
+  let energy=Math.min(150,start),sum=0;
+  for(let minute=0;minute<930;minute++) {
+    sum+=energy>80?1/0.45:energy>60?1/0.52:energy>40?1/0.58:energy>0?1/0.66:1;
+    energy=Math.max(0,Math.min(150,energy-0.1+heal/930));
+  }
+  const result=sum/930;if(energyCache.size>8192)energyCache.clear();energyCache.set(key,result);return result;
+}
+export const wakingEnergy=(nature,bonus=0,ownBonus=false)=>Math.min(ownBonus?105:100,100*nature.energy*(1+bonus));
 export function rates(catalog,p,level=p.level,otherHelpingBonus=0) {
   const s=catalog.pokemon.get(p.speciesId),n=catalog.natures.get(p.nature),e=effects(catalog,p.subskills,level);
   const f=frequency(catalog,p,level,otherHelpingBonus);
   const ingredient=Math.min(1,s.ingredientRate*n.ingredient*(1+e.ingredient));
   const skill=Math.min(1,s.skillRate*n.skill*(1+e.skill));
-  const berryCount=(s.specialty==='Berries'||s.specialty==='All'?2:1)+e.berries;
+  const berryCount=berryYield(s,e);
   return {frequency:f,ingredient,skill,berryCount,
     berryEfficiency:3600/f*(1-ingredient)*berryCount,
     ingredientEfficiency:3600/f*ingredient,
@@ -109,16 +128,18 @@ export function carryCapacity(catalog,p,settings={}) {
   const inferred=s.carry+5*Math.max(0,s.evolutionCount)+([0,1,3,6,8][p.ribbon]||0)+effects(catalog,p.subskills,p.level).carry+(main?expert.carry||0:0);
   return Math.ceil(inferred*(settings.goodCamp?1.2:1));
 }
-export function production(catalog,p,settings={},otherHelpingBonus=0,extraEnergyFactor=1) {
+export function production(catalog,p,settings={},otherHelpingBonus=0,extraEnergyFactor=1,otherEnergyBonus=0) {
   const missing=missingFor(catalog,p,p.level||1,true);
   if(missing.length)return {available:false,missing};
   const s=catalog.pokemon.get(p.speciesId),r=rates(catalog,p,p.level,otherHelpingBonus);
   const expert=settings.expert,main=Boolean(expert?.mainBerry&&expert.mainBerry===s.berry),favored=(settings.favorites||[]).includes(s.berry);
   const external=(settings.goodCamp?1/1.2:1)*(expert?(main?expert.mainSpeed:favored?1:expert.offSpeed):1);
-  r.frequency=frequency(catalog,p,p.level,otherHelpingBonus,external);
+  r.frequency=actualFrequency(catalog,p,otherHelpingBonus,external);
   if(expert&&favored&&expert.bonus==='skill')r.skill=Math.min(1,r.skill*1.25);
   const slots=catalog.ingredientSlots(p).filter(x=>x.active).map(x=>({...x,count:x.count+(expert&&favored&&expert.bonus==='ingredient'?1:0)}));
-  const energyMultiplier=Math.min(1/0.45,Math.max(1,Number(settings.energyMultiplier)||1.8)*extraEnergyFactor);
+  const nature=catalog.natures.get(p.nature),sleepBonus=effects(catalog,p.subskills,p.level).energyBonus+otherEnergyBonus;
+  const waking=wakingEnergy(nature,sleepBonus,effects(catalog,p.subskills,p.level).energyBonus>0),sleepFactor=energyMean(waking)/energyMean(wakingEnergy(nature));
+  const energyMultiplier=Math.min(1/0.45,Math.max(1,Number(settings.energyMultiplier)||1.8)*sleepFactor*extraEnergyFactor);
   const helpsPerDay=86400/r.frequency*energyMultiplier;
   const avgFood=slots.reduce((a,x)=>a+x.count,0)/slots.length;
   const avgBag=(1-r.ingredient)*r.berryCount+r.ingredient*avgFood;
@@ -144,6 +165,6 @@ export function production(catalog,p,settings={},otherHelpingBonus=0,extraEnergy
   const directSkillEnergy=effect.kind==='strength'?triggers*effect.amount*(1+(Number(settings.areaBonus)||0)/100):0;
   return {available:true,rates:r,helpsPerDay,productiveFraction,ingredients,berries,triggers,effect,
     berryEnergy:berries*berryEnergy(catalog,s,p.level,settings.favorites||[],Number(settings.areaBonus)||0,expert?.bonus==='berry'?2.4:2),
-    directSkillEnergy,carry,energyMultiplier,
+    directSkillEnergy,carry,energyMultiplier,wakingEnergy:waking,sleepBonus,
     warning:effect.kind==='special'?'此技能的特殊效果尚未折算；触发效率仍可比较':null};
 }

@@ -114,6 +114,10 @@ public final class AccountArchives {
         if(!s.path("recipeLevels").isObject())throw VisionClient.bad("菜谱等级无效");
         s.path("recipeLevels").properties().forEach(entry->{if(find("recipes",entry.getKey())==null)throw VisionClient.bad("菜谱无效");whole(entry.getValue(),1,70,"菜谱等级");});
         if(s.has("teamMode")&&!Set.of("balanced","berries","ingredients").contains(s.path("teamMode").asText()))throw VisionClient.bad("推荐方向无效");
+        if(s.has("mealHours")){
+            array(s.path("mealHours"),3,"用餐时间");if(s.path("mealHours").size()!=3)throw VisionClient.bad("请设置三个用餐时间");
+            var hours=new HashSet<Long>();for(var hour:s.path("mealHours"))if(!hours.add(whole(hour,0,23,"用餐时间")))throw VisionClient.bad("用餐时间不能重复");
+        }
         if(result.has("islandId")) {
             var island=findIsland(result.path("islandId").asText());if(island==null)throw VisionClient.bad("小岛无效");
             validateBerries(result.path("favorites"),island);

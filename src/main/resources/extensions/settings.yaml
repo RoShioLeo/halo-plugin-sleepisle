@@ -5,7 +5,7 @@ metadata:
 spec:
   forms:
     - group: vision
-      label: 视觉 AI
+      label: AI 服务
       formSchema:
         - $formkit: switch
           name: enabled
@@ -14,11 +14,11 @@ spec:
         - $formkit: text
           name: baseUrl
           label: API 基础地址
-          help: 支持图像输入的 OpenAI 兼容 Chat Completions 接口，例如以 /v1 结尾的基础地址。
+          help: OpenAI 兼容 Chat Completions 基础地址。截图识别使用的模型需支持图片；日历整理只发送官方公告文字。
           validation: url
         - $formkit: text
           name: model
-          label: 视觉模型
+          label: 默认模型
           help: 填写服务提供方支持图像输入的模型名称。
         - $formkit: password
           name: apiKey
@@ -41,3 +41,31 @@ spec:
           min: 1
           max: 100
           validation: required|min:1|max:100
+    - group: calendar
+      label: 日历管理
+      formSchema:
+        - $formkit: switch
+          name: enabled
+          label: 展示活动日历
+          value: true
+          help: 展示本周与下周的活动；这两周没有已确认活动时自动隐藏 banner。
+        - $formkit: switch
+          name: useAi
+          label: AI 整理官方公告
+          value: true
+          help: 复用「AI 服务」地址和密钥，仅在公告新增或修改时整理。未配置 AI 时仍可展示官方时间数据。
+        - $formkit: text
+          name: model
+          label: 公告整理模型（可选）
+          help: 留空复用默认模型，可另填费用较低的文本模型。
+        - $formkit: number
+          name: refreshHours
+          label: 官方公告同步间隔 / 小时
+          value: 6
+          min: 1
+          max: 24
+          validation: required|min:1|max:24
+        - $formkit: textarea
+          name: extraUrls
+          label: 补充官方公告
+          help: 每行一个 https://www.pokemonsleep.net/zh/news/…/ 官方公告，最多 10 条；用于补充列表尚未覆盖的活动。设置变更后自动同步。

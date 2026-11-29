@@ -13,7 +13,7 @@ spec:
   repo: https://github.com/RoShioLeo/halo-plugin-sleepisle
   issues: https://github.com/RoShioLeo/halo-plugin-sleepisle/issues
   displayName: 眠岛研究所 · SleepIsle Lab
-  description: Pokémon Sleep 个体鉴定、食材追加规划、队伍推荐与视觉 AI 截图导入。
+  description: Pokémon Sleep 个体鉴定、食材规划、队伍推荐、活动日历与 AI 截图导入。
   settingName: lemonslice-sleepisle-settings
   configMapName: lemonslice-sleepisle-config
   license:

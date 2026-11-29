@@ -1,4 +1,5 @@
 import { integer } from './catalog.js';
+export const DEFAULT_BASE_POT=51;
 export const DISH_TYPES={curry:'咖哩／浓汤',salad:'沙拉',dessert:'点心／饮料'};
 const sum=o=>Object.values(o).reduce((a,n)=>a+n,0);
 const satisfies=(stock,recipe)=>recipe.ingredients.every(x=>(stock[x.id]||0)>=x.quantity);
@@ -14,7 +15,7 @@ export function potCapacity(settings={}) {
   if(settings.actualPot!==null && settings.actualPot!==undefined && settings.actualPot!=='') {
     return {total:integer(settings.actualPot,1,2000,'本餐实际容量'),manual:true,steps:['直接使用游戏显示的本餐总容量']};
   }
-  const base=integer(settings.basePot??57,1,1000,'基础锅容量');
+  const base=integer(settings.basePot??DEFAULT_BASE_POT,1,1000,'基础锅容量');
   const bonus=integer(settings.skillBonus??0,0,200,'已生效的技能扩容');
   const event=integer(settings.eventPotBonus??0,0,1000,'活动额外容量');
   const beforeCamp=base*(settings.sunday?2:1)+bonus+event;
@@ -82,7 +83,7 @@ function safeFiller(catalog,base,caps,limit,type,avoid,multipliers={}) {
   }
   return {fill:best.fill,value:best.value,searchComplete:queue.length===0};
 }
-export function planMeal(catalog,{inventory,recipeId,settings={},plans=[],minimum={},currentPlanId=null,recipeLevel=1,avoidOtherRecipes=true,ingredientMultipliers={}}) {
+export function planMeal(catalog,{inventory,recipeId,settings={},plans=[],minimum={},currentPlanId=null,recipeLevel=1,avoidOtherRecipes=true,ingredientMultipliers={},extraCaps={},extraLimit=null}) {
   const recipe=getRecipe(catalog,recipeId);
   if(!recipe)throw new Error('请选择本餐菜谱');
   for(const [id,n]of Object.entries(inventory)) {
@@ -103,8 +104,8 @@ export function planMeal(catalog,{inventory,recipeId,settings={},plans=[],minimu
     else if(stock-item.quantity<(reserve.protected[item.id]||0))issues.push(catalog.ingredients.get(item.id).name+'的本餐主料与预留冲突');
   }
   if(issues.length)return {ok:false,issues,recipe,capacity,reserve};
-  const caps=Object.fromEntries([...catalog.ingredients.keys()].map(id=>[id,Math.max(0,(inventory[id]||0)-(base[id]||0)-(reserve.protected[id]||0))]));
-  const extra=safeFiller(catalog,base,caps,capacity.total-recipe.quantity,recipe.type,avoidOtherRecipes,ingredientMultipliers);
+  const caps=Object.fromEntries([...catalog.ingredients.keys()].map(id=>[id,Math.max(0,Math.min(extraCaps[id]??Infinity,(inventory[id]||0)-(base[id]||0)-(reserve.protected[id]||0)))]));
+  const extra=safeFiller(catalog,base,caps,Math.min(extraLimit??Infinity,capacity.total-recipe.quantity),recipe.type,avoidOtherRecipes,ingredientMultipliers);
   const used={...base};for(const [id,n]of Object.entries(extra.fill))used[id]=(used[id]||0)+n;
   const remaining={...inventory};for(const [id,n]of Object.entries(used))remaining[id]=(remaining[id]||0)-n;
   const mainEnergy=recipeEnergy(catalog,recipe,recipeLevel);

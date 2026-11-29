@@ -22,7 +22,7 @@
       <span>主站</span>
     </a>
     <div class="site-tools">
-      <a href="/console/plugins/lemonslice-sleepisle" id="settingsLink" class="site-admin-link" target="_blank" rel="noopener noreferrer" hidden>插件设置</a>
+      <a href="/console/plugins/lemonslice-sleepisle" id="settingsLink" class="site-admin-link" target="_blank" rel="noopener noreferrer" hidden>后台管理</a>
       <div class="appearance">
         <button id="appearanceToggle" type="button" class="appearance-toggle" aria-label="外观模式：跟随系统，点击切换为浅色" title="外观：跟随系统">
           <svg data-color-mode-icon="system" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.65 12.75 2.57 12.37M1.65 6.25 2.57 6.63M6.25 1.65 6.63 2.57M12.75 1.65 12.37 2.57"/><path d="M6.32 12.68a4.5 4.5 0 0 1 6.36-6.36"/><path d="M18.22 11.62a5.5 5.5 0 0 1-6.6 6.6 5.5 5.5 0 1 0 6.6-6.6Z"/><path d="M4 20 20 4"/></svg>
@@ -40,6 +40,7 @@
     <aside id="weekSummary" aria-label="本周小岛"></aside>
   </div>
   <aside id="weekReminder" class="week-reminder" role="status" hidden><img src="img/misc/island.png" alt=""><span>新的一周开始了，更新小岛、料理和树果吧。</span><button type="button" data-dialog="weekDialog">更新本周信息</button></aside>
+  <section id="eventCalendar" class="event-calendar" aria-labelledby="calendarTitle" hidden></section>
   <div class="workspace-bar">
     <div role="tablist" aria-label="工具模块" class="tabs">
       <button role="tab" aria-selected="true" aria-controls="content" data-page="judge"><img src="img/mainskill/helps.png" alt="">选宠鉴定</button>

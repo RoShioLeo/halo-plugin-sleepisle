@@ -1,0 +1,19 @@
+{
+  "repository": "https://github.com/nitoyon/pokesleep-tool",
+  "commit": "660dcbdcfe848bde02cd6ee1f7f162cc264401f3",
+  "license": "MIT",
+  "inputs": [
+    {
+      "file": "MainSkill.ts",
+      "normalization": "LF; one final newline",
+      "sha256": "bc5e48907c44f368caedb4a03781d06a05bf01e779e2be8f560729e3e36ef17f"
+    },
+    {
+      "file": "zh-skills.json",
+      "normalization": "LF; one final newline",
+      "sha256": "f65ce051865cd69bc5bd5443209c0dcfc0d9641040257b61bda1e4d8040d80a9"
+    }
+  ],
+  "entries": 42,
+  "scope": "Display descriptions, icons and level bounds; original calculation catalog is unchanged."
+}

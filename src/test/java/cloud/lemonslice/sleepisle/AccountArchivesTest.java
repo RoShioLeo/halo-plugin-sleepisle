@@ -19,7 +19,7 @@ import run.halo.app.extension.ReactiveExtensionClient;
 class AccountArchivesTest {
     final ObjectMapper mapper=new ObjectMapper();
     final ReactiveExtensionClient client;
-    final Map<String,ConfigMap> rows=new HashMap<>();final AtomicLong versions=new AtomicLong();
+    final Map<String,ConfigMap> rows=new java.util.concurrent.ConcurrentHashMap<>();final AtomicLong versions=new AtomicLong();
     final AccountArchives archives;
     final Access.Identity alice=new Access.Identity("alice",true,false),bob=new Access.Identity("bob",true,false);
     AccountArchivesTest(){
@@ -71,5 +71,12 @@ class AccountArchivesTest {
         var fixed=islandState();fixed.withArray("favorites").removeAll().add("leppa");assertThrows(ResponseStatusException.class,()->archives.validate(fixed));
         var badTeam=islandState();((ObjectNode)badTeam.path("islands").path("cyan")).withArray("currentTeam").add("someone-elses-pokemon");assertThrows(ResponseStatusException.class,()->archives.validate(badTeam));
         var inconsistent=islandState();((ObjectNode)inconsistent.path("islands").path("cyan")).put("areaBonus",50);assertThrows(ResponseStatusException.class,()->archives.validate(inconsistent));
+    }
+    @Test void mealSchedulePersistsPerAccountAndRejectsInvalidHours()throws Exception{
+        var state=initial();((ObjectNode)state.path("settings")).putArray("mealHours").add(8).add(13).add(19);
+        archives.write(alice,request(alice,0,state)).block();assertEquals(13,archives.read(alice).block().state().path("settings").path("mealHours").get(1).asInt());
+        var invalid=initial();((ObjectNode)invalid.path("settings")).putArray("mealHours").add(8).add(8).add(19);assertThrows(ResponseStatusException.class,()->archives.validate(invalid));
+        ((ObjectNode)invalid.path("settings")).putArray("mealHours").add(8).add(13).add(24);assertThrows(ResponseStatusException.class,()->archives.validate(invalid));
+        assertNull(archives.read(bob).block().state());
     }
 }

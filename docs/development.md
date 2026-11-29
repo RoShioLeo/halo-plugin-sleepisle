@@ -19,8 +19,9 @@ node design/generate.mjs --check
 | `web/core/` | 图鉴校验、评分与产出、料理规划、队伍、岛屿及存档；不依赖 DOM |
 | `web/app.js` | 页面状态、操作、账号连接、滑动选中底板与每周提醒 |
 | `web/game-view.js`、`web/week-view.js`、`web/picker.js` | 游戏内容、岛屿和图片选择控件 |
+| `web/calendar-view.js`、`web/core/calendar.js` | 活动日历展示、官方时间校验、游戏日边界与周筛选 |
 | `web/data/`、`web/img/` | 固定版本的离线数据与图片 |
-| `src/main/java/` | Halo 路由、账号隔离、权限和视觉服务代理 |
+| `src/main/java/` | Halo 路由、账号隔离、权限、AI 代理和官方公告同步 / 缓存 |
 | `src/main/resources/` | 插件元数据、设置、权限与标识 |
 | `tests/`、`src/test/` | 核心计算、导入、库存和服务端回归 |
 
@@ -34,8 +35,16 @@ node design/generate.mjs --check
 
 `scripts/verify-local.ps1` 只接受隔离的本地 8093 实例。不要将验收脚本或测试资料指向正式站点。真实视觉模型的像素识别准确率需要另行验收，结构化样例与模拟接口测试不能代替该检查。
 
+`scripts/verify-calendar-local.ps1` 使用同一隔离实例的既有测试账号，验证公开日历、原始公告正文、管理员身份、后台设置、私有缓存、刷新权限及 CSRF，不改个人存档。页面开发服务可以显式设置 `SLEEPISLE_CALENDAR_FIXTURE` 为本地 JSON 文件来验证空日历和重叠活动，`SLEEPISLE_CALENDAR_ARTICLE_FIXTURE` 为按公告 ID 索引的正文 JSON；默认返回空日历，真实同步仅由 Halo 后端执行。
+
 ## 数据维护
 
 重新获取数据使用 `scripts/fetch-data.mjs`，生成目录使用 `scripts/build-catalog.mjs`；料理显示名称、顺序、岛屿及额外素材使用 `scripts/build-game-details.mjs`。原始参数与显示适配分开维护，保留来源提交、许可和校验值。四处已登记的参数差异继续按产品规划后置。
+
+`scripts/build-skill-details.mjs` 从同一组固定输入生成 42 项主技能说明、图标映射与等级上限，生成前核对原始文件哈希。结果为 `web/core/skill-details-data.js`，来源见 `docs/skill-details-source.json`；`web/core/pokemon-details.js` 将当前填写等级转成展示效果。它不修改计算图鉴，不把蓄力期望或依赖队伍的数值写成固定收益，缺少等级时保留通用说明。
+
+活动公告是独立的动态来源，使用版本化官方 HTML 适配器，不改离线图鉴快照。`scripts/build-calendar-glyphs.mjs` 从工作区字镜字典生成日历繁简显示映射，来源哈希记录在 `docs/calendar-character-source.json`，对应许可保存在 `licenses/`。适配、缓存与 AI 边界见[活动日历](event-calendar.md)。
+
+好眠日、新月日与技能周图标为项目绘制的 SVG，使用 `scripts/build-calendar-icons.mjs` 和既有的 Resvg 模块生成 PNG；可通过 `SLEEPISLE_RESVG_MODULE` 指定模块路径。普通构建使用已纳入仓库的图片，不安装依赖或重新绘图。其余三个已确认活动图标直接复用已有游戏素材。
 
 设计变量由 `design/tokens.json` 快照和适配器生成；运行 `node design/generate.mjs --check`，不手改生成的 CSS。构建、提交和正式站点安装是独立步骤，本地预览不会触发正式部署。

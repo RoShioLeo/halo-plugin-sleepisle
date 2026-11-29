@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { catalog,example,profile,close } from './helpers.mjs';
-import { grade,frequency,effects,production,skillEffect,berryEnergy,carryCapacity,profileAtLevel } from '../web/core/math.js';
+import { grade,frequency,effects,production,skillEffect,berryEnergy,carryCapacity,profileAtLevel,berriesPerHelp,rates } from '../web/core/math.js';
 import { planMeal,bestMeal,potCapacity,reserveInventory,recipeEnergy } from '../web/core/food.js';
 import { recommendTeams,evaluateTeam } from '../web/core/team.js';
+import { mainSkillDetails,berryDetails } from '../web/core/pokemon-details.js';
 
 test('pinned catalog contains valid species slots, recipe totals and source provenance',()=>{
   assert.equal(catalog.pokemon.size,258);assert.equal(catalog.ingredients.size,20);assert.equal(catalog.recipes.size,81);
@@ -26,6 +27,33 @@ test('full Blastoise screenshot: interval, locked slots and skill level are inde
   const now=production(catalog,example),future=production(catalog,{...example,level:60});
   assert.ok(now.available&&future.available);assert.ok(future.ingredients.cacao>now.ingredients.cacao);
   close(assert,now.rates.skill,.0168);
+});
+
+test('displayed main skill amounts follow the entered level and preserve missing or out-of-range values',()=>{
+  const at=skillLevel=>mainSkillDetails(catalog,{...example,skillLevel});
+  assert.match(at(1).description,/6 个食材/);assert.match(at(3).description,/11 个食材/);assert.match(at(7).description,/24 个食材/);
+  assert.equal(at(null).description,'随机获得食材。');assert.equal(at(null).valueText,'');assert.match(at(8).levelNote,/Lv.7/);assert.equal(at(8).description,'随机获得食材。');
+  assert.equal(at(3).icon,'img/mainskill/ingredients.png');assert.match(at(3).detail,/3种/);
+});
+
+test('random and conditional skill descriptions do not present expected values as fixed rewards',()=>{
+  const skill=id=>{const species=[...catalog.pokemon.values()].find(s=>s.mainSkill===id);assert.ok(species,id);return mainSkillDetails(catalog,{speciesId:species.id,skillLevel:1});};
+  assert.match(skill('Charge Strength S (Random)').description,/平均.*500/);
+  const stockpile=skill('Charge Strength S (Stockpile)');assert.match(stockpile.description,/蓄积/);assert.equal(stockpile.valueText,'');assert.doesNotMatch(stockpile.description,/644/);
+  const draw=skill('Ingredient Draw S');assert.match(draw.description,/特定食材/);assert.equal(draw.valueText,'');assert.doesNotMatch(draw.description,/\$t\(|<ingredients/);
+  const copy=skill('Skill Copy (Transform)');assert.match(copy.description,/复制/);assert.equal(copy.icon,'img/mainskill/copy.png');
+  assert.match(skill('Cooking Power-Up S').detail,/最多可增加\+200/);
+});
+
+test('visible berry quantities share the production formula and respect locked or unknown subskills',()=>{
+  const pikachu=profile('25',{level:9,subskills:['Berry Finding S',null,null,null,null]});
+  assert.equal(berryDetails(catalog,pikachu).quantity,2);
+  const unlocked={...pikachu,level:10};assert.equal(berryDetails(catalog,unlocked).quantity,3);assert.equal(berriesPerHelp(catalog,unlocked),rates(catalog,unlocked).berryCount);
+  const future=profile('9',{level:49,subskills:['Helping Speed S','Ingredient Finder M','Berry Finding S',null,null]});
+  assert.equal(berryDetails(catalog,future).quantity,1);assert.equal(berryDetails(catalog,{...future,level:50}).quantity,2);
+  assert.equal(berryDetails(catalog,profile('9',{level:1,subskills:[null,null,null,null,null]})).quantity,1);
+  assert.equal(berryDetails(catalog,profile('9',{level:10,subskills:[null,null,null,null,null]})).quantity,null);
+  assert.equal(berryDetails(catalog,{...pikachu,level:null}).quantity,null);
 });
 test('only deterministic food slots are filled, including locked slots; explicit choices remain validated',()=>{
   for(const s of catalog.pokemon.values()){

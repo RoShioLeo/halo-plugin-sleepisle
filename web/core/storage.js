@@ -1,9 +1,10 @@
 import { integer } from './catalog.js';
+import { DEFAULT_BASE_POT } from './food.js';
 import { ISLANDS,islandById,rememberIsland,weekKey } from './week.js';
 export const STORAGE_KEY='lemonslice-sleepisle-v1';
 export function initialState() {
   return {schemaVersion:1,revision:0,profiles:[],inventory:{},plans:[],minimum:{},currentTeam:[],islandId:'greengrass',islands:{},week:{key:weekKey(),expertBonus:'berry'},
-    settings:{basePot:57,actualPot:null,skillBonus:0,eventPotBonus:0,sunday:false,goodCamp:false,areaBonus:0,energyMultiplier:1.8,collectionHours:3,threshold:80,recipeLevels:{},teamMode:'balanced'},
+    settings:{basePot:DEFAULT_BASE_POT,actualPot:null,skillBonus:0,eventPotBonus:0,sunday:false,goodCamp:false,areaBonus:0,energyMultiplier:1.8,collectionHours:3,threshold:80,recipeLevels:{},teamMode:'balanced',mealHours:[8,12,18]},
     favorites:[],dishType:'curry',appliedImports:[],meals:[]};
 }
 export function validateState(catalog,input) {
@@ -34,12 +35,15 @@ export function validateState(catalog,input) {
   next.currentTeam=(input.currentTeam||[]).filter(id=>next.profiles.some(x=>x.id===id));
   if(next.currentTeam.length>5||new Set(next.currentTeam).size!==next.currentTeam.length)throw new Error('当前队伍位置重复或超过五只');
   const s=input.settings||{};
-  next.settings={basePot:integer(s.basePot??57,1,1000,'基础锅容量'),actualPot:s.actualPot==null||s.actualPot===''?null:integer(s.actualPot,1,2000,'实际锅容量'),
+  next.settings={basePot:integer(s.basePot??DEFAULT_BASE_POT,1,1000,'基础锅容量'),actualPot:s.actualPot==null||s.actualPot===''?null:integer(s.actualPot,1,2000,'实际锅容量'),
     skillBonus:integer(s.skillBonus??0,0,200,'技能扩容'),eventPotBonus:integer(s.eventPotBonus??0,0,1000,'活动扩容'),
     sunday:Boolean(s.sunday),goodCamp:Boolean(s.goodCamp),areaBonus:integer(s.areaBonus??0,0,200,'营地加成'),
     energyMultiplier:Number(s.energyMultiplier??1.8),collectionHours:Number(s.collectionHours??3),
     threshold:integer(s.threshold??80,0,100,'留用线'),recipeLevels:{},teamMode:s.teamMode||'balanced'};
   if(!['balanced','berries','ingredients'].includes(next.settings.teamMode))throw new Error('推荐方向无效');
+  if(s.mealHours&&!Array.isArray(s.mealHours))throw new Error('用餐时间格式无效');
+  next.settings.mealHours=(s.mealHours||[8,12,18]).map(n=>integer(n,0,23,'用餐时间'));
+  if(next.settings.mealHours.length!==3||new Set(next.settings.mealHours).size!==3)throw new Error('请设置三个不同的用餐小时');
   if(!(next.settings.energyMultiplier>=1&&next.settings.energyMultiplier<=1/0.45+0.001)||!(next.settings.collectionHours>=0.5&&next.settings.collectionHours<=12))throw new Error('产出估算条件无效');
   for(const [id,n]of Object.entries(s.recipeLevels||{}))if(catalog.recipes.has(id))next.settings.recipeLevels[id]=integer(n,1,70,'菜谱等级');
   next.favorites=(input.favorites||[]).filter(id=>catalog.berries.has(id));

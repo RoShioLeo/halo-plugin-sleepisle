@@ -4,6 +4,7 @@ const chevron='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7
 const lockIcon='<svg class="field-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
 const check='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>';
 const art=item=>item.stats?'':item.image?'<img src="'+escape(item.image)+'" alt="" width="80" height="80" loading="lazy" decoding="async">':'<span class="choice-placeholder" aria-hidden="true">'+(item.symbol||'+')+'</span>';
+export const specialtyBadge=({kind,label,icon})=>'<span class="specialty-tag" data-specialty="'+escape(kind)+'" aria-label="擅长'+escape(label)+'">'+(icon?'<img class="specialty-symbol" src="'+escape(icon)+'" alt="">':'')+'<span>'+escape(label)+'</span></span>';
 
 const metadata=item=>item.stats?'<span class="nature-stats">'+item.stats.map(x=>'<span class="nature-stat '+x.direction+'"><span>'+escape(x.label)+'</span>'+(x.direction==='neutral'?'':'<b aria-label="'+(x.direction==='up'?'提高':'降低')+'">'+(x.direction==='up'?'▲':'▼')+'</b>')+'</span>').join('')+'</span>':item.partnerMeta?'<small class="partner-choice-meta"><span>'+escape(item.partnerMeta.level)+'</span><span class="meta-divider"> · </span><span class="meta-species">'+escape(item.partnerMeta.name)+'</span></small>':item.hint?'<small>'+escape(item.hint)+'</small>':'';
 export class PicturePicker {
@@ -28,7 +29,8 @@ export class PicturePicker {
     this.fields.set(id,{id,label,items,value,options,choices});
     if(options.hidden)return '<input type="hidden" data-choice-field="'+id+'" id="'+id+'" value="'+escape(value??'')+'">';
     const item=selected||{name:options.empty||'点这里选择',symbol:'+'};
-    return '<div class="field choice-field" data-choice-field="'+id+'"><span class="field-label">'+escape(label)+(options.locked?lockIcon:'')+'</span><input type="hidden" id="'+id+'" value="'+escape(value??'')+'"><button type="button" class="picture-choice" data-picker="'+id+'" aria-haspopup="dialog" aria-label="'+escape(label+(options.locked?'（未解锁）':'')+'：'+item.name)+'">'+art(item)+'<span class="choice-copy"><strong>'+escape(item.name)+'</strong>'+metadata(item)+'</span>'+chevron+'</button></div>';
+    const badge=id==='species'&&item.specialty?specialtyBadge(item.specialty):'';
+    return '<div class="field choice-field" data-choice-field="'+id+'"><span class="field-label">'+escape(label)+(options.locked?lockIcon:'')+'</span><input type="hidden" id="'+id+'" value="'+escape(value??'')+'"><button type="button" class="picture-choice" data-picker="'+id+'" aria-haspopup="dialog" aria-label="'+escape(label+(options.locked?'（未解锁）':'')+'：'+item.name)+'">'+art(item)+'<span class="choice-copy"><strong>'+escape(item.name)+'</strong>'+metadata(item)+'</span>'+badge+chevron+'</button></div>';
   }
   replace(id,items,value) {
     const old=this.fields.get(id),node=document.querySelector('[data-choice-field="'+id+'"]');

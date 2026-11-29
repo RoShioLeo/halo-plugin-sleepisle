@@ -31,7 +31,8 @@ public final class PublicRoutes {
     private final VisionClient vision;
     private final Access access;
     private final AccountArchives archives;
-    public PublicRoutes(ReactiveSettingFetcher settings,VisionClient vision,Access access,AccountArchives archives){this.settings=settings;this.vision=vision;this.access=access;this.archives=archives;}
+    private final CalendarService calendar;
+    public PublicRoutes(ReactiveSettingFetcher settings,VisionClient vision,Access access,AccountArchives archives,CalendarService calendar){this.settings=settings;this.vision=vision;this.access=access;this.archives=archives;this.calendar=calendar;}
     private Mono<VisionConfig> config(){return settings.fetch("vision",VisionConfig.class).defaultIfEmpty(VisionConfig.empty());}
     @Bean public RouterFunction<ServerResponse> sleepIsleWeb() {
         return RouterFunctions.route()
@@ -46,6 +47,13 @@ public final class PublicRoutes {
                     "maxImages",VisionClient.MAX_IMAGES,"maxBytes",VisionClient.MAX_TOTAL_BYTES));
             })))
             .GET("/tools/sleepisle/api/csrf",this::csrf)
+            .GET("/tools/sleepisle/api/calendar",request->guard(calendar.read().flatMap(PublicRoutes::calendarJson)))
+            .GET("/tools/sleepisle/api/calendar/{id}",request->guard(calendar.article(request.pathVariable("id")).flatMap(PublicRoutes::calendarJson)))
+            .POST("/tools/sleepisle/api/calendar/refresh",request->guard(access.identity().flatMap(actor->{
+                if(!actor.authenticated())return Mono.error(new ResponseStatusException(org.springframework.http.HttpStatus.UNAUTHORIZED,"请先登录"));
+                if(!actor.administrator())return Mono.error(new ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN,"需要管理员权限"));
+                return calendar.forceRefresh().flatMap(PublicRoutes::calendarJson);
+            })))
             .GET("/tools/sleepisle/api/archive",request->guard(access.identity().flatMap(archives::read).flatMap(PublicRoutes::json)))
             .PUT("/tools/sleepisle/api/archive",request->guard(access.identity().flatMap(actor->{
                 AccountArchives.accountId(actor);
@@ -72,7 +80,7 @@ public final class PublicRoutes {
             token.flatMap(value->json(Map.of("token",value.getToken(),"headerName",value.getHeaderName())));
     }
     private Mono<ServerResponse> file(String name) {
-        boolean allowed=Set.of("index.html","app.js","picker.js","game-view.js","week-view.js","styles.css","game-ui.css","design-tokens.css","appearance.js","team-worker.js","data/catalog.json","data/game-details.json","data/extra-assets.json","data/example.json","data/assets.json","img/sleepisle.svg","img/sunday.svg","LICENSE","NOTICE.txt").contains(name)
+        boolean allowed=Set.of("index.html","app.js","picker.js","game-view.js","week-view.js","calendar-view.js","styles.css","game-ui.css","design-tokens.css","appearance.js","team-worker.js","planning-worker.js","data/catalog.json","data/game-details.json","data/extra-assets.json","data/example.json","data/assets.json","img/sleepisle.svg","img/sunday.svg","LICENSE","NOTICE.txt").contains(name)
             ||name.matches("core/[a-z-]+\\.js")
             ||name.matches("img/(pokemon|ingredient|berries|recipe|mainskill|type|misc|island)/[a-zA-Z0-9_-]+\\.png");
         if(!allowed||name.contains(".."))return ServerResponse.notFound().build();
@@ -92,6 +100,10 @@ public final class PublicRoutes {
             .header("X-Content-Type-Options","nosniff").body(BodyInserters.fromResource(resource));
     }
     private static Mono<ServerResponse> json(Object value){return ServerResponse.ok().contentType(MediaType.APPLICATION_JSON).cacheControl(CacheControl.noStore()).bodyValue(value);}
+    private static Mono<ServerResponse> calendarJson(com.fasterxml.jackson.databind.JsonNode value){
+        // Explicit bytes keep Jackson 2 tree nodes compatible with Halo's Jackson 3 HTTP codecs.
+        return ServerResponse.ok().contentType(MediaType.APPLICATION_JSON).cacheControl(CacheControl.noStore()).bodyValue(value.toString().getBytes(StandardCharsets.UTF_8));
+    }
     private static Mono<ServerResponse> guard(Mono<ServerResponse> action) {
         return action.onErrorResume(failure->{
             int status=failure instanceof ResponseStatusException error?error.getStatusCode().value():
