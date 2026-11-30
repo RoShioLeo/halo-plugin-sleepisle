@@ -1,5 +1,5 @@
 import { Catalog, UNLOCKS, INGREDIENT_UNLOCKS, normalizeName } from './core/catalog.js';
-import {chevronRightIcon} from './icons.js';
+import {chevronRightIcon,cloudDownloadIcon,folderIcon} from './icons.js';
 import { grade, production,profileAtLevel } from './core/math.js';
 import {ingredientUses} from './core/uses.js';
 import {mealSchedule,mealWindow} from './core/meal-planner.js';
@@ -625,9 +625,12 @@ async function boot() {
   eventCalendar=new EventCalendarView($('eventCalendar'),{escape:e,help});eventCalendar.load();
   const calendarAdmin=new CalendarAdmin({escape:e,onSaved:async()=>{if(eventCalendar.loading)await eventCalendar.loading;await eventCalendar.load();}});
   $('manageCalendar').onclick=()=>{if(aiStatus.administrator){$('settingsLink').open=false;calendarAdmin.open();}};
+  $('refreshCalendar').insertAdjacentHTML('afterbegin',cloudDownloadIcon);
+  document.querySelector('[data-dialog="archiveTools"]').insertAdjacentHTML('afterbegin',folderIcon);
   $('refreshCalendar').onclick=async()=>{
     const control=$('refreshCalendar');if(control.disabled||!aiStatus.administrator)return;
-    control.disabled=true;control.textContent='同步中…';control.setAttribute('aria-busy','true');status('正在同步官方公告…',false,'info');
+    const label=control.querySelector('.action-label');
+    control.disabled=true;label.textContent='同步中…';control.setAttribute('aria-busy','true');status('正在同步官方公告…',false,'info');
     try{
       const result=await eventCalendar.refresh();
       if(!result.enabled)status('请先在后台开启活动日历',false,'info');
@@ -635,7 +638,7 @@ async function boot() {
       else if(result.status==='refreshing')status('公告仍在同步，稍后刷新页面即可查看',false,'info');
       else status('日历已刷新');
     }catch(error){status(error.message||'公告同步失败，请重试',true);}
-    finally{control.disabled=false;control.textContent='同步公告';control.removeAttribute('aria-busy');}
+    finally{control.disabled=false;label.textContent='同步公告';control.removeAttribute('aria-busy');}
   };
   render();await restoreSavedPlanning();updateCaptureHelp();loadAiStatus().then(()=>{if(aiStatus.administrator&&new URLSearchParams(location.search).get('manage')==='calendar')calendarAdmin.open();});$('backupHelp').innerHTML=help('包含宝可梦、食材背包、自选预留、菜谱等级、队伍、本周条件、各岛设置和固定的本餐方案。恢复备份会替换当前存档，导入前会再次确认。','备份范围');
   const tabResizeObserver=new ResizeObserver(()=>['.tabs','.grade-list','.recommend-modes'].forEach(selector=>syncSegment(selector)));tabResizeObserver.observe(document.querySelector('.tabs'));

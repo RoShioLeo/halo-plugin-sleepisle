@@ -1,5 +1,6 @@
 import { ISLANDS,islandById,currentForecast,weekKey } from './core/week.js';
 import { DISH_TYPES,mixedRecipe } from './core/food.js';
+import {chevronRightIcon} from './icons.js';
 
 export function createWeekViews(ctx){
   const {e,image,number,select,button,monImage,help}=ctx;
@@ -35,7 +36,7 @@ export function createWeekViews(ctx){
   function supply(hours=0){
     const {catalog,state}=ctx.read(),forecast=currentForecast(catalog,state);
     if(!forecast.available)return '<div class="team-supply"><div class="section-caption"><h3>食材收益</h3><button type="button" class="quiet" data-page="team">设置队伍</button></div><span class="metadata">'+e(forecast.missing?.[0]||'队伍资料未完整')+'</span></div>';
-    return '<div class="team-supply"><div class="section-caption"><h3>食材收益 '+help('按当前队伍的平均产出估算，实际收取会有波动。')+'</h3><div class="supply-actions"><span>每小时</span><button type="button" class="quiet" data-dialog="recipeSupplyDialog" aria-haspopup="dialog">可做料理</button></div></div><div class="supply-members">'+state.currentTeam.map(id=>state.profiles.find(x=>x.id===id)).filter(Boolean).map(p=>monImage(p,'')).join('')+'</div><div class="supply-foods">'+Object.entries(forecast.ingredients).map(([id,n])=>'<span title="'+e(catalog.ingredients.get(id).name)+'">'+image(catalog.ingredients.get(id).image,'','')+'<span><b>'+ctx.fmt(n/24,n/24<.1?2:1)+'</b>'+(hours>0?'<small>预计 +'+Math.floor(n*hours/24)+'</small>':'')+'</span></span>').join('')+'</div></div>';
+    return '<div class="team-supply"><div class="section-caption"><div class="supply-title"><h3>食材收益 '+help('按当前队伍的平均产出估算，实际收取会有波动。')+'</h3><small>个 / 小时</small></div><button type="button" class="supply-recipes" data-dialog="recipeSupplyDialog" aria-haspopup="dialog">队伍料理'+chevronRightIcon+'</button></div><div class="supply-members">'+state.currentTeam.map(id=>state.profiles.find(x=>x.id===id)).filter(Boolean).map(p=>monImage(p,'')).join('')+'</div><div class="supply-foods">'+Object.entries(forecast.ingredients).map(([id,n])=>'<span title="'+e(catalog.ingredients.get(id).name)+'">'+image(catalog.ingredients.get(id).image,'','')+'<span><b>'+ctx.fmt(n/24,n/24<.1?2:1)+'</b>'+(hours>0?'<small>预计 +'+Math.floor(n*hours/24)+'</small>':'')+'</span></span>').join('')+'</div></div>';
   }
   return {summary,dialogs,page,berryFields,primaryFields,supply};
 }

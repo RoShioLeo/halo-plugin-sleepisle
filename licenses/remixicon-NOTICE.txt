@@ -5,7 +5,10 @@ https://github.com/Remix-Design/RemixIcon/tree/v4.8.0
 Icon data is distributed through @iconify-json/ri 1.2.10 under Apache-2.0.
 The complete upstream license is supplied in remixicon-Apache-2.0.txt.
 
-Used icons: refresh-line, arrow-right-s-line, external-link-line.
+Used icons: refresh-line, arrow-right-s-line, external-link-line, folder-3-line,
+download-cloud-2-line.
 Refresh and chevron paths are reused unchanged from the LemonSlice kitchen
 frontend. The external-link path comes from the upstream Remix Icon v4.8.0
-icons/System/external-link-line.svg. SleepIsle changes presentation only.
+icons/System/external-link-line.svg. The folder path comes from the upstream
+icons/Document/folder-3-line.svg. The cloud-download path comes from
+icons/System/download-cloud-2-line.svg. SleepIsle changes presentation only.

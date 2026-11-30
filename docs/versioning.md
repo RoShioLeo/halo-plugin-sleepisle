@@ -11,3 +11,5 @@
 纯 UI 调整包括布局、配色、图标、文案及视觉动效，不改变功能、计算逻辑或数据格式。
 
 同一批包含多种修改时，按影响最大的级别处理。
+
+build 计数保存在 `gradle.properties` 的 `buildNumber`，调整时同步页脚显示。安装包以 `-build.N.jar` 区分，JAR 清单另记录 `Implementation-Build`；Halo 插件版本保持三段式版本号。

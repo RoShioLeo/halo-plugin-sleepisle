@@ -36,4 +36,9 @@ tasks.register('processUiResources', Sync) {
     shouldRunAfter tasks.named('processResources')
 }
 tasks.named('classes') { dependsOn tasks.named('processUiResources') }
+tasks.named('jar') {
+    def buildNumber = providers.gradleProperty('buildNumber').get()
+    archiveClassifier = "build.${buildNumber}"
+    manifest { attributes('Implementation-Version': project.version, 'Implementation-Build': buildNumber) }
+}
 halo { version = '2.27.2' }
