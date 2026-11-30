@@ -46,6 +46,13 @@ public final class VisionClient {
         {"kind":"inventory","items":[{"name":"食材名或上述ID","quantity":整数或null}],
          "reportedUsed":已持有总数或null,"capacity":背包容量或null,"warnings":[]}
         包包页按每格配对名称与数量，重叠截图同一食材不相加。容量不是食材数量。不根据总数补猜看不清的数字。
+        kind=recipes 的返回结构：
+        {"kind":"recipes","recipes":[{"name":"菜谱完整名称","level":实际菜谱等级整数或null}],"warnings":[]}
+        从菜谱列表或详情页读取菜名及其自身的 Lv. 等级，不要把能量、食材数量、经验值或等级上限当成等级。
+        菜谱列表中图标左上角的 Lv. 标签才是等级；右上角火焰旁为能量，下方食材图标旁为数量。
+        菜名保留截图原文，不翻译或自行缩写。不根据图标猜测未显示的名字、未解锁菜谱或未显示的等级。
+        仅收录名称可见的菜谱；底部只露出等级、名称被遮挡的条目不要返回。
+        多张菜谱图重叠时同名同等级只记一次；等级冲突则分别返回并标记 warnings，交由用户确认。
         kind=pokemon 的返回结构：
         {"kind":"pokemon","pokemon":{"speciesName":种类名或null,"nickname":昵称或"",
          "level":实际等级或null,"nature":性格名或null,"mainSkillLevel":主技能等级或null,
@@ -79,7 +86,7 @@ public final class VisionClient {
     }
     ObjectNode payload(VisionConfig config, JsonNode input) {
         String kind=input.path("kind").asText();
-        if(!Set.of("pokemon","inventory").contains(kind))throw bad("识别类型无效");
+        if(!Set.of("pokemon","inventory","recipes").contains(kind))throw bad("识别类型无效");
         var images=input.path("images");
         if(!images.isArray() || images.isEmpty() || images.size()>MAX_IMAGES)throw bad("请选择 1 至 6 张 PNG 或 JPEG 截图");
         int total=0;
@@ -165,6 +172,7 @@ public final class VisionClient {
             var parsed=mapper.readTree(text.substring(start,end+1));
             if(!parsed.isObject())throw new IllegalArgumentException();
             if(kind.equals("inventory")&&(!parsed.path("items").isArray()||parsed.path("items").size()>100))throw new IllegalArgumentException();
+            if(kind.equals("recipes")&&(!parsed.path("recipes").isArray()||parsed.path("recipes").size()>100))throw new IllegalArgumentException();
             if(kind.equals("pokemon")&&!parsed.path("pokemon").isObject()&&!parsed.path("pokemon").isArray())throw new IllegalArgumentException();
             return parsed;
         }catch(Exception failure){throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,"模型未返回完整的指定资料，请重试或补充清晰截图");}

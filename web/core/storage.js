@@ -149,6 +149,19 @@ export class Store {
       s.appliedImports.push(importId);
     });
   }
+  applyRecipeLevels(expected,items,importId=uuid()) {
+    return this.mutate(expected,s=>{
+      if(s.appliedImports.includes(importId))return false;
+      if(!Array.isArray(items)||!items.length||items.length>100)throw new Error('请选择需要导入的菜谱');
+      const seen=new Set();
+      for(const item of items){
+        if(!this.catalog.recipes.has(item.id)||seen.has(item.id))throw new Error('菜谱无效或重复');
+        seen.add(item.id);const level=integer(item.level,1,70,'菜谱等级');
+        if(level===1)delete s.settings.recipeLevels[item.id];else s.settings.recipeLevels[item.id]=level;
+      }
+      s.appliedImports.push(importId);
+    });
+  }
   confirmMeal(expected,meal,now=new Date()) {
     return this.mutate(expected,s=>{
       if(meal?.projected)throw new Error('备料预测不能扣减实际库存，请更新背包后按实际库存计算');

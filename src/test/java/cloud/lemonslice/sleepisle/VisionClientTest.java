@@ -49,12 +49,23 @@ class VisionClientTest {
         assertThrows(ResponseStatusException.class,()->client.parseResponse(200,completion("{}"),"inventory"));
         assertThrows(ResponseStatusException.class,()->client.parseResponse(200,completion("{\"items\":[]}").replace("stop","length"),"inventory"));
     }
+    @Test void recipeRequestsUseTheRecipeSchemaAndRejectUnrelatedOrUnboundedResponses()throws Exception{
+        var request=(com.fasterxml.jackson.databind.node.ObjectNode)input();request.put("kind","recipes");
+        var payload=client.payload(config("https://vision.example/v1",10),request);
+        assertTrue(payload.path("messages").path(1).path("content").path(0).path("text").asText().contains("kind=recipes"));
+        assertTrue(payload.path("messages").path(0).path("content").asText().contains("右上角火焰旁为能量"));
+        assertEquals(23,client.parseResponse(200,completion("{\"recipes\":[{\"name\":\"哞哞熱鮮奶\",\"level\":23}]}"),"recipes").path("recipes").get(0).path("level").asInt());
+        assertThrows(ResponseStatusException.class,()->client.parseResponse(200,completion("{\"items\":[]}"),"recipes"));
+        var huge=mapper.createObjectNode();var rows=huge.putArray("recipes");for(int i=0;i<101;i++)rows.addObject().put("name","milk").put("level",1);
+        assertThrows(ResponseStatusException.class,()->client.parseResponse(200,completion(huge.toString()),"recipes"));
+    }
     @Test void realHttpAdapterUsesServerCredentialsAndEnforcesPerUserQuota()throws Exception{
         var observed=new AtomicReference<String>();var auth=new AtomicReference<String>();
         var server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
         server.createContext("/v1/chat/completions",exchange->{
             observed.set(new String(exchange.getRequestBody().readAllBytes(),StandardCharsets.UTF_8));auth.set(exchange.getRequestHeaders().getFirst("Authorization"));
-            byte[] bytes=completion("{\"kind\":\"inventory\",\"items\":[{\"name\":\"milk\",\"quantity\":30}]}").getBytes(StandardCharsets.UTF_8);
+            var kind=mapper.readTree(observed.get()).path("messages").path(1).path("content").path(0).path("text").asText();
+            byte[] bytes=completion(kind.contains("kind=recipes")?"{\"kind\":\"recipes\",\"recipes\":[{\"name\":\"哞哞熱鮮奶\",\"level\":23}]}":"{\"kind\":\"inventory\",\"items\":[{\"name\":\"milk\",\"quantity\":30}]}").getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type","application/json");exchange.sendResponseHeaders(200,bytes.length);exchange.getResponseBody().write(bytes);exchange.close();
         });server.start();
         try{
@@ -63,6 +74,9 @@ class VisionClientTest {
             assertEquals("Bearer server-only-secret",auth.get());assertTrue(observed.get().contains("data:image/png;base64"));assertFalse(observed.get().contains("server-only-secret"));
             var quota=assertThrows(ResponseStatusException.class,()->client.recognize(c,"alice",input()).block(Duration.ofSeconds(5)));assertEquals(429,quota.getStatusCode().value());
             assertNotNull(client.recognize(c,"bob",input()).block(Duration.ofSeconds(5)));
+            var recipeInput=(com.fasterxml.jackson.databind.node.ObjectNode)input();recipeInput.put("kind","recipes");
+            assertEquals(23,client.recognize(c,"charlie",recipeInput).block(Duration.ofSeconds(5)).path("recipes").get(0).path("level").asInt());
+            assertEquals("Bearer server-only-secret",auth.get());assertFalse(observed.get().contains("server-only-secret"));
         }finally{server.stop(0);}
     }
     @Test void accessSeparatesManualDataFromPaidVisionFeature(){

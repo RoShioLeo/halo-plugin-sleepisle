@@ -1,0 +1,11 @@
+{
+  "sourceFileName": "codex-clipboard-e299f7e1-3f06-400c-8195-3dffa7fd886b.jpg",
+  "purpose": "菜谱列表截图的人工标注基准；只记录名称完整可见的菜谱及左上角 Lv. 等级。",
+  "visibleEntries": [
+    {"id": "WARM_MOOMOO_MILK", "rawName": "哞哞熱鮮奶", "level": 23},
+    {"id": "FANCY_APPLE_JUICE", "rawName": "特選蘋果汁", "level": 17},
+    {"id": "CRAFT_SODA_POP", "rawName": "手製勁爽汽水", "level": 20},
+    {"id": "CLOUD_NINE_SOY_CAKE", "rawName": "輕裝豆香蛋糕", "level": 17}
+  ],
+  "ignored": {"energy": [1156, 1112, 1457, 2501], "partialBottomRow": "仅露出 Lv.23，菜名被遮挡，不收录"}
+}

@@ -2,8 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { catalog,example } from './helpers.mjs';
-import { normalizeBag,normalizePokemon,confirmedBagItems } from '../web/core/recognition.js';
+import { normalizeBag,normalizePokemon,confirmedBagItems,normalizeRecipeLevels,confirmedRecipeLevels } from '../web/core/recognition.js';
+import { Catalog } from '../web/core/catalog.js';
 const reference=JSON.parse(fs.readFileSync(new URL('./recognition-reference.json',import.meta.url)));
+const recipesReference=JSON.parse(fs.readFileSync(new URL('./recipe-levels-reference.json',import.meta.url)));
+const recipeCatalog=new Catalog({...catalog.data,gameDetails:JSON.parse(fs.readFileSync(new URL('../web/data/game-details.json',import.meta.url)))});
 const bottom=reference.pokemonDetailBottom.observed;
 const rawPokemon={kind:'pokemon',pokemon:{speciesName:bottom.speciesName,level:bottom.currentLevel,
   nature:bottom.nature.rawName,mainSkillLevel:bottom.mainSkill.level,carryLimit:bottom.currentCarryLimit,
@@ -13,6 +16,28 @@ test('Traditional Chinese bag fixture matches all eleven quantities and independ
   const result=normalizeBag(catalog,{kind:'inventory',items:bag.visibleEntries.map(x=>({name:x.rawName,quantity:x.quantity})),reportedUsed:245,capacity:360});
   assert.equal(result.sum,245);assert.equal(result.warnings.length,0);assert.equal(result.items.length,11);
   assert.deepEqual(result.items.map(x=>[x.id,x.quantity]),bag.visibleEntries.map(x=>[x.id,x.quantity]));
+});
+test('recipe screenshot matches four complete Traditional Chinese names and their Lv labels',()=>{
+  const raw={recipes:recipesReference.visibleEntries.map(x=>({name:x.rawName,level:x.level})),warnings:[]};
+  const result=normalizeRecipeLevels(recipeCatalog,raw);
+  assert.equal(result.kind,'recipes');assert.equal(result.warnings.length,0);
+  assert.deepEqual(result.items.map(x=>[x.id,x.level]),recipesReference.visibleEntries.map(x=>[x.id,x.level]));
+  const partial=normalizeRecipeLevels(recipeCatalog,{recipes:[...raw.recipes,{name:null,level:23}]});
+  assert.equal(partial.items.length,4);assert.ok(partial.warnings.some(x=>x.includes('未显示菜名')));
+});
+test('recipe overlaps deduplicate exact levels and retain all conflicting levels for selection',()=>{
+  const result=normalizeRecipeLevels(recipeCatalog,{recipes:[{name:'哞哞熱鮮奶',level:23},{id:'WARM_MOOMOO_MILK',level:'Lv.23'},{name:'哞哞熱鮮奶',level:24},{name:'哞哞熱鮮奶',level:23}]});
+  assert.equal(result.items.length,2);assert.ok(result.items.every(x=>x.conflict));
+  assert.throws(()=>confirmedRecipeLevels(recipeCatalog,result.items),/只保留一条/);
+  assert.deepEqual(confirmedRecipeLevels(recipeCatalog,result.items.map((x,i)=>({...x,include:i===1}))),[{id:'WARM_MOOMOO_MILK',level:24}]);
+});
+test('unreadable recipe levels stay unknown and energy or ingredient numbers cannot be imported as levels',()=>{
+  const result=normalizeRecipeLevels(recipeCatalog,{recipes:[{name:'特選蘋果汁',level:null},{name:'手製勁爽汽水',level:1457},{name:'未知菜名',level:17}]});
+  assert.equal(result.items[0].level,null);assert.equal(result.items[1].level,null);assert.equal(result.items[2].id,null);
+  assert.throws(()=>confirmedRecipeLevels(recipeCatalog,[{id:'FANCY_APPLE_JUICE',level:''}]),/识别不清/);
+  assert.throws(()=>confirmedRecipeLevels(recipeCatalog,[{id:'FANCY_APPLE_JUICE',level:1112}]),/1–70/);
+  assert.throws(()=>confirmedRecipeLevels(recipeCatalog,[{id:'unknown',level:17}]),/菜谱名称/);
+  assert.throws(()=>normalizeRecipeLevels(recipeCatalog,{recipes:[{name:null,level:23}]}),/名称可见/);
 });
 test('bottom-only screenshot fills only the unique species food slot and leaves variable slots unknown',()=>{
   const {profile:p,warnings}=normalizePokemon(catalog,rawPokemon);

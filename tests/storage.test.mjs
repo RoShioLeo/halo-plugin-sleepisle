@@ -16,6 +16,24 @@ test('bag confirmation updates seen counts, is idempotent and preserves absent f
   const repeated=await store.applyInventory(s.revision,[{id:'milk',quantity:99}],'second');assert.equal(repeated.revision,s.revision);assert.equal(repeated.inventory.milk,25);
   await assert.rejects(()=>store.applyInventory(s.revision,[{id:'milk',quantity:-1}]));
 });
+test('recipe imports change only selected levels and preserve stock, week type and other recipes',async()=>{
+  const store=create();let s=await store.mutate(0,s=>{s.inventory={apple:25};s.settings.recipeLevels={WARM_MOOMOO_MILK:5,FANCY_APPLE_JUICE:31};});
+  const inventory=structuredClone(s.inventory),type=s.dishType;
+  s=await store.applyRecipeLevels(s.revision,[{id:'WARM_MOOMOO_MILK',level:23},{id:'CRAFT_SODA_POP',level:20}],'recipe-import');
+  assert.equal(s.settings.recipeLevels.WARM_MOOMOO_MILK,23);assert.equal(s.settings.recipeLevels.CRAFT_SODA_POP,20);assert.equal(s.settings.recipeLevels.FANCY_APPLE_JUICE,31);
+  assert.deepEqual(s.inventory,inventory);assert.equal(s.dishType,type);
+  const repeated=await store.applyRecipeLevels(s.revision,[{id:'WARM_MOOMOO_MILK',level:70}],'recipe-import');
+  assert.equal(repeated.revision,s.revision);assert.equal(store.load().settings.recipeLevels.WARM_MOOMOO_MILK,23);
+  s=await store.applyRecipeLevels(s.revision,[{id:'WARM_MOOMOO_MILK',level:1}],'reset-level');
+  assert.equal(s.settings.recipeLevels.WARM_MOOMOO_MILK,undefined);
+});
+test('invalid recipe imports are atomic and cannot replace an existing level',async()=>{
+  const store=create();let s=await store.applyRecipeLevels(0,[{id:'WARM_MOOMOO_MILK',level:23}],'valid');
+  for(const items of [[{id:'WARM_MOOMOO_MILK',level:30},{id:'CRAFT_SODA_POP',level:999}], [{id:'unknown',level:10}], [{id:'WARM_MOOMOO_MILK',level:10},{id:'WARM_MOOMOO_MILK',level:20}], []]){
+    await assert.rejects(()=>store.applyRecipeLevels(s.revision,items,'invalid'));
+    assert.deepEqual(store.load(),s);
+  }
+});
 test('cooking consumes one plan, resets single-meal expansion and undo restores only meal state',async()=>{
   const store=create();let s=await store.mutate(0,s=>{s.inventory={apple:14,tail:4};s.plans=[{id:'plan',recipeId:'FANCY_APPLE_CURRY',servings:2}];s.settings.actualPot=7;s.settings.skillBonus=27;});
   const before=structuredClone(s);

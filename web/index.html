@@ -55,7 +55,7 @@
     <header class="dialog-heading"><h2 id="captureTitle">从游戏截图导入</h2><button type="button" class="dialog-close" data-dialog-close aria-label="关闭截图导入">×</button></header>
     <div class="dialog-body capture-body">
       <input type="hidden" id="captureKind" value="pokemon">
-      <div class="capture-kinds"><button type="button" data-capture-kind="pokemon" aria-pressed="true"><img src="img/misc/box.png" alt="">宝可梦</button><button type="button" data-capture-kind="inventory" aria-pressed="false"><img src="img/mainskill/ingredients.png" alt="">食材背包</button></div>
+      <div class="capture-kinds"><button type="button" data-capture-kind="pokemon" aria-pressed="true"><img src="img/misc/box.png" alt="">宝可梦</button><button type="button" data-capture-kind="inventory" aria-pressed="false"><img src="img/mainskill/ingredients.png" alt="">食材背包</button><button type="button" data-capture-kind="recipes" aria-pressed="false"><img src="img/mainskill/pot.png" alt="">菜谱</button></div>
       <div class="form-row"><label class="file-button secondary">选择截图<input id="captureFiles" type="file" accept="image/png,image/jpeg" multiple hidden></label><button id="recognize" class="primary" type="button" disabled>开始识别</button></div>
       <div class="capture-assist"><div id="captureHelp" class="capture-hints">最多 6 张 · PNG / JPEG</div><div id="aiStatus" class="vision-status" role="status">正在连接视觉服务…</div></div>
       <div id="imagePreviews" class="image-previews" aria-label="已选截图"></div>
@@ -87,7 +87,7 @@
     <div class="dialog-body"><div class="backup-summary"><span>完整个人存档</span><span id="backupHelp"></span></div><div class="actions"><button id="exportBackup">导出备份</button><label class="file-button">恢复备份<input id="backupFile" type="file" accept="application/json,.json" hidden></label></div></div>
   </dialog>
   <div id="weekPanels"></div>
-  <p id="status" role="status" aria-live="polite"></p>
+  <div id="status" role="status" aria-live="polite" popover="manual"></div>
   <div class="archive-bar"><div id="archiveStatus">正在读取存档…</div><a id="archiveLogin" href="/login?redirect_uri=/tools/sleepisle/" hidden>登录账号</a><button id="refreshArchive" class="quiet icon-button" type="button" aria-label="刷新账号存档" title="刷新账号存档" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M6 7a7 7 0 0 1 11.5-1L20 9M4 15l2.5 3A7 7 0 0 0 18 17"/></svg></button><button id="migrateArchive" hidden>导入本机草稿到账号</button></div>
   <main id="content" tabindex="-1"><p>正在载入图鉴与个人资料…</p></main>
   <footer class="source-credit">

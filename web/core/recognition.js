@@ -33,6 +33,38 @@ export function confirmedBagItems(catalog,rows) {
     return {id:item.id,quantity:integer(item.quantity,0,9999,'食材数量')};
   });
 }
+export function normalizeRecipeLevels(catalog,raw) {
+  if(!Array.isArray(raw.recipes)||!raw.recipes.length||raw.recipes.length>100)throw new Error('AI 没有返回可核对的菜谱等级');
+  const items=[],warnings=Array.isArray(raw.warnings)?raw.warnings.map(String).slice(0,30):[];
+  for(const input of raw.recipes){
+    const name=String(input?.name||input?.id||'').trim().slice(0,100);
+    if(!name){warnings.push('已跳过未显示菜名的记录');continue;}
+    const recipe=catalog.single('recipes',name);
+    let level=null;
+    if(input.level!=null&&input.level!==''){
+      try{level=integer(String(input.level).replace(/^(?:lv\.?\s*|等级\s*|等級\s*)/i,''),1,70,'菜谱等级');}catch{}
+    }
+    if(level==null)warnings.push(name+'的等级需核对');
+    const existing=recipe?items.filter(x=>x.id===recipe.id):[];
+    if(existing.some(x=>x.level===level))continue;
+    if(existing.length){existing.forEach(x=>x.conflict=true);warnings.push(name+'在多张截图中的等级冲突，请保留实际等级');}
+    items.push({id:recipe?.id||null,rawName:name,level,conflict:Boolean(existing.length)});
+    if(!recipe)warnings.push('无法匹配菜谱：'+name);
+  }
+  if(!items.length)throw new Error('未识别到名称可见的菜谱');
+  return {kind:'recipes',items,warnings};
+}
+export function confirmedRecipeLevels(catalog,rows) {
+  const selected=rows.filter(x=>x.include!==false),seen=new Set();
+  if(!selected.length)throw new Error('请至少选中一道菜谱');
+  return selected.map(item=>{
+    if(!catalog.recipes.has(item.id))throw new Error('请先确认所有菜谱名称');
+    if(seen.has(item.id))throw new Error('同一道菜谱只保留一条记录，请取消勾选冲突项');
+    seen.add(item.id);
+    if(item.level==null||item.level==='')throw new Error('识别不清的等级需先填写');
+    return {id:item.id,level:integer(item.level,1,70,'菜谱等级')};
+  });
+}
 export function normalizePokemon(catalog,input) {
   const raw=Array.isArray(input.pokemon)?input.pokemon[0]:(input.pokemon||input);
   if(Array.isArray(input.pokemon)&&input.pokemon.length!==1)throw new Error('请按同一只宝可梦分组识别，再分别保存');

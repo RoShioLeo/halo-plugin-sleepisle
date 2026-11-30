@@ -55,3 +55,11 @@ test('saved planning follows the account across devices and is cleared when anot
   await first.refresh();assert.equal(first.load().mealPlanning,null);assert.equal(first.load().completedMeal,mealWindow(now).key);
   server.active='bob';const bob=new AccountStore(catalog,server.transport(),server.read());assert.equal(bob.load().mealPlanning,null);assert.equal(bob.load().completedMeal,null);
 });
+test('confirmed recipe levels persist to the account without modifying the actual bag',async()=>{
+  const server=new Server(),first=new AccountStore(catalog,server.transport(),server.read());
+  await first.applyInventory(0,[{id:'milk',quantity:30}]);
+  await first.applyRecipeLevels(1,[{id:'WARM_MOOMOO_MILK',level:23}],'screenshot');
+  const reloaded=new AccountStore(catalog,server.transport(),server.read());
+  assert.equal(reloaded.load().settings.recipeLevels.WARM_MOOMOO_MILK,23);assert.deepEqual(reloaded.load().inventory,{milk:30});
+  server.active='bob';const bob=new AccountStore(catalog,server.transport(),server.read());assert.equal(bob.load().settings.recipeLevels.WARM_MOOMOO_MILK,undefined);
+});

@@ -112,21 +112,28 @@
 @media(max-width:760px){.game-dialog{--dialog-padding:16px}}
 
 /* Save feedback and compact workspace controls. */
-#status,.dialog-status{display:flex;align-items:center;gap:10px;width:fit-content;max-width:100%;margin:8px 0;padding:10px 14px;border:1px solid var(--ls-success-line);border-radius:12px;background:var(--ls-success-soft);color:var(--ls-success);font-size:14px;line-height:22px;overflow-wrap:anywhere}
-#status>svg,.dialog-status>svg{width:18px;height:18px;flex:none}
-#status[data-tone=info],.dialog-status[data-tone=info]{color:var(--ink);background:var(--sleep-sky);border-color:var(--sleep-outline)}
-#status[data-error=true],.dialog-status[data-error=true]{color:var(--ls-error);background:var(--ls-error-soft);border-color:var(--ls-error-line)}
-#status:empty,.dialog-status:empty{display:none}
-.game-dialog>.dialog-status{align-self:stretch;width:auto;max-width:none;margin:12px var(--dialog-padding) 0}
+#status{position:fixed;inset:auto;top:max(16px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;width:max-content;max-width:min(560px,calc(100vw - 32px));margin:0;padding:8px 8px 8px 14px;border:1px solid var(--ls-success-line);border-radius:12px;background:var(--ls-success-soft);color:var(--ls-success);box-shadow:0 4px 20px color-mix(in srgb,var(--ink) 14%,transparent);font-size:14px;line-height:22px;overflow-wrap:anywhere}
+#status>svg{width:18px;height:18px;flex:none}#status>span{min-width:0}
+#status[data-tone=info]{color:var(--ink);background:var(--sleep-sky);border-color:var(--sleep-outline)}
+#status[data-error=true]{color:var(--ls-error);background:var(--ls-error-soft);border-color:var(--ls-error-line)}
+#status:empty,#status:not(:popover-open){display:none}
+#status>.status-dismiss{display:grid;place-items:center;width:32px;min-width:32px;min-height:32px;height:32px;padding:0;border:0;border-radius:8px;background:transparent;color:inherit;flex:none}
+#status>.status-dismiss:hover{background:color-mix(in srgb,currentColor 8%,transparent)}#status>.status-dismiss>svg{width:16px;height:16px}
 .icon-button{display:inline-flex;align-items:center;justify-content:center;width:44px;min-width:44px;min-height:44px;padding:0;flex:none}
 .icon-button>svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .archive-bar>.icon-button{width:32px;min-width:32px;min-height:32px;padding:0}
 .section-caption>h2{margin:0;line-height:1.4}
 .saved-plan-caption{margin:0 0 8px;color:var(--muted);font-size:12px}
-.meal-start{margin:16px 0}.meal-start>.field-caption{font-size:12px;color:var(--muted);margin-bottom:8px}
-.meal-start-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;border:1px solid var(--line);border-radius:16px;background:var(--paper)}
-.meal-start-controls>button{padding:8px 4px;border-color:transparent;border-radius:12px;background:transparent;color:var(--muted);font-size:13px}
-.meal-start-controls>button[aria-pressed=true]{background:var(--sleep-mint);color:var(--ink);border-color:var(--sleep-outline);font-weight:600}
+.forecast-preparation{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:24px}
+.forecast-preparation>.forecast-hours{margin-top:0}.forecast-preparation .field{margin:0}
+.forecast-preparation .number-stepper{grid-template-columns:44px 52px 44px}
+.forecast-preparation>.checkbox{min-height:46px;margin:0;font-size:14px;white-space:nowrap}
+.capture-kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.recipe-levels-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-top:16px}
+.recipe-level-tile{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;padding:12px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+.recipe-level-tile>img{width:48px;height:48px;object-fit:contain}.recipe-level-tile>strong{display:grid;place-items:center;min-height:40px;font-size:14px;line-height:20px;text-align:center;overflow-wrap:anywhere}
+.recipe-level-input{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;font-size:12px;color:var(--muted)}
+.recipe-level-input>input{min-width:0;width:72px;text-align:center}
 
 /* Screenshots stay alongside the review grid; the larger viewer keeps the form intact. */
 #captureDialog{width:min(1120px,calc(100% - 32px))}
@@ -156,6 +163,7 @@
 .recognition-edit-row{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:2px;align-items:center}
 .recognition-quantity{display:flex;align-items:center;gap:4px;min-width:0;font-size:12px;color:var(--muted)}
 .recognition-quantity>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.recognition-quantity.recipe-import-level>span{position:static;width:auto;height:auto;clip-path:none;flex:none}
 .recognition-quantity>input{width:100%;min-width:0;text-align:center;padding:4px 2px;font-size:14px;background:var(--surface)}
 .recognition-warning{margin:0 0 4px;font-size:12px;line-height:18px;color:var(--ls-error);overflow-wrap:anywhere}
 .capture-source-dialog{width:min(1200px,calc(100% - 32px));height:calc(100dvh - 40px)}
@@ -166,6 +174,8 @@
 .game-dialog>.capture-source-viewport{padding:16px;overflow:auto;scrollbar-gutter:stable;touch-action:pan-x pan-y pinch-zoom;background:var(--paper)}
 .capture-source-viewport>img{display:block;max-width:none;height:auto;margin:0 auto}
 @media(max-width:760px){
+  #status>.status-dismiss{width:44px;min-width:44px;min-height:44px;height:44px}
+  .recipe-levels-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .archive-bar>.icon-button{width:44px;min-width:44px;min-height:44px}
   #captureDialog{width:calc(100% - 16px)}
   .capture-review-layout.has-original{grid-template-columns:minmax(0,1fr);gap:16px}
@@ -175,3 +185,4 @@
   .capture-source-toolbar{padding:4px 8px;gap:0}.capture-source-toolbar>.quiet:not(.icon-button){padding:4px 6px}
   .capture-source-toolbar .source-toolbar-spacer{display:none}
 }
+@media(max-width:480px){.capture-kinds>button{flex-direction:column;gap:4px;padding:8px 4px;font-size:13px}.capture-kinds>button>img{width:32px;height:32px}}
