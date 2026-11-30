@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Instant;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.Map;
@@ -78,7 +79,7 @@ public final class AccountArchives {
     ObjectNode validate(JsonNode input) {
         if(!input.isObject()||!input.path("schemaVersion").isIntegralNumber()||input.path("schemaVersion").asInt()!=1)throw VisionClient.bad("存档格式不受支持");
         var result=mapper.createObjectNode();
-        for(String key:Set.of("schemaVersion","revision","profiles","inventory","plans","minimum","currentTeam","settings","favorites","dishType","appliedImports","meals","islandId","islands","week"))
+        for(String key:Set.of("schemaVersion","revision","profiles","inventory","plans","minimum","currentTeam","settings","favorites","dishType","appliedImports","meals","islandId","islands","week","completedMeal","mealPlanning"))
             if(input.has(key))result.set(key,input.get(key));
         array(result.path("profiles"),500,"宝可梦");var ids=new HashSet<String>();
         for(var p:result.path("profiles")) {
@@ -139,7 +140,32 @@ public final class AccountArchives {
         }
         array(result.path("appliedImports"),100,"导入记录");for(var id:result.path("appliedImports"))text(id,100,"导入编号");
         array(result.path("meals"),20,"做饭记录");
+        if(result.hasNonNull("completedMeal"))instant(result.path("completedMeal"),"餐次标记");
+        if(result.hasNonNull("mealPlanning"))validatePlanning(result.path("mealPlanning"));
         return result;
+    }
+    private void validatePlanning(JsonNode plan){
+        if(!plan.isObject()||plan.size()>8)throw VisionClient.bad("已保存规划格式无效");
+        var created=instant(plan.path("createdAt"),"规划时间");
+        var recipe=plan.path("recipeId").asText();
+        if(!Set.of("auto","mixed-curry","mixed-salad","mixed-dessert").contains(recipe)&&find("recipes",recipe)==null)throw VisionClient.bad("规划料理无效");
+        if(plan.hasNonNull("currentPlanId"))text(plan.path("currentPlanId"),100,"规划预留编号");
+        if(!plan.path("avoidOtherRecipes").isBoolean())throw VisionClient.bad("规划条件无效");
+        whole(plan.path("hours"),0,168,"备料时间");
+        var times=plan.path("times");array(times,3,"规划餐次");if(times.size()!=3)throw VisionClient.bad("规划需要三餐");
+        double previous=-1;var slots=new HashSet<Instant>();
+        for(var time:times){
+            if(!time.isObject()||time.size()>7)throw VisionClient.bad("规划餐次格式无效");
+            decimal(time.path("hours"),0,216);double hours=time.path("hours").asDouble();
+            var at=instant(time.path("at"),"用餐时间");var slot=instant(time.path("slot"),"餐次标记");
+            if(hours<=previous||Math.abs((at.toEpochMilli()-created.toEpochMilli())/3600000.0-hours)>1e-7||at.isBefore(slot)||at.toEpochMilli()-slot.toEpochMilli()>=36000000||!slots.add(slot))throw VisionClient.bad("规划餐次时间无效");
+            text(time.path("label"),2,"餐次名称");
+            if(!time.path("sunday").isBoolean()||!time.path("weekChanged").isBoolean())throw VisionClient.bad("规划餐次条件无效");
+            previous=hours;
+        }
+    }
+    private static Instant instant(JsonNode value,String label){
+        var text=text(value,40,label);try{return Instant.parse(text);}catch(Exception failure){throw VisionClient.bad(label+"无效");}
     }
     private JsonNode find(String kind,String id){for(var entry:catalog.path(kind))if(entry.path("id").asText().equals(id))return entry;return null;}
     private JsonNode findIsland(String id){for(var entry:islands)if(entry.path("id").asText().equals(id))return entry;return null;}

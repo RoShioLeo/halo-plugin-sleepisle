@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { catalog,example } from './helpers.mjs';
 import { AccountStore,AccountTransport } from '../web/core/account.js';
+import {mealSchedule,mealWindow} from '../web/core/meal-planner.js';
 
 class Server {
   records=new Map();active='alice';
@@ -42,4 +43,15 @@ test('account requests send CSRF and current account guard; no credentials or ar
   await transport.write('alice',0,{schemaVersion:1});
   assert.equal(calls.length,2);assert.equal(calls[1].url,'api/archive');assert.equal(calls[1].options.headers['X-CSRF'],'token-value');assert.equal(calls[1].options.credentials,'same-origin');
   assert.deepEqual(JSON.parse(calls[1].options.body),{accountId:'alice',expectedRevision:0,state:{schemaVersion:1}});
+});
+test('saved planning follows the account across devices and is cleared when another device updates stock',async()=>{
+  const server=new Server(),first=new AccountStore(catalog,server.transport(),server.read()),now=new Date(2026,10,29,8);
+  await first.mutate(0,s=>s.inventory={apple:30});
+  const plan={createdAt:now.toISOString(),recipeId:'auto',currentPlanId:null,avoidOtherRecipes:true,hours:0,times:mealSchedule(now)};
+  await first.mutate(1,s=>s.mealPlanning=plan);
+  const second=new AccountStore(catalog,server.transport(),server.read());assert.deepEqual(second.load().mealPlanning,plan);
+  await second.mutate(2,s=>s.completedMeal=mealWindow(now).key);
+  assert.equal(second.load().mealPlanning,null);assert.deepEqual(second.load().inventory,{apple:30});
+  await first.refresh();assert.equal(first.load().mealPlanning,null);assert.equal(first.load().completedMeal,mealWindow(now).key);
+  server.active='bob';const bob=new AccountStore(catalog,server.transport(),server.read());assert.equal(bob.load().mealPlanning,null);assert.equal(bob.load().completedMeal,null);
 });

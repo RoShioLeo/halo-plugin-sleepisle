@@ -49,7 +49,7 @@
       <button role="tab" aria-selected="false" aria-controls="content" data-page="box"><img src="img/misc/box.png" alt="">宝可梦盒子</button>
       <button role="tab" aria-selected="false" aria-controls="content" data-page="islands"><img src="img/misc/island.png" alt="">岛屿管理</button>
     </div>
-    <div class="inline-actions"><button type="button" class="quiet" id="refreshCalendar" hidden>同步公告</button><button type="button" class="quiet" data-dialog="captureDialog">截图导入</button><button type="button" class="quiet" data-dialog="archiveTools">资料管理</button></div>
+    <div class="inline-actions"><button type="button" class="quiet" id="refreshCalendar" hidden>同步公告</button><button type="button" class="quiet" id="viewCaptureSource" hidden aria-haspopup="dialog">查看原图</button><button type="button" class="quiet" data-dialog="captureDialog">截图导入</button><button type="button" class="quiet" data-dialog="archiveTools">资料管理</button></div>
   </div>
   <dialog id="captureDialog" class="game-dialog" aria-labelledby="captureTitle">
     <header class="dialog-heading"><h2 id="captureTitle">从游戏截图导入</h2><button type="button" class="dialog-close" data-dialog-close aria-label="关闭截图导入">×</button></header>
@@ -58,8 +58,29 @@
       <div class="capture-kinds"><button type="button" data-capture-kind="pokemon" aria-pressed="true"><img src="img/misc/box.png" alt="">宝可梦</button><button type="button" data-capture-kind="inventory" aria-pressed="false"><img src="img/mainskill/ingredients.png" alt="">食材背包</button></div>
       <div class="form-row"><label class="file-button secondary">选择截图<input id="captureFiles" type="file" accept="image/png,image/jpeg" multiple hidden></label><button id="recognize" class="primary" type="button" disabled>开始识别</button></div>
       <div class="capture-assist"><div id="captureHelp" class="capture-hints">最多 6 张 · PNG / JPEG</div><div id="aiStatus" class="vision-status" role="status">正在连接视觉服务…</div></div>
-      <div id="imagePreviews" class="image-previews"></div><div id="recognitionPreview"></div>
+      <div id="imagePreviews" class="image-previews" aria-label="已选截图"></div>
+      <div class="capture-review-layout" id="captureReviewLayout">
+        <aside id="captureOriginal" class="capture-original" hidden aria-label="原始截图">
+          <div class="capture-original-heading"><span>原始截图</span><button type="button" id="enlargeCapture" class="quiet" aria-haspopup="dialog">放大查看</button></div>
+          <div class="capture-original-scroll"><img id="captureOriginalImage" alt=""></div>
+        </aside>
+        <div id="recognitionPreview"></div>
+      </div>
     </div>
+  </dialog>
+  <dialog id="captureSourceDialog" class="game-dialog capture-source-dialog" aria-labelledby="captureSourceTitle">
+    <header class="dialog-heading"><h2 id="captureSourceTitle">原始截图 <span id="captureSourceCount" class="metadata"></span></h2><button type="button" class="dialog-close" data-dialog-close aria-label="关闭原始截图">×</button></header>
+    <div class="capture-source-toolbar">
+      <button type="button" id="capturePrevious" class="icon-button quiet" aria-label="上一张截图" title="上一张截图"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button>
+      <button type="button" id="captureNext" class="icon-button quiet" aria-label="下一张截图" title="下一张截图"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>
+      <span class="source-toolbar-spacer"></span>
+      <button type="button" id="captureZoomOut" class="icon-button quiet" aria-label="缩小截图" title="缩小"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+      <output id="captureZoomValue" aria-live="polite"></output>
+      <button type="button" id="captureZoomIn" class="icon-button quiet" aria-label="放大截图" title="放大"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+      <button type="button" id="captureFit" class="quiet">适应宽度</button>
+      <button type="button" id="captureActual" class="quiet">100%</button>
+    </div>
+    <div class="dialog-body capture-source-viewport" id="captureSourceViewport"><img id="captureSourceImage" alt=""></div>
   </dialog>
   <dialog id="archiveTools" class="game-dialog small-dialog" aria-labelledby="archiveToolsTitle">
     <header class="dialog-heading"><h2 id="archiveToolsTitle">资料管理</h2><button type="button" class="dialog-close" data-dialog-close aria-label="关闭资料管理">×</button></header>
@@ -67,10 +88,10 @@
   </dialog>
   <div id="weekPanels"></div>
   <p id="status" role="status" aria-live="polite"></p>
-  <div class="archive-bar"><div id="archiveStatus">正在读取存档…</div><a id="archiveLogin" href="/login?redirect_uri=/tools/sleepisle/" hidden>登录账号</a><button id="refreshArchive" class="quiet" hidden>刷新</button><button id="migrateArchive" hidden>导入本机草稿到账号</button></div>
+  <div class="archive-bar"><div id="archiveStatus">正在读取存档…</div><a id="archiveLogin" href="/login?redirect_uri=/tools/sleepisle/" hidden>登录账号</a><button id="refreshArchive" class="quiet icon-button" type="button" aria-label="刷新账号存档" title="刷新账号存档" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M6 7a7 7 0 0 1 11.5-1L20 9M4 15l2.5 3A7 7 0 0 0 18 17"/></svg></button><button id="migrateArchive" hidden>导入本机草稿到账号</button></div>
   <main id="content" tabindex="-1"><p>正在载入图鉴与个人资料…</p></main>
   <footer class="source-credit">
-    <span>SleepIsle Lab · 插件 <span id="appVersion">v0.1.0</span> · LemonSlice · <a href="https://github.com/RoShioLeo/halo-plugin-sleepisle" target="_blank" rel="noopener noreferrer">源码</a> · <a href="LICENSE" rel="license">MIT</a></span>
+    <span>SleepIsle Lab · 插件 <span id="appVersion">v0.1.1</span> · LemonSlice · <a href="https://github.com/RoShioLeo/halo-plugin-sleepisle" target="_blank" rel="noopener noreferrer">源码</a> · <a href="LICENSE" rel="license">MIT</a></span>
     <span class="footer-note">非官方学习工具 · <a href="NOTICE.txt">资料与素材来源</a> · © Pokémon</span>
   </footer>
 </div>

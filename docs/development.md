@@ -10,7 +10,7 @@ node design/generate.mjs --check
 ./gradlew.bat build
 ```
 
-安装包位于 `build/libs/SleepIsle-0.1.0.jar`。`build` 同时执行独立核心测试、设计快照检查和 Java 测试；测试范围见[验收记录](verification.md)。样式修正保持语义版本，相关改动累计后再安排正式发布。
+安装包位于 `build/libs/SleepIsle-0.1.1.jar`。`build` 同时执行独立核心测试、设计快照检查和 Java 测试；测试范围见[验收记录](verification.md)。构建、站点升级与 GitHub Release 分别执行。
 
 ## 源码职责
 

@@ -1,4 +1,4 @@
-import { Store,validateState,initialState } from './storage.js';
+import { Store,validateState,initialState,invalidateMealPlanning } from './storage.js';
 
 async function json(response) {
   let value;try{value=await response.json();}catch{throw new Error('账号存档服务未返回有效资料，请保留当前页面并稍后重试');}
@@ -30,6 +30,7 @@ export class AccountStore extends Store {
   async mutate(expected,action){
     if(expected!==this.value.revision)throw new Error('资料已更新，请重新计算后保存');
     const next=this.load();if(action(next)===false)return this.load();
+    invalidateMealPlanning(this.value,next);
     const checked=validateState(this.catalog,next);checked.meals=next.meals.slice(-20);
     // Only commit the local cache after the private server document was saved successfully.
     const view=await this.transport.write(this.accountId,expected,checked);this.hydrate(view);return this.load();

@@ -1,9 +1,9 @@
 import { Catalog, UNLOCKS, INGREDIENT_UNLOCKS, normalizeName } from './core/catalog.js';
 import { grade, production,profileAtLevel } from './core/math.js';
 import {ingredientUses} from './core/uses.js';
-import {mealSchedule} from './core/meal-planner.js';
+import {mealSchedule,mealWindow} from './core/meal-planner.js';
 import { DISH_TYPES, getRecipe, mixedRecipe, potCapacity } from './core/food.js';
-import { Store, validateState } from './core/storage.js';
+import { Store, validateState,planningContext } from './core/storage.js';
 import { AccountStore,AccountTransport } from './core/account.js';
 import { normalizeBag, normalizePokemon, confirmedBagItems } from './core/recognition.js';
 import { PicturePicker } from './picker.js';
@@ -53,6 +53,7 @@ let aiStatus={canRecognize:false},recognition=null,recognitionId=null,files=[],i
 let teamResult=null,teamWorker=null,locked=new Set();
 let guestStore,picturePicker,gameViews,weekViews,eventCalendar,actionPending=false;
 let islandAutoTimer=null;
+let sourceIndex=0,sourceZoom=1,mealTask=0,restoringMeal=false,mealPlanSavedAt=null,activePlanContext=null;
 const foodDraft={type:'',mealRecipe:'auto',recipeLevel:1,currentPlanId:'',avoidOtherRecipes:true,hours:0};let teamTarget='',teamType='';
 const dialogSnapshots=new WeakMap();
 const species=()=>[...catalog.pokemon.values()];
@@ -60,14 +61,36 @@ const ingredients=()=>[...catalog.ingredients.values()];
 const profileName=p=>p.nickname||catalog.pokemon.get(p.speciesId)?.name||'未知';
 const skillName=id=>catalog.subskills.get(id)?.name||'未确认';
 const speciesLabel=s=>s.name+' · '+({Berries:'树果',Ingredients:'食材',Skills:'技能',All:'复合'}[s.specialty]||s.specialty)+(s.available?'':'（参数待补）');
-function status(message,error=false){
-  $('status').textContent=message;$('status').dataset.error=String(error);
+function status(message,error=false,tone='success'){
+  const icon=error?'<circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 3v1"/>':tone==='info'?'<circle cx="12" cy="12" r="9"/><path d="M12 10v7m0-10v.5"/>':'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>';
+  const markup=message?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icon+'</svg><span>'+e(message)+'</span>':'';
+  $('status').innerHTML=markup;$('status').dataset.error=String(error);$('status').dataset.tone=tone;
   const dialog=[...document.querySelectorAll('dialog[open]')].at(-1);
   if(dialog&&dialog.id!=='picturePicker'){
     let feedback=dialog.querySelector('.dialog-status');
     if(!feedback){feedback=document.createElement('p');feedback.className='dialog-status';feedback.setAttribute('role','status');dialog.querySelector('.dialog-heading').after(feedback);}
-    feedback.textContent=message;feedback.dataset.error=String(error);
+    feedback.innerHTML=markup;feedback.dataset.error=String(error);feedback.dataset.tone=tone;
   }
+}
+function selectCaptureSource(index){
+  if(!imageUrls.length)return;
+  sourceIndex=Math.max(0,Math.min(imageUrls.length-1,index));sourceZoom=1;
+  for(const id of ['captureOriginalImage','captureSourceImage']){const img=$(id);img.hidden=false;img.alt='原始截图 '+(sourceIndex+1)+'：'+files[sourceIndex].name;img.src=imageUrls[sourceIndex];}
+  $('captureSourceCount').textContent=(sourceIndex+1)+' / '+imageUrls.length;
+  $('capturePrevious').disabled=sourceIndex===0;$('captureNext').disabled=sourceIndex===imageUrls.length-1;
+  document.querySelectorAll('[data-view-capture]').forEach(el=>el.setAttribute('aria-pressed',String(Number(el.dataset.viewCapture)===sourceIndex)));
+  $('captureOriginal').hidden=false;$('captureOriginal').querySelector('.capture-original-scroll').scrollTop=0;
+  $('captureSourceViewport').scrollTop=0;$('captureSourceViewport').scrollLeft=0;sizeCaptureSource();
+}
+function sizeCaptureSource(){
+  const img=$('captureSourceImage');if(!img.naturalWidth||!$('captureSourceDialog').open)return;
+  const fit=Math.min(img.naturalWidth,Math.max(1,$('captureSourceViewport').clientWidth-32));
+  img.style.width=Math.round(fit*sourceZoom)+'px';$('captureZoomValue').textContent=Math.round(fit*sourceZoom/img.naturalWidth*100)+'%';
+  $('captureZoomOut').disabled=sourceZoom<=.5;$('captureZoomIn').disabled=sourceZoom>=8;
+}
+function openCaptureSource(){
+  if(!imageUrls.length)return;
+  const dialog=$('captureSourceDialog');if(!dialog.open)dialog.showModal();sizeCaptureSource();
 }
 async function perform(work){
   if(actionPending)return;
@@ -149,19 +172,46 @@ function scheduleView(){
   return '<div class="meal-horizon"><div class="section-caption"><h2>接下来三餐</h2>'+help('综合本餐与后两餐的预计收益，食材随本周队伍产出逐步到货。自动暂留只属于本次推荐，不会写入自选预留；后两餐未假设技能扩锅。预测不保证实际收齐。')+'</div><div class="horizon-total"><strong>'+fmt(mealPlan.energy)+'</strong><span>预计总能量</span>'+(mealPlan.improvement>0?'<b>比逐餐追高 +'+fmt(mealPlan.improvement)+'</b>':'')+'</div><div class="meal-timeline">'+mealPlan.meals.map((m,i)=>'<button type="button" class="planned-meal" data-action="inspect-meal" data-index="'+i+'" aria-haspopup="dialog" aria-label="查看'+['本餐','下一餐','第三餐'][i]+'：'+e(m.recipe.name)+'"><span class="planned-meal-head"><strong>'+['本餐','下一餐','第三餐'][i]+'</strong><small>'+e(timing(m.time))+'</small></span>'+image(m.recipe.image,m.recipe.name,'planned-recipe-art')+'<strong>'+e(m.recipe.name)+'</strong><div><b>'+fmt(m.strength)+'</b><span>'+m.usedQuantity+' / '+m.capacity.total+'</span></div>'+(i?'<small>预计食材，届时需核对</small>':'')+'</button>').join('')+'</div>'+(held.length?'<div class="held-food"><span>本餐暂留</span>'+held.map(([id,n])=>'<span class="stock-chip">'+image(catalog.ingredients.get(id).image,catalog.ingredients.get(id).name,'')+'<b>×'+n+'</b></span>').join('')+'</div>':'')+(!forecast.available?'<p class="metadata">本周队伍供给待补齐，后续仅按已有库存规划。</p>':'')+(mealPlan.times.some(t=>t.weekChanged)?'<p class="metadata">跨周餐次暂沿用本周料理类型。</p>':'')+(Object.keys(mealPlan.reserveReadiness.missing).length?'<div class="reserve-readiness"><span>预留备料</span><p>'+Object.entries(mealPlan.reserveReadiness.missing).map(([id,n])=>e(catalog.ingredients.get(id).name)+' 缺 '+n).join(' · ')+'</p><small>'+(mealPlan.reserveReadiness.hours==null?'缺料暂无队伍供给':'按当前库存预计 '+mealPlan.reserveReadiness.hours+' 小时备齐')+'</small></div>':'')+'</div>';
 }
 function mealView() {
+  if(restoringMeal&&!meal)return '<div class="game-result-empty" role="status"><h2>接下来三餐</h2><p class="muted">正在读取已保存的规划…</p></div>';
   if(!meal)return '<div class="game-result-empty"><h2>接下来三餐</h2><span class="score-placeholder">—</span></div>';
   if(!meal.ok)return notice(meal.issues,true)+(mealPlan?.waitHours!=null?'<p class="forecast-notice">按本周队伍预计还需 '+mealPlan.waitHours+' 小时备齐本餐主料。</p>':'');
   const rows=ingredients().filter(x=>(meal.used[x.id]||0)>0||(meal.reserve.protected[x.id]||0)>0);
-  return scheduleView()+'<div class="result-title"><div><h2>本餐明细</h2><p class="recipe-name">'+e(meal.recipe.name)+'</p></div>'+image(meal.recipe.image,meal.recipe.name)+'</div>'+
+  const expired=meal.time?.slot&&meal.time.slot!==mealWindow().key;
+  return (mealPlanSavedAt?'<p class="saved-plan-caption">已保存 · '+e(new Date(mealPlanSavedAt).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}))+'</p>':'')+scheduleView()+'<div class="result-title"><div><h2>本餐明细</h2><p class="recipe-name">'+e(meal.recipe.name)+'</p></div>'+image(meal.recipe.image,meal.recipe.name)+'</div>'+
     '<div class="metrics"><div class="metric"><strong>'+fmt(meal.strength)+'</strong><span>预计普通收益</span></div><div class="metric"><strong>'+meal.usedQuantity+' / '+meal.capacity.total+'</strong><span>使用容量</span></div><div class="metric"><strong>'+fmt(meal.extraEnergy)+'</strong><span>追加食材基础能量</span></div></div>'+
     '<div class="table-wrap"><table><thead><tr><th>食材</th><th>主料</th><th>追加</th><th>剩余</th><th>保护</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+foodName(x.id)+'</td><td>'+(meal.base[x.id]||0)+'</td><td>'+(meal.extra[x.id]||0)+'</td><td>'+(meal.remaining[x.id]||0)+'</td><td>'+(meal.reserve.protected[x.id]||0)+'</td></tr>').join('')+'</tbody></table></div>'+
     notice(Object.entries(meal.reserve.missing).map(([id,n])=>catalog.ingredients.get(id).name+'的预留目标还缺 '+n))+
     '<p class="muted metadata">'+(meal.reserve.enabled?'按玩家选择保护库存。':'本餐没有预留约束。')+'主料收益 '+fmt(meal.mainEnergy)+'；剩余 '+meal.emptySlots+' 个锅位。'+(!meal.searchComplete?'本餐采用可行追加方案，约束搜索达到上限。':'')+'</p>'+
-    '<div class="actions">'+(meal.projected?'<span class="forecast-notice">预计 '+meal.forecastHours+' 小时后的备料方案</span><button type="button" data-dialog="inventoryDialog">更新实际背包</button>':button('confirm-meal','确认已做饭','primary'))+button('undo-meal','撤销上次')+'</div>';
+    '<div class="actions">'+(expired?'<span class="forecast-notice">当前餐次已变化，请重新规划</span>':meal.projected?'<span class="forecast-notice">预计 '+fmt(meal.forecastHours,1)+' 小时后的备料方案</span><button type="button" data-dialog="inventoryDialog">更新实际背包</button>':button('confirm-meal','确认已做饭','primary'))+button('undo-meal','撤销上次')+'</div>';
 }
 function renderFood(){
+  if(meal&&activePlanContext!==planningContext(state)){meal=mealPlan=null;mealPlanSavedAt=null;}
   if(!state.plans.some(x=>x.id===foodDraft.currentPlanId))foodDraft.currentPlanId='';
   $('content').innerHTML=gameViews.food(mealView());
+}
+function planningArgs(times){
+  const forecast=currentForecast(catalog,state);
+  return {inventory:state.inventory,supply:forecast.available?forecast.ingredients:{},settings:forecastSettings(state),plans:state.plans,minimum:state.minimum,currentPlanId:foodDraft.currentPlanId||null,recipeId:foodDraft.mealRecipe,avoidOtherRecipes:foodDraft.avoidOtherRecipes,type:state.dishType,times};
+}
+function runMealPlanner(args){
+  return new Promise((resolve,reject)=>{
+    const worker=new Worker(new URL('planning-worker.js',import.meta.url),{type:'module'});
+    worker.onmessage=event=>{worker.terminate();event.data.error?reject(new Error(event.data.error)):resolve(event.data.result);};
+    worker.onerror=()=>{worker.terminate();reject(new Error('三餐规划失败，请重试'));};worker.postMessage({catalog:catalog.data,args});
+  });
+}
+async function restoreSavedPlanning(){
+  const task=++mealTask,plan=state.mealPlanning;meal=mealPlan=null;mealPlanSavedAt=null;restoringMeal=Boolean(plan);
+  if(!plan)return;
+  Object.assign(foodDraft,{type:state.dishType,mealRecipe:plan.recipeId,recipeLevel:state.settings.recipeLevels[plan.recipeId]||1,currentPlanId:plan.currentPlanId||'',avoidOtherRecipes:plan.avoidOtherRecipes,hours:plan.hours});
+  const context=planningContext(state),options=JSON.stringify(foodDraft);
+  if(page==='food')renderFood();
+  try{
+    const result=await runMealPlanner(planningArgs(plan.times));
+    if(task!==mealTask||context!==planningContext(state)||options!==JSON.stringify(foodDraft))return;
+    mealPlan=result;meal=result.ok?result.first:result;mealRevision=state.revision;activePlanContext=context;mealPlanSavedAt=plan.createdAt;
+  }catch(error){if(task===mealTask)status('已保存的规划读取失败，请重新规划：'+error.message,true);}
+  finally{if(task===mealTask){restoringMeal=false;if(page==='food')renderFood();}}
 }
 function renderTeam(slide=false){$('content').innerHTML=gameViews.team(teamView());syncSegment('.recommend-modes',slide);}
 function teamView() {
@@ -297,13 +347,22 @@ async function action(name,target) {
     for(const saved of dialogSnapshots.get($('reserveDialog'))||[])if(saved.el.matches('[data-minimum]'))saved.value='0';
   }
   else if(name==='plan-meal'){
+    ++mealTask;restoringMeal=false;
     await foodSettings();
-    const forecast=currentForecast(catalog,state),times=mealSchedule(new Date(),foodDraft.hours,state.settings.mealHours);
-    const args={inventory:state.inventory,supply:forecast.available?forecast.ingredients:{},settings:forecastSettings(state),plans:state.plans,minimum:state.minimum,currentPlanId:foodDraft.currentPlanId||null,recipeId:foodDraft.mealRecipe,avoidOtherRecipes:foodDraft.avoidOtherRecipes,type:state.dishType,times};
-    status('正在比较接下来三餐的食材与收益…');
-    mealPlan=await new Promise((resolve,reject)=>{const worker=new Worker(new URL('planning-worker.js',import.meta.url),{type:'module'});worker.onmessage=event=>{worker.terminate();event.data.error?reject(new Error(event.data.error)):resolve(event.data.result);};worker.onerror=()=>{worker.terminate();reject(new Error('三餐规划失败，请重试'));};worker.postMessage({catalog:catalog.data,args});});
+    const now=new Date(),times=mealSchedule(now,foodDraft.hours,state.settings.mealHours,state.completedMeal);
+    status('正在比较接下来三餐的食材与收益…',false,'info');
+    mealPlan=await runMealPlanner(planningArgs(times));
     meal=mealPlan.ok?mealPlan.first:mealPlan;
+    if(mealPlan.ok){
+      const saved={createdAt:now.toISOString(),recipeId:foodDraft.mealRecipe,currentPlanId:foodDraft.currentPlanId||null,avoidOtherRecipes:foodDraft.avoidOtherRecipes,hours:foodDraft.hours,times};
+      await mutate(s=>s.mealPlanning=saved);mealPlanSavedAt=saved.createdAt;
+    }else{await mutate(s=>s.mealPlanning=null);mealPlanSavedAt=null;}
+    activePlanContext=planningContext(state);
     mealRevision=state.revision;renderFood();animateReveal($('mealResult'));status(mealPlan.ok?'三餐方案已更新':'本餐缺料或容量不足',!mealPlan.ok);
+  }
+  else if(name==='meal-start'){
+    await mutate(s=>s.completedMeal=target.dataset.completed==='true'?mealWindow().key:null);
+    meal=mealPlan=null;renderFood();status(target.dataset.completed==='true'?'本餐已做，将从下一餐规划；请确认背包为餐后库存':'将从本餐开始规划',false,'info');
   }
   else if(name==='inspect-meal'){
     const selected=mealPlan?.meals?.[Number(target.dataset.index)];if(!selected)return;
@@ -328,7 +387,7 @@ async function action(name,target) {
       teamResult=event.data.result;if($('teamResults')){$('teamResults').innerHTML=teamView();animateReveal($('teamResults'));}status('队伍推荐已完成');
     };
     worker.onerror=()=>{worker.terminate();if(teamWorker===worker){teamWorker=null;status('队伍计算失败，请检查资料后重试',true);}};
-    worker.postMessage({catalog:catalog.data,args:{profiles:state.profiles,currentTeam:state.currentTeam,locked:[...locked],settings:forecastSettings(state),type:state.dishType,targetId,context:{inventory:state.inventory,plans:state.plans,minimum:state.minimum,recipeId:foodDraft.mealRecipe,currentPlanId:foodDraft.currentPlanId||null,avoidOtherRecipes:foodDraft.avoidOtherRecipes,times:mealSchedule(new Date(),foodDraft.hours,state.settings.mealHours)}}});
+    worker.postMessage({catalog:catalog.data,args:{profiles:state.profiles,currentTeam:state.currentTeam,locked:[...locked],settings:forecastSettings(state),type:state.dishType,targetId,context:{inventory:state.inventory,plans:state.plans,minimum:state.minimum,recipeId:foodDraft.mealRecipe,currentPlanId:foodDraft.currentPlanId||null,avoidOtherRecipes:foodDraft.avoidOtherRecipes,times:mealSchedule(new Date(),foodDraft.hours,state.settings.mealHours,state.completedMeal)}}});
   }
   else if(name==='use-recommended'){const result=teamResult.teams[Number(target.dataset.index)];await mutate(s=>s.currentTeam=result.ids);status('推荐成员已设为插件中的当前队伍');renderTeam();}
 }
@@ -337,8 +396,14 @@ function recognitionView() {
   if(recognition.kind==='pokemon') {
     $('recognitionPreview').innerHTML=notice(recognition.warnings)+'<p>已识别 '+e(catalog.pokemon.get(recognition.profile.speciesId).name)+'，请在鉴定表单核对性格、技能和食材槽。尚未保存到盒子。</p>';
   } else {
-    const cards=recognition.items.map((x,i)=>'<article class="recognition-card"><label class="checkbox"><input type="checkbox" data-recognized-include="'+i+'" checked aria-label="使用第 '+(i+1)+' 条识别记录">使用这条记录</label><p class="metadata">'+e(x.rawName)+(x.conflict?'（冲突，请核对）':'')+'</p>'+select('recognizedFood'+i,'确认食材',[blank,...ingredients()],x.id||'')+'<label class="field">实际数量<input data-recognized-quantity="'+i+'" type="number" min="0" max="9999" value="'+e(x.quantity)+'" aria-label="第 '+(i+1)+' 条数量"></label></article>').join('');
-    $('recognitionPreview').innerHTML=notice(recognition.warnings)+'<p class="muted metadata">取消勾选重复、冲突或暂时无法确认的记录；未勾选的食材保留原库存。</p><div class="recognition-grid">'+cards+'</div><div class="actions"><button id="applyRecognition" class="primary">确认更新已识别库存</button><button id="discardRecognition">取消本次导入</button></div>';
+    const cards=recognition.items.map((x,i)=>{
+      const food=catalog.ingredients.get(x.id);
+      return '<article class="recognition-card'+(x.conflict||!x.id?' needs-review':'')+'" data-recognition-index="'+i+'">'+select('recognizedFood'+i,'更改食材',[blank,...ingredients()],x.id||'',{hidden:true})+
+        '<label class="recognition-selection"><input type="checkbox" data-recognized-include="'+i+'" checked aria-label="导入第 '+(i+1)+' 条：'+e(x.rawName)+'"><span class="recognition-ingredient">'+(food?image(food.image,'',''):'<span class="recognition-placeholder">?</span>')+'<strong>'+e(food?.name||x.rawName)+'</strong></span></label>'+
+        (x.conflict||!x.id?'<p class="recognition-warning">'+e(x.rawName)+(x.conflict?' · 冲突':' · 待确认')+'</p>':'')+
+        '<div class="recognition-edit-row"><label class="recognition-quantity"><span>数量</span><input data-recognized-quantity="'+i+'" type="number" inputmode="numeric" min="0" max="9999" value="'+e(x.quantity)+'" aria-label="第 '+(i+1)+' 条 '+e(x.rawName)+' 数量"></label><button type="button" class="icon-button quiet" data-picker="recognizedFood'+i+'" aria-label="更改第 '+(i+1)+' 条食材" title="更改食材"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 3 5 5L9 20l-6 1 1-6Z M13 6l5 5"/></svg></button></div></article>';
+    }).join('');
+    $('recognitionPreview').innerHTML=notice(recognition.warnings)+'<p class="muted metadata">选中需要导入的食材，未选中的保留原库存。</p><div class="recognition-grid">'+cards+'</div><div class="actions"><button id="applyRecognition" class="primary">导入所选</button><button id="discardRecognition">取消本次导入</button></div>';
     $('applyRecognition').onclick=async()=>{
       try {
         const items=confirmedBagItems(catalog,recognition.items.map((x,i)=>({
@@ -376,7 +441,7 @@ async function loadAiStatus() {
 async function recognize() {
   if(!files.length||!aiStatus.canRecognize)return;
   const captureKind=$('captureKind').value;
-  busy=true;$('recognize').disabled=true;status('视觉 AI 正在读取截图…');
+  busy=true;$('recognize').disabled=true;status('视觉 AI 正在读取截图…',false,'info');
   try {
     const images=await Promise.all(files.map(file=>new Promise((resolve,reject)=>{
       const reader=new FileReader();reader.onload=()=>resolve({dataUrl:reader.result});reader.onerror=reject;reader.readAsDataURL(file);
@@ -420,7 +485,7 @@ function enrichChoices(field,items) {
     else if(owned){const sp=catalog.pokemon.get(owned.speciesId);item.image=owned.shiny?sp.shinyImage:sp.image;item.hint='Lv.'+(owned.level||'?')+' · '+sp.name;item.partnerMeta={level:'Lv.'+(owned.level||'?'),name:sp.name};item.aliases=sp.aliases;
       item.disabled=Array.from({length:5},(_,i)=>'member'+i).some(id=>id!==field&&val(id)===key);item.kind='pokemon-option';}
     else if(recipe){item.image=recipe.image||mixedRecipe(state.dishType).image;item.hint=recipe.mixed?'':('Lv.'+(state.settings.recipeLevels[recipe.id]||1)+' · '+recipe.quantity+' 个食材');item.foods=recipe.ingredients.map(x=>({...catalog.ingredients.get(x.id),quantity:x.quantity}));item.search=item.foods.map(x=>[x.name,...x.aliases].join(' ')).join(' ');item.kind='recipe-option';}
-    else if(catalog.ingredients.has(key)){const food=catalog.ingredients.get(key);item.image=food.image;item.aliases=food.aliases;item.hint=item.quantity?'×'+item.quantity:food.energy+' 基础能量';item.kind='ingredient-option';}
+    else if(catalog.ingredients.has(key)){const food=catalog.ingredients.get(key);item.image=food.image;item.aliases=food.aliases;item.hint=/^recognizedFood\d+$/.test(field)?'':item.quantity?'×'+item.quantity:food.energy+' 基础能量';item.kind='ingredient-option';}
     else if(catalog.berries.has(key)){const berry=catalog.berries.get(key);item.image=berry.image;item.aliases=berry.aliases||[];item.kind='berry-option';item.disabled=Array.from({length:3},(_,i)=>'weekFavorite'+i).some(id=>id!==field&&val(id)===key);}
     else if(field==='weekIslandId'){const island=islandById(key);item.image=island?.image;item.hint=(state.islands[key]?.areaBonus||0)+'%';item.kind='island-option';}
     else if(field==='nature'&&catalog.natures.has(key)){const n=catalog.natures.get(key);item.hint='';item.stats=n.up===n.down?[{label:'能力无变化',direction:'neutral'}]:[{label:labels[n.up]||n.up,direction:'up'},{label:labels[n.down]||n.down,direction:'down'}];item.kind='nature-option';}
@@ -450,7 +515,7 @@ document.addEventListener('close',event=>{
     }
     else if(dialog.id==='teamGoals'){teamTarget=val('targetRecipe')||'';teamResult=null;renderTeam();}
     else if(dialog.id==='weekDialog'){renderShared();$('weekSummary').querySelector('button')?.focus();}
-    else if(!['captureDialog','archiveTools','calendarDetails','calendarAdmin'].includes(dialog.id)){
+    else if(!['captureDialog','captureSourceDialog','archiveTools','calendarDetails','calendarAdmin'].includes(dialog.id)){
       for(const saved of dialogSnapshots.get(dialog)||[]){if(saved.el.type==='checkbox')saved.el.checked=saved.checked;else if(saved.id&&picturePicker?.fields.has(saved.id))picturePicker.refresh(saved.id,saved.value);else saved.el.value=saved.value;}
       if(page==='food'&&$('recipeLevel'))Object.assign(foodDraft,{recipeLevel:nullable('recipeLevel')||1,currentPlanId:val('currentPlan')||'',avoidOtherRecipes:$('avoidRecipe').checked});
     }
@@ -493,17 +558,17 @@ async function boot() {
   $('manageCalendar').onclick=()=>{if(aiStatus.administrator){$('settingsLink').open=false;calendarAdmin.open();}};
   $('refreshCalendar').onclick=async()=>{
     const control=$('refreshCalendar');if(control.disabled||!aiStatus.administrator)return;
-    control.disabled=true;control.textContent='同步中…';control.setAttribute('aria-busy','true');status('正在同步官方公告…');
+    control.disabled=true;control.textContent='同步中…';control.setAttribute('aria-busy','true');status('正在同步官方公告…',false,'info');
     try{
       const result=await eventCalendar.refresh();
-      if(!result.enabled)status('请先在后台开启活动日历');
+      if(!result.enabled)status('请先在后台开启活动日历',false,'info');
       else if(result.status==='stale')status('公告同步暂未完成，已保留现有日历',true);
-      else if(result.status==='refreshing')status('公告仍在同步，稍后刷新页面即可查看');
+      else if(result.status==='refreshing')status('公告仍在同步，稍后刷新页面即可查看',false,'info');
       else status('日历已刷新');
     }catch(error){status(error.message||'公告同步失败，请重试',true);}
     finally{control.disabled=false;control.textContent='同步公告';control.removeAttribute('aria-busy');}
   };
-  render();updateCaptureHelp();loadAiStatus().then(()=>{if(aiStatus.administrator&&new URLSearchParams(location.search).get('manage')==='calendar')calendarAdmin.open();});$('backupHelp').innerHTML=help('包含宝可梦、食材库存、自选预留、料理等级、队伍、本周条件和各岛设置。恢复备份会替换当前存档，导入前会再次确认。','备份范围');
+  render();restoreSavedPlanning();updateCaptureHelp();loadAiStatus().then(()=>{if(aiStatus.administrator&&new URLSearchParams(location.search).get('manage')==='calendar')calendarAdmin.open();});$('backupHelp').innerHTML=help('包含宝可梦、食材库存、自选预留、料理等级、队伍、本周条件、各岛设置和已保存的三餐规划。恢复备份会替换当前存档，导入前会再次确认。','备份范围');
   const tabResizeObserver=new ResizeObserver(()=>['.tabs','.grade-list','.recommend-modes','.capture-kinds'].forEach(selector=>syncSegment(selector)));tabResizeObserver.observe(document.querySelector('.tabs'));
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateWeekReminder();eventCalendar?.render();eventCalendar?.load();}});
   setInterval(()=>{if(!document.hidden){updateWeekReminder();eventCalendar?.render();}},60000);
@@ -514,6 +579,9 @@ async function boot() {
     const step=event.target.closest('[data-step]');if(step&&!actionPending){const field=$(step.dataset.step),amount=Number(field.step)||1;field.value=String(Math.max(Number(field.min),Math.min(Number(field.max),Number((Number(field.value||0)+Number(step.dataset.direction)*amount).toFixed(2)))));field.dispatchEvent(new Event('change',{bubbles:true}));return;}
     const open=event.target.closest('[data-dialog]');if(open){openGameDialog(open.dataset.dialog);return;}
     const close=event.target.closest('[data-dialog-close]');if(close){close.closest('dialog')?.close();return;}
+    const source=event.target.closest('[data-view-capture]');if(source){selectCaptureSource(Number(source.dataset.viewCapture));return;}
+    const tile=event.target.closest('.recognition-card');
+    if(tile&&!event.target.closest('button,input,label')){tile.querySelector('[data-recognized-include]').click();return;}
     const target=event.target.closest('button[data-action],button[data-page]');
     if(!target||actionPending)return;
     try {
@@ -532,7 +600,11 @@ async function boot() {
   });
   document.addEventListener('change',async event=>{
     try {
-      if(event.target.matches('[data-week-berry]')){
+      if(/^recognizedFood\d+$/.test(event.target.id)){
+        const tile=event.target.closest('.recognition-card'),food=catalog.ingredients.get(event.target.value),item=recognition.items[Number(tile.dataset.recognitionIndex)];
+        tile.querySelector('.recognition-ingredient').innerHTML=(food?image(food.image,'',''):'<span class="recognition-placeholder">?</span>')+'<strong>'+e(food?.name||item.rawName)+'</strong>';
+        tile.classList.toggle('needs-review',Boolean(item.conflict||!food));
+      }else if(event.target.matches('[data-week-berry]')){
         const selected=[...document.querySelectorAll('[data-week-berry]:checked')].map(el=>el.dataset.weekBerry);
         if(selected.length>3){event.target.checked=false;status('最多选择三种树果',true);return;}
         document.querySelectorAll('[data-week-berry]').forEach(el=>el.disabled=selected.length>=3&&!el.checked);
@@ -579,19 +651,37 @@ async function boot() {
   });
   $('captureFiles').onchange=()=>{
     files=[...$('captureFiles').files];recognition=null;recognitionView();
+    $('captureSourceDialog').close();
     imageUrls.forEach(URL.revokeObjectURL);imageUrls=[];
     if(files.length>6||files.some(x=>!['image/png','image/jpeg'].includes(x.type)||x.size>5*1024*1024)||files.reduce((a,x)=>a+x.size,0)>10*1024*1024){
       files=[];status('支持最多 6 张 PNG / JPEG，单张 5 MiB，合计 10 MiB',true);
     }
-    $('imagePreviews').innerHTML='';for(const file of files){const url=URL.createObjectURL(file);imageUrls.push(url);const img=document.createElement('img');img.src=url;img.alt=file.name;$('imagePreviews').append(img);}
+    $('imagePreviews').innerHTML='';for(const [index,file] of files.entries()){
+      const url=URL.createObjectURL(file);imageUrls.push(url);const control=document.createElement('button');control.type='button';control.dataset.viewCapture=index;control.setAttribute('aria-label','查看原始截图 '+(index+1)+'：'+file.name);control.setAttribute('aria-pressed','false');
+      const img=document.createElement('img');img.src=url;img.alt='';control.append(img);$('imagePreviews').append(control);
+    }
+    $('viewCaptureSource').hidden=!files.length;$('captureOriginal').hidden=!files.length;$('captureReviewLayout').classList.toggle('has-original',Boolean(files.length));
+    if(files.length)selectCaptureSource(0);
     $('recognize').disabled=!aiStatus.canRecognize||!files.length||busy;
   };
+  $('viewCaptureSource').onclick=$('enlargeCapture').onclick=openCaptureSource;
+  $('captureSourceImage').onload=sizeCaptureSource;
+  $('capturePrevious').onclick=()=>selectCaptureSource(sourceIndex-1);$('captureNext').onclick=()=>selectCaptureSource(sourceIndex+1);
+  $('captureZoomIn').onclick=()=>{sourceZoom=Math.min(8,sourceZoom*1.25);sizeCaptureSource();};
+  $('captureZoomOut').onclick=()=>{sourceZoom=Math.max(.5,sourceZoom/1.25);sizeCaptureSource();};
+  $('captureFit').onclick=()=>{sourceZoom=1;sizeCaptureSource();};
+  $('captureActual').onclick=()=>{sourceZoom=$('captureSourceImage').naturalWidth/Math.max(1,Math.min($('captureSourceImage').naturalWidth,$('captureSourceViewport').clientWidth-32));sizeCaptureSource();};
+  window.addEventListener('resize',sizeCaptureSource);
+  $('captureSourceDialog').addEventListener('keydown',event=>{
+    const action={ArrowLeft:'capturePrevious',ArrowRight:'captureNext','+':'captureZoomIn','-':'captureZoomOut'}[event.key];
+    if(action){event.preventDefault();if(!$(action).disabled)$(action).click();}
+  });
   $('recognize').onclick=()=>perform(recognize).catch(error=>status(error.message,true));
   $('refreshArchive').onclick=()=>perform(async()=>{
-    if(!confirm('重新读取账号存档？页面中尚未保存的编辑需要重新填写。'))return;state=await store.refresh();meal=mealPlan=null;teamResult=null;locked.clear();render();status('已读取当前账号的最新存档');
+    if(!confirm('重新读取账号存档？页面中尚未保存的编辑需要重新填写。'))return;state=await store.refresh();meal=mealPlan=null;teamResult=null;locked.clear();await restoreSavedPlanning();render();status('已读取当前账号的最新存档');
   }).catch(error=>status(error.message,true));
   $('migrateArchive').onclick=()=>perform(async()=>{
-    const local=guestStore.load();if(!confirm('用本机草稿替换 '+store.accountName+' 的账号存档？原账号存档可先导出备份；本机草稿仍会保留。'))return;state=await store.importBackup(state.revision,local);meal=mealPlan=null;teamResult=null;render();status('本机草稿已导入当前账号');
+    const local=guestStore.load();if(!confirm('用本机草稿替换 '+store.accountName+' 的账号存档？原账号存档可先导出备份；本机草稿仍会保留。'))return;state=await store.importBackup(state.revision,local);meal=mealPlan=null;teamResult=null;await restoreSavedPlanning();render();status('本机草稿已导入当前账号');
   }).catch(error=>status(error.message,true));
   $('exportBackup').onclick=()=>{
     const blob=new Blob([JSON.stringify({...state,meals:[]},null,2)],{type:'application/json'});
@@ -602,11 +692,11 @@ async function boot() {
       const file=$('backupFile').files[0];if(!file)return;if(file.size>5*1024*1024)throw new Error('备份不能超过 5 MiB');
       const imported=validateState(catalog,JSON.parse(await file.text()));
       if(!confirm('导入 '+imported.profiles.length+' 只宝可梦的备份，并替换当前存档？建议先导出当前资料。'))return;
-      await perform(async()=>{state=await store.importBackup(state.revision,imported);meal=mealPlan=null;teamResult=null;locked.clear();render();status('备份已导入');});
+      await perform(async()=>{state=await store.importBackup(state.revision,imported);meal=mealPlan=null;teamResult=null;locked.clear();await restoreSavedPlanning();render();status('备份已导入');});
     }catch(error){status(error.message,true);}finally{$('backupFile').value='';}
   };
   window.addEventListener('storage',event=>{
-    if(store.key&&event.key===store.key){try{state=store.load();meal=mealPlan=null;teamResult=null;render();status('本机草稿已从另一个页面更新');}catch(error){status(error.message,true);}}
+    if(store.key&&event.key===store.key){try{state=store.load();meal=mealPlan=null;teamResult=null;restoreSavedPlanning();render();status('本机草稿已从另一个页面更新');}catch(error){status(error.message,true);}}
   });
 }
 document.addEventListener('error',event=>{if(event.target instanceof HTMLImageElement)event.target.hidden=true;},true);

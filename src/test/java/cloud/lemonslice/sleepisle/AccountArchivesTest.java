@@ -79,4 +79,19 @@ class AccountArchivesTest {
         ((ObjectNode)invalid.path("settings")).putArray("mealHours").add(8).add(13).add(24);assertThrows(ResponseStatusException.class,()->archives.validate(invalid));
         assertNull(archives.read(bob).block().state());
     }
+    @Test void savedPlanningAndCompletedMealRoundTripWithThePrivateAccount()throws Exception{
+        var state=initial();state.put("completedMeal","2026-11-29T04:00:00.000Z");
+        var plan=state.putObject("mealPlanning");plan.put("createdAt","2026-11-29T08:00:00.000Z").put("recipeId","auto").putNull("currentPlanId").put("avoidOtherRecipes",true).put("hours",0);
+        var times=plan.putArray("times");
+        times.addObject().put("hours",0).put("at","2026-11-29T08:00:00.000Z").put("slot","2026-11-29T04:00:00.000Z").put("label","早餐").put("sunday",true).put("weekChanged",false);
+        times.addObject().put("hours",5).put("at","2026-11-29T13:00:00.000Z").put("slot","2026-11-29T12:00:00.000Z").put("label","午餐").put("sunday",true).put("weekChanged",false);
+        times.addObject().put("hours",11).put("at","2026-11-29T19:00:00.000Z").put("slot","2026-11-29T18:00:00.000Z").put("label","晚餐").put("sunday",true).put("weekChanged",false);
+        archives.write(alice,request(alice,0,state)).block();var saved=archives.read(alice).block().state();
+        assertEquals(plan,saved.path("mealPlanning"));assertEquals(state.path("completedMeal"),saved.path("completedMeal"));assertNull(archives.read(bob).block().state());
+        var invalid=state.deepCopy();((ObjectNode)invalid.path("mealPlanning").path("times").get(1)).put("hours",0);
+        assertThrows(ResponseStatusException.class,()->archives.validate(invalid));
+        var badRecipe=state.deepCopy();((ObjectNode)badRecipe.path("mealPlanning")).put("recipeId","unknown");
+        assertThrows(ResponseStatusException.class,()->archives.validate(badRecipe));
+        var badSlot=state.deepCopy();badSlot.put("completedMeal","bad");assertThrows(ResponseStatusException.class,()->archives.validate(badSlot));
+    }
 }

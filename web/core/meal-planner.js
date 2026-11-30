@@ -1,16 +1,30 @@
 import {planMeal,potCapacity,recipeEnergy,reserveInventory,mixedRecipe,getRecipe} from './food.js';
 
-// A planning schedule, not game meal-window boundaries. Defaults can be edited in the UI.
-export function mealSchedule(now=new Date(),firstHours=0,hours=[8,12,18]) {
+// Meal windows follow local time. The game day changes at 04:00.
+export function mealWindow(now=new Date()) {
+  const at=new Date(now),hour=at.getHours(),index=hour>=4&&hour<12?0:hour>=12&&hour<18?1:2;
+  if(!Number.isFinite(at.getTime()))throw new Error('餐次时间无效');
+  const start=new Date(at);if(hour<4)start.setDate(start.getDate()-1);
+  start.setHours([4,12,18][index],0,0,0);
+  const end=new Date(start);if(index===2)end.setDate(end.getDate()+1);end.setHours([12,18,4][index],0,0,0);
+  return {index,label:['早餐','午餐','晚餐'][index],key:start.toISOString(),start,end};
+}
+export function validMealHours(hours) {
+  return Array.isArray(hours)&&hours.length===3&&hours.every(Number.isInteger)&&hours[0]>=4&&hours[0]<12&&hours[1]>=12&&hours[1]<18&&(hours[2]>=18&&hours[2]<24||hours[2]>=0&&hours[2]<4);
+}
+function nextMealTime(window,hours) {
+  const next=mealWindow(window.end),at=new Date(next.start),hour=hours[next.index];
+  if(next.index===2&&hour<4)at.setDate(at.getDate()+1);
+  at.setHours(hour,0,0,0);return at;
+}
+export function mealSchedule(now=new Date(),firstHours=0,hours=[8,12,18],completedMeal=null) {
   if(!Number.isFinite(firstHours)||firstHours<0||firstHours>168)throw new Error('备料时间应为 0–168 小时');
-  if(hours.length!==3||hours.some(n=>!Number.isInteger(n)||n<0||n>23)||new Set(hours).size!==3)throw new Error('请设置三个不同的用餐小时');
-  const start=new Date(now),dates=[new Date(start.getTime()+firstHours*3600000)],ordered=[...hours].sort((a,b)=>a-b);
-  while(dates.length<3){
-    const last=dates.at(-1),candidates=ordered.map(h=>{const d=new Date(last);d.setHours(h,0,0,0);if(d<=last)d.setDate(d.getDate()+1);return d;});
-    dates.push(candidates.sort((a,b)=>a-b)[0]);
-  }
+  if(!validMealHours(hours))throw new Error('用餐时间应分别在早餐 04–11 点、午餐 12–17 点、晚餐 18–03 点内');
+  const start=new Date(now);let first=new Date(start.getTime()+firstHours*3600000);
+  if(mealWindow(first).key===completedMeal)first=nextMealTime(mealWindow(first),hours);
+  const dates=[first];while(dates.length<3)dates.push(nextMealTime(mealWindow(dates.at(-1)),hours));
   const week=d=>{const w=new Date(d);w.setHours(w.getHours()-4);w.setDate(w.getDate()-((w.getDay()+6)%7));return w.toLocaleDateString('sv-SE');};
-  return dates.map(at=>({hours:(at-start)/3600000,at:at.toISOString(),sunday:at.getDay()===0,weekChanged:week(at)!==week(start)}));
+  return dates.map(at=>{const slot=mealWindow(at),day=new Date(slot.start);day.setHours(day.getHours()-4);return {hours:(at-start)/3600000,at:at.toISOString(),slot:slot.key,label:slot.label,sunday:day.getDay()===0,weekChanged:week(at)!==week(start)};});
 }
 const subtract=(plans,id)=>plans.flatMap(p=>p.id===id?(p.servings>1?[{...p,servings:p.servings-1}]:[]):[{...p}]);
 function add(stock,gain){for(const [id,n]of Object.entries(gain))stock[id]=(stock[id]||0)+n;return stock;}
