@@ -2,7 +2,7 @@ import { Catalog, UNLOCKS, INGREDIENT_UNLOCKS, normalizeName } from './core/cata
 import {chevronRightIcon} from './icons.js';
 import { grade, production,profileAtLevel } from './core/math.js';
 import {ingredientUses} from './core/uses.js';
-import {mealSchedule} from './core/meal-planner.js';
+import {mealSchedule,mealWindow} from './core/meal-planner.js';
 import { DISH_TYPES, getRecipe, mixedRecipe, potCapacity } from './core/food.js';
 import { Store, validateState } from './core/storage.js';
 import { mergeProfileEdits } from './core/profile-edits.js';
@@ -159,9 +159,15 @@ function gradeView() {
   return html;
 }
 function renderJudge(slide=false){$('content').innerHTML='<div class="split game-split">'+profileForm()+'<section class="game-panel result-panel">'+gradeView()+'</section></div>';syncSegment('.grade-list',slide);formDraft.remember();}
-function capacityForm() {
+function capacityForm(extra='') {
   const settings=state.settings,levels=potExpansionPresets(catalog,state);
-  return '<div class="pot-controls"><div class="pot-topline">'+number('basePot','基础锅容量',settings.basePot,1,1000)+'<strong id="potPreview">'+potCapacity(settings).total+' 个锅位</strong></div><div class="pot-expansion"><div class="section-caption"><h3>已生效扩锅</h3>'+help('快捷档位按本周队伍当前主技能等级生成。只登记已触发的扩容，每点一次累计一次，最多 +200；也可直接填写实际扩容量。')+'</div>'+number('skillBonus','扩容量',settings.skillBonus,0,200)+'<div class="pot-presets">'+levels.map(n=>'<button type="button" data-pot-add="'+n+'">+'+n+'</button>').join('')+'<button type="button" data-pot-reset>清零</button></div></div><div class="pot-flags"><label class="icon-toggle" title="周日"><input type="checkbox" id="sunday"'+(settings.sunday?' checked':'')+'>'+image('img/sunday.svg','','')+'<span>周日</span></label>'+(settings.goodCamp?'<span class="camp-inherited" title="来自本周条件">'+image('img/misc/camp.png','','')+'<span>本周好露营券</span></span>':'')+'</div><details class="plain"><summary>额外设置</summary><div class="field-grid">'+number('actualPot','游戏显示总容量',settings.actualPot,1,2000,'','填写游戏显示的总容量后，以该数值为准。修改基础容量、扩锅或图标开关会切回自动计算。')+number('eventPotBonus','活动额外容量',settings.eventPotBonus,0,1000)+'</div>'+'</details></div>';
+  const expansionHelp='只登记技能已生效的扩容量。快捷档位来自本周队伍，每次点击累加。';
+  const presets=levels.length?'<div class="pot-presets">'+levels.map(n=>'<button type="button" data-pot-add="'+n+'">+'+n+'</button>').join('')+'</div>':'';
+  const top='<div class="pot-topline">'+number('basePot','基础锅容量',settings.basePot,1,1000)+'<strong id="potPreview" aria-live="polite">'+potCapacity(settings).total+' 个锅位</strong></div>';
+  const expansion='<div class="pot-expansion"><div class="pot-expansion-heading">'+number('skillBonus','已生效扩锅',settings.skillBonus,0,200,'',expansionHelp)+'<button type="button" class="quiet" data-pot-reset>清零</button></div>'+presets+'</div>';
+  const flags='<div class="pot-flags"><label class="icon-toggle" title="周日"><input type="checkbox" id="sunday"'+(settings.sunday?' checked':'')+'>'+image('img/sunday.svg','','')+'<span>周日</span></label>'+(settings.goodCamp?'<span class="camp-inherited" title="来自本周条件">'+image('img/misc/camp.png','','')+'<span>本周好露营券</span></span>':'')+'</div>';
+  const advanced='<details class="plain"><summary>额外设置</summary><div class="field-grid">'+number('actualPot','游戏显示总容量',settings.actualPot,1,2000,'','填写游戏显示的总容量后，以该数值为准。修改基础容量、扩锅或图标开关会切回自动计算。')+number('eventPotBonus','活动额外容量',settings.eventPotBonus,0,1000)+'</div>'+extra+'</details>';
+  return '<div class="pot-controls">'+top+expansion+flags+advanced+'</div>';
 }
 function recipeChoices(type,withMixed=true) {
   const list=[...catalog.recipes.values()].filter(r=>r.type===type).sort((a,b)=>(a.order||0)-(b.order||0));
@@ -186,7 +192,9 @@ function mealView() {
     return '<div class="game-result-empty"><h2>本餐方案</h2>'+(hasStock?'<p class="muted">按当前背包配一餐</p>'+button('plan-meal','配一餐','primary'):'<button type="button" class="primary" data-import="inventory">更新背包</button>')+'</div>';
   }
   const level=catalog.recipes.has(meal.recipe.id)?'<label class="current-recipe-level" for="currentRecipeLevel"><span>菜谱等级</span>'+countInput('currentRecipeLevel','当前菜谱等级',state.settings.recipeLevels[meal.recipe.id]||1,1,70,'inputmode="numeric"')+'</label>':'';
-  const heading='<div class="result-title"><div><h2>'+(meal.cooked?'已做这餐':state.mealPlanning?.forecastAt?'下一餐方案':'本餐方案')+'</h2><p class="recipe-name">'+e(meal.recipe.name)+'</p></div>'+image(meal.recipe.image,meal.recipe.name)+'</div>'+level;
+  const plan=state.mealPlanning,at=plan?.forecastAt,time=plan?.slot?mealWindow(plan.slot).label:'';
+  const timing=time?'<span class="meal-time">'+e(time)+(at?' <time datetime="'+e(at)+'">'+e(new Date(at).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false}))+'</time>':'')+'</span>':'';
+  const heading='<div class="result-title"><div><div class="meal-title-line"><h2>'+(meal.cooked?'已做这餐':at?'下一餐方案':'本餐方案')+'</h2>'+timing+'</div><p class="recipe-name">'+e(meal.recipe.name)+'</p></div>'+image(meal.recipe.image,meal.recipe.name)+'</div>'+level;
   if(meal.cooked)return heading+'<div class="metrics"><div class="metric"><strong>'+fmt(meal.strength)+'</strong><span>做饭时预计收益</span></div><div class="metric"><strong>'+meal.usedQuantity+' / '+meal.capacity.total+'</strong><span>使用容量</span></div></div><div class="cooked-ingredients">'+Object.entries(meal.used).filter(([,n])=>n>0).map(([id,n])=>'<span class="stock-chip">'+image(catalog.ingredients.get(id).image,'','')+'<b>×'+n+'</b></span>').join('')+'</div><div class="actions"><button type="button" class="primary" data-import="inventory">更新背包，配下一餐</button></div>';
   if(!meal.ok){
     const wait=waitForIngredients(meal.used,state.inventory,currentForecast(catalog,state));
@@ -195,7 +203,7 @@ function mealView() {
   const rows=ingredients().filter(x=>(meal.used[x.id]||0)>0||(meal.reserve.protected[x.id]||0)>0);
   return heading+
     '<div class="metrics"><div class="metric"><strong>'+fmt(meal.strength)+'</strong><span>预计普通收益</span></div><div class="metric"><strong>'+meal.usedQuantity+' / '+meal.capacity.total+'</strong><span>使用容量</span></div><div class="metric"><strong>'+fmt(meal.extraEnergy)+'</strong><span>追加食材基础能量</span></div></div>'+
-    '<div class="table-wrap"><table><thead><tr><th>食材</th><th>主料</th><th>追加</th><th>'+(meal.projected?'预计剩余':'剩余')+'</th><th>保护</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+foodName(x.id)+'</td><td>'+(meal.base[x.id]||0)+'</td><td>'+(meal.extra[x.id]||0)+'</td><td>'+(meal.remaining[x.id]||0)+'</td><td>'+(meal.reserve.protected[x.id]||0)+'</td></tr>').join('')+'</tbody></table></div>'+
+    '<div class="table-wrap"><table><thead><tr><th>食材</th><th>主料</th><th>追加</th><th>剩余</th><th>保护</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+foodName(x.id)+'</td><td>'+(meal.base[x.id]||0)+'</td><td>'+(meal.extra[x.id]||0)+'</td><td>'+(meal.remaining[x.id]||0)+'</td><td>'+(meal.reserve.protected[x.id]||0)+'</td></tr>').join('')+'</tbody></table></div>'+
     notice(Object.entries(meal.reserve.missing).map(([id,n])=>catalog.ingredients.get(id).name+'的预留目标还缺 '+n))+
     '<div class="actions">'+(meal.projected?'<button type="button" class="primary" data-import="inventory">更新背包</button>':button('confirm-meal','已按此做饭','primary'))+button('adjust-meal','调整用料','quiet')+'</div>';
 }

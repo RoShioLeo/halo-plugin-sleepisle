@@ -15,7 +15,7 @@ class PublicRoutesTest {
         http.get().uri("/tools/sleepisle/").exchange().expectStatus().isOk().expectBody(String.class).value(org.assertj.core.api.Assertions::assertThat);
         http.get().uri("/tools/sleepisle/data/example.json").exchange().expectStatus().isOk();
         http.get().uri("/tools/sleepisle/core/account.js").exchange().expectStatus().isOk();
-        for(String module:new String[]{"icons.js","archive-sync.js","form-draft.js","core/profile-edits.js","core/preparation.js"})
+        for(String module:new String[]{"icons.js","archive-sync.js","form-draft.js","recipe-supply-view.js","core/profile-edits.js","core/preparation.js","core/recipe-supply.js"})
             http.get().uri("/tools/sleepisle/"+module).exchange().expectStatus().isOk().expectHeader().contentType("text/javascript;charset=UTF-8");
         http.get().uri("/tools/sleepisle/planning-worker.js").exchange().expectStatus().isOk().expectHeader().contentType("text/javascript;charset=UTF-8");
         http.get().uri("/tools/sleepisle/core/meal-planner.js").exchange().expectStatus().isOk();
