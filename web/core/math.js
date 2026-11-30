@@ -136,10 +136,13 @@ export function production(catalog,p,settings={},otherHelpingBonus=0,extraEnergy
   const external=(settings.goodCamp?1/1.2:1)*(expert?(main?expert.mainSpeed:favored?1:expert.offSpeed):1);
   r.frequency=actualFrequency(catalog,p,otherHelpingBonus,external);
   if(expert&&favored&&expert.bonus==='skill')r.skill=Math.min(1,r.skill*1.25);
-  const slots=catalog.ingredientSlots(p).filter(x=>x.active).map(x=>({...x,count:x.count+(expert&&favored&&expert.bonus==='ingredient'?1:0)}));
+  const ingredientBonus=expert&&favored&&expert.bonus==='ingredient'?(s.specialty==='Ingredients'?1.5:1):0;
+  const slots=catalog.ingredientSlots(p).filter(x=>x.active).map(x=>({...x,count:x.count+ingredientBonus}));
   const nature=catalog.natures.get(p.nature),sleepBonus=effects(catalog,p.subskills,p.level).energyBonus+otherEnergyBonus;
-  const waking=wakingEnergy(nature,sleepBonus,effects(catalog,p.subskills,p.level).energyBonus>0),sleepFactor=energyMean(waking)/energyMean(wakingEnergy(nature));
-  const energyMultiplier=Math.min(1/0.45,Math.max(1,Number(settings.energyMultiplier)||1.8)*sleepFactor*extraEnergyFactor);
+  // The manual average is calibrated to a neutral nature after full sleep.
+  // Using each nature as its own baseline cancels its recovery difference.
+  const waking=wakingEnergy(nature,sleepBonus,effects(catalog,p.subskills,p.level).energyBonus>0),sleepFactor=energyMean(waking)/energyMean(100);
+  const energyMultiplier=Math.min(1/0.45,Math.max(1,(Number(settings.energyMultiplier)||1.8)*sleepFactor*extraEnergyFactor));
   const helpsPerDay=86400/r.frequency*energyMultiplier;
   const avgFood=slots.reduce((a,x)=>a+x.count,0)/slots.length;
   const avgBag=(1-r.ingredient)*r.berryCount+r.ingredient*avgFood;

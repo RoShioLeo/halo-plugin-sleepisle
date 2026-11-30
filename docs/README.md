@@ -5,7 +5,7 @@
 | [产品规划](PRODUCT-PLAN.md) | 已确认的功能、修改清单与待办 |
 | [界面规范](design-system.md) | 博客样式适配、游戏控件、布局与动效 |
 | [计算口径](calculation-model.md) | 评分、产出、队伍与食材规划的公式及边界 |
-| [连续三餐](meal-planning.md) | 跨餐留料、到货、选宠用途、组队搜索与验证依据 |
+| [单餐规划](meal-planning.md) | 固定方案、做饭与等级衔接、队伍供给参考和计算依据 |
 | [开发说明](development.md) | 构建、源码职责、本地预览与数据更新 |
 | [验收记录](verification.md) | 自动测试、页面检查与未验证项 |
 | [活动日历](event-calendar.md) | 四周 banner、活动修正、官方来源、字镜存档与 AI 整理 |

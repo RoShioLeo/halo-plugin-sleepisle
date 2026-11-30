@@ -1,8 +1,8 @@
-import { Store,validateState,initialState,invalidateMealPlanning } from './storage.js';
+import { Store,validateState,initialState,invalidateMealPlanning,revisionConflict } from './storage.js';
 
 async function json(response) {
   let value;try{value=await response.json();}catch{throw new Error('账号存档服务未返回有效资料，请保留当前页面并稍后重试');}
-  if(!response.ok)throw new Error(value.message||([401,403].includes(response.status)?'登录已失效，请登录后重新载入页面':'账号存档读写失败，请刷新账号存档后重试'));
+  if(!response.ok)throw Object.assign(new Error(value.message||([401,403].includes(response.status)?'登录已失效，请登录后重新载入页面':'账号存档读写失败，请稍后重试')),{status:response.status});
   return value;
 }
 export class AccountTransport {
@@ -28,7 +28,7 @@ export class AccountStore extends Store {
   load(){return structuredClone(this.value);}
   async refresh(){this.hydrate(await this.transport.read());return this.load();}
   async mutate(expected,action){
-    if(expected!==this.value.revision)throw new Error('资料已更新，请重新计算后保存');
+    if(expected!==this.value.revision)throw revisionConflict();
     const next=this.load();if(action(next)===false)return this.load();
     invalidateMealPlanning(this.value,next);
     const checked=validateState(this.catalog,next);checked.meals=next.meals.slice(-20);

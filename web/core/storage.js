@@ -1,6 +1,8 @@
 import { integer } from './catalog.js';
 import { DEFAULT_BASE_POT } from './food.js';
 import { mealWindow } from './meal-planner.js';
+import { getRecipe } from './food.js';
+import { materializeSingleMeal,sameCounts } from './single-meal.js';
 import { ISLANDS,islandById,rememberIsland,weekKey } from './week.js';
 export const STORAGE_KEY='lemonslice-sleepisle-v1';
 export function initialState() {
@@ -16,6 +18,21 @@ function mealSlot(value) {
 function validatePlanning(catalog,plan) {
   if(plan==null)return null;
   if(typeof plan!=='object'||Array.isArray(plan)||typeof plan.createdAt!=='string'||!Number.isFinite(Date.parse(plan.createdAt)))throw new Error('已保存规划格式无效');
+  if(plan.kind==='single'){
+    const recipe=getRecipe(catalog,plan.recipeId);
+    if(!recipe||typeof plan.id!=='string'||!plan.id.length||plan.id.length>100||!['planned','cooked'].includes(plan.status))throw new Error('已保存单餐格式无效');
+    if(typeof plan.avoidOtherRecipes!=='boolean'||plan.currentPlanId!=null&&(typeof plan.currentPlanId!=='string'||plan.currentPlanId.length>100))throw new Error('已保存单餐条件无效');
+    if(!plan.used||typeof plan.used!=='object'||Array.isArray(plan.used)||Object.keys(plan.used).length>20)throw new Error('已保存用料格式无效');
+    const used={};for(const [id,n]of Object.entries(plan.used)){if(!catalog.ingredients.has(id))throw new Error('已保存用料包含未知食材');if(n)used[id]=integer(n,0,9999,'已保存用料');else integer(n,0,9999,'已保存用料');}
+    if(recipe.ingredients.some(x=>(used[x.id]||0)<x.quantity))throw new Error('已保存用料缺少主料');
+    const capacity=integer(plan.capacity,1,5000,'已保存锅容量');
+    if(Object.values(used).reduce((a,n)=>a+n,0)>capacity&&plan.status==='cooked')throw new Error('已做料理用料超出容量');
+    const slot=mealSlot(plan.slot);if(!slot)throw new Error('已保存餐次无效');
+    return {kind:'single',id:plan.id,createdAt:plan.createdAt,slot,recipeId:recipe.id,
+      currentPlanId:plan.currentPlanId||null,avoidOtherRecipes:plan.avoidOtherRecipes,hours:integer(plan.hours,0,168,'备料时间'),status:plan.status,used,
+      recipeLevel:integer(plan.recipeLevel,1,70,'菜谱等级'),capacity,strength:integer(plan.strength,0,Number.MAX_SAFE_INTEGER,'料理收益')};
+  }
+  if(plan.kind!=null)throw new Error('已保存规划类型无效');
   if(plan.recipeId!=='auto'&&!catalog.recipes.has(plan.recipeId)&&!['mixed-curry','mixed-salad','mixed-dessert'].includes(plan.recipeId))throw new Error('已保存规划的料理无效');
   if(plan.currentPlanId!=null&&(typeof plan.currentPlanId!=='string'||plan.currentPlanId.length>100))throw new Error('已保存规划的预留计划无效');
   if(typeof plan.avoidOtherRecipes!=='boolean'||!Array.isArray(plan.times)||plan.times.length!==3)throw new Error('已保存规划格式无效');
@@ -27,13 +44,19 @@ function validatePlanning(catalog,plan) {
   if(new Set(times.map(t=>t.slot)).size!==3)throw new Error('已保存规划的餐次重复');
   return {createdAt:plan.createdAt,recipeId:plan.recipeId,currentPlanId:plan.currentPlanId||null,avoidOtherRecipes:plan.avoidOtherRecipes,hours:integer(plan.hours,0,168,'备料时间'),times};
 }
-// A saved plan is only reusable while the stock and calculation inputs still match.
+// Legacy multi-meal forecasts depend on all inputs. Single meals stay selected.
 export function planningContext(s) {
   const {threshold,teamMode,...settings}=s.settings;
   return JSON.stringify({inventory:s.inventory,minimum:s.minimum,plans:s.plans,settings,dishType:s.dishType,completedMeal:s.completedMeal,
     islandId:s.islandId,week:s.week,favorites:s.favorites,currentTeam:s.currentTeam,profiles:s.currentTeam.map(id=>s.profiles.find(p=>p.id===id))});
 }
 export function invalidateMealPlanning(before,next) {
+  if(next.mealPlanning?.kind==='single'){
+    const plan=next.mealPlanning;
+    if(plan.currentPlanId&&!next.plans.some(p=>p.id===plan.currentPlanId))plan.currentPlanId=null;
+    if(plan.status==='planned'&&before.dishType!==next.dishType)next.mealPlanning=null;
+    return;
+  }
   if(JSON.stringify(before.mealPlanning)===JSON.stringify(next.mealPlanning)&&planningContext(before)!==planningContext(next))next.mealPlanning=null;
 }
 export function validateState(catalog,input) {
@@ -99,12 +122,19 @@ export function validateState(catalog,input) {
   next.appliedImports=(input.appliedImports||[]).filter(x=>typeof x==='string').slice(-100);
   next.completedMeal=mealSlot(input.completedMeal);
   next.mealPlanning=validatePlanning(catalog,input.mealPlanning);
-  if(next.mealPlanning?.currentPlanId&&!next.plans.some(p=>p.id===next.mealPlanning.currentPlanId))throw new Error('已保存规划的预留计划不存在');
+  if(next.mealPlanning?.currentPlanId&&!next.plans.some(p=>p.id===next.mealPlanning.currentPlanId)){
+    if(next.mealPlanning.kind==='single')next.mealPlanning.currentPlanId=null;else throw new Error('已保存规划的预留计划不存在');
+  }
   // Receipts are local operational state, never trusted from an imported backup.
   return next;
 }
 const uuid=()=>globalThis.crypto.randomUUID();
-const mealRelevant=s=>JSON.stringify({inventory:s.inventory,plans:s.plans,actualPot:s.settings.actualPot,skillBonus:s.settings.skillBonus,completedMeal:s.completedMeal});
+const mealRelevant=s=>JSON.stringify({inventory:s.inventory,plans:s.plans,actualPot:s.settings.actualPot,skillBonus:s.settings.skillBonus,completedMeal:s.completedMeal,mealPlanning:s.mealPlanning?.kind==='single'?s.mealPlanning:null});
+export function canUndoMeal(s){
+  const last=s.meals.at(-1);if(!last)return false;
+  try{const after=JSON.parse(last.after),current=JSON.parse(mealRelevant(s));for(const key of ['completedMeal','mealPlanning'])if(!Object.hasOwn(after,key))delete current[key];return JSON.stringify(after)===JSON.stringify(current);}catch{return false;}
+}
+export function revisionConflict(){return Object.assign(new Error('存档已更新'),{status:409,code:'revision-conflict'});}
 export class Store {
   constructor(catalog,storage,key=STORAGE_KEY){this.catalog=catalog;this.storage=storage;this.key=key;}
   load() {
@@ -118,7 +148,7 @@ export class Store {
   async mutate(expected,action) {
     const run=()=>{
       const state=this.load();
-      if(state.revision!==expected)throw new Error('资料已在其他操作中更新，请刷新后重试');
+      if(state.revision!==expected)throw revisionConflict();
       const next=structuredClone(state);
       const changed=action(next);
       if(changed===false)return state;
@@ -166,16 +196,25 @@ export class Store {
     return this.mutate(expected,s=>{
       if(meal?.projected)throw new Error('备料预测不能扣减实际库存，请更新背包后按实际库存计算');
       if(!meal.ok)throw new Error('本餐方案不可执行');
-      const slot=mealWindow(now).key;
-      if(meal.time?.slot&&meal.time.slot!==slot)throw new Error('方案所属餐次已过，请重新规划');
-      if(s.completedMeal===slot)throw new Error('本餐已标记做过，请从下一餐规划');
+      const single=s.mealPlanning?.kind==='single';
+      if(single){
+        const current=materializeSingleMeal(this.catalog,s);
+        if(s.mealPlanning.status==='cooked')throw new Error('这份方案已记录做饭');
+        if(!current?.ok||meal.planId!==current.planId||meal.recipe.id!==current.recipe.id||!sameCounts(meal.used,current.used))throw new Error('背包或方案已更新，请核对用量');
+        meal=current;
+      }
+      const slot=single?s.mealPlanning.slot:mealWindow(now).key;
+      if(!single&&meal.time?.slot&&meal.time.slot!==slot)throw new Error('方案所属餐次已过，请重新规划');
+      if(!single&&s.completedMeal===slot)throw new Error('本餐已标记做过，请从下一餐规划');
       for(const [id,n]of Object.entries(meal.used))if((s.inventory[id]||0)<n)throw new Error('库存已变化，请重新计算');
-      const before={inventory:structuredClone(s.inventory),plans:structuredClone(s.plans),actualPot:s.settings.actualPot,skillBonus:s.settings.skillBonus,completedMeal:s.completedMeal};
+      const before={inventory:structuredClone(s.inventory),plans:structuredClone(s.plans),actualPot:s.settings.actualPot,skillBonus:s.settings.skillBonus,completedMeal:s.completedMeal,mealPlanning:structuredClone(s.mealPlanning)};
       for(const [id,n]of Object.entries(meal.used))s.inventory[id]=(s.inventory[id]||0)-n;
       if(meal.currentPlanId) s.plans=s.plans.flatMap(x=>x.id===meal.currentPlanId?(x.servings>1?[{...x,servings:x.servings-1}]:[]):[x]);
       s.settings.skillBonus=0;s.settings.actualPot=null;
       s.completedMeal=slot;
-      s.meals.push({id:uuid(),time:new Date().toISOString(),recipe:meal.recipe.name,used:meal.used,before,after:mealRelevant(s)});
+      if(single)Object.assign(s.mealPlanning,{status:'cooked',recipeLevel:meal.recipeLevel,capacity:meal.capacity.total,strength:meal.strength,
+        currentPlanId:s.plans.some(p=>p.id===s.mealPlanning.currentPlanId)?s.mealPlanning.currentPlanId:null});
+      s.meals.push({id:uuid(),time:new Date(now).toISOString(),recipe:meal.recipe.name,used:meal.used,before,after:mealRelevant(s)});
     });
   }
   undoMeal(expected) {
@@ -185,10 +224,12 @@ export class Store {
       const current=JSON.parse(mealRelevant(s));let after;
       try{after=JSON.parse(last.after);}catch{throw new Error('上次做饭记录无法读取');}
       if(!Object.hasOwn(after,'completedMeal'))delete current.completedMeal;
+      if(!Object.hasOwn(after,'mealPlanning'))delete current.mealPlanning;
       if(JSON.stringify(after)!==JSON.stringify(current))throw new Error('库存、计划或扩容已修改，不能用旧记录覆盖新资料');
       Object.assign(s,{inventory:last.before.inventory,plans:last.before.plans});
       s.settings.actualPot=last.before.actualPot;s.settings.skillBonus=last.before.skillBonus;s.meals.pop();
       s.completedMeal=last.before.completedMeal||null;
+      s.mealPlanning=last.before.mealPlanning||null;
     });
   }
   importBackup(expected,input) {

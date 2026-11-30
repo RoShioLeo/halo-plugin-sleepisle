@@ -49,14 +49,13 @@
       <button role="tab" aria-selected="false" aria-controls="content" data-page="box"><img src="img/misc/box.png" alt="">宝可梦盒子</button>
       <button role="tab" aria-selected="false" aria-controls="content" data-page="islands"><img src="img/misc/island.png" alt="">岛屿管理</button>
     </div>
-    <div class="inline-actions"><button type="button" class="quiet" id="refreshCalendar" hidden>同步公告</button><button type="button" class="quiet" data-dialog="captureDialog">截图导入</button><button type="button" class="quiet" data-dialog="archiveTools">资料管理</button></div>
+    <div class="inline-actions"><button type="button" class="quiet" id="refreshCalendar" hidden>同步公告</button><button type="button" class="quiet" data-dialog="archiveTools">资料管理</button></div>
   </div>
   <dialog id="captureDialog" class="game-dialog" aria-labelledby="captureTitle">
     <header class="dialog-heading"><h2 id="captureTitle">从游戏截图导入</h2><button type="button" class="dialog-close" data-dialog-close aria-label="关闭截图导入">×</button></header>
     <div class="dialog-body capture-body">
       <input type="hidden" id="captureKind" value="pokemon">
-      <div class="capture-kinds"><button type="button" data-capture-kind="pokemon" aria-pressed="true"><img src="img/misc/box.png" alt="">宝可梦</button><button type="button" data-capture-kind="inventory" aria-pressed="false"><img src="img/mainskill/ingredients.png" alt="">食材背包</button><button type="button" data-capture-kind="recipes" aria-pressed="false"><img src="img/mainskill/pot.png" alt="">菜谱</button></div>
-      <div class="form-row"><label class="file-button secondary">选择截图<input id="captureFiles" type="file" accept="image/png,image/jpeg" multiple hidden></label><button id="recognize" class="primary" type="button" disabled>开始识别</button></div>
+      <div class="form-row"><label class="file-button primary">上传并识别<input id="captureFiles" type="file" accept="image/png,image/jpeg" multiple hidden></label><button id="recognize" type="button" disabled>重新识别</button><button id="manualInventory" class="quiet" type="button" data-import-manual hidden>手动修改</button></div>
       <div class="capture-assist"><div id="captureHelp" class="capture-hints">最多 6 张 · PNG / JPEG</div><div id="aiStatus" class="vision-status" role="status">正在连接视觉服务…</div></div>
       <div id="imagePreviews" class="image-previews" aria-label="已选截图"></div>
       <div class="capture-review-layout" id="captureReviewLayout">
@@ -91,7 +90,7 @@
   <div class="archive-bar"><div id="archiveStatus">正在读取存档…</div><a id="archiveLogin" href="/login?redirect_uri=/tools/sleepisle/" hidden>登录账号</a><button id="refreshArchive" class="quiet icon-button" type="button" aria-label="刷新账号存档" title="刷新账号存档" hidden><svg class="remix-icon" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true" focusable="false"><path fill="currentColor" d="M5.463 4.433A9.96 9.96 0 0 1 12 2c5.523 0 10 4.477 10 10c0 2.136-.67 4.116-1.81 5.74L17 12h3A8 8 0 0 0 6.46 6.228zm13.074 15.134A9.96 9.96 0 0 1 12 22C6.477 22 2 17.523 2 12c0-2.136.67-4.116 1.81-5.74L7 12H4a8 8 0 0 0 13.54 5.772z"/></svg></button><button id="migrateArchive" hidden>导入本机草稿到账号</button></div>
   <main id="content" tabindex="-1"><p>正在载入图鉴与个人资料…</p></main>
   <footer class="source-credit">
-    <span>SleepIsle Lab · 插件 <span id="appVersion">v0.1.1</span> · LemonSlice · <a href="https://github.com/RoShioLeo/halo-plugin-sleepisle" target="_blank" rel="noopener noreferrer">源码</a> · <a href="LICENSE" rel="license">MIT</a></span>
+    <span>SleepIsle Lab · 插件 <span id="appVersion">v0.1.2</span> · LemonSlice · <a href="https://github.com/RoShioLeo/halo-plugin-sleepisle" target="_blank" rel="noopener noreferrer">源码</a> · <a href="LICENSE" rel="license">MIT</a></span>
     <span class="footer-note">非官方学习工具 · <a href="NOTICE.txt">资料与素材来源</a> · © Pokémon</span>
   </footer>
 </div>

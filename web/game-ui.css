@@ -135,6 +135,11 @@
 .recipe-level-tile>img{width:48px;height:48px;object-fit:contain}.recipe-level-tile>strong{display:grid;place-items:center;min-height:40px;font-size:14px;line-height:20px;text-align:center;overflow-wrap:anywhere}
 .recipe-level-input{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;font-size:12px;color:var(--muted)}
 .recipe-level-input>input{min-width:0;width:72px;text-align:center}
+.profile-import{display:flex;justify-content:flex-end;margin-bottom:8px}
+.current-recipe-level{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:16px 0 24px;font-size:14px;color:var(--muted)}
+.current-recipe-level .number-stepper{grid-template-columns:44px 52px 44px;color:var(--ink)}
+.cooked-ingredients{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0}
+.recipe-levels-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:12px}.recipe-levels-toolbar>.dialog-search-label{flex:1;min-width:160px;margin:0}
 
 /* Screenshots stay alongside the review grid; the larger viewer keeps the form intact. */
 #captureDialog{width:min(1120px,calc(100% - 32px))}
