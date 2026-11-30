@@ -7,6 +7,7 @@
 | [计算口径](calculation-model.md) | 评分、产出、队伍与食材规划的公式及边界 |
 | [单餐规划](meal-planning.md) | 固定方案、做饭与等级衔接、队伍供给参考和计算依据 |
 | [开发说明](development.md) | 构建、源码职责、本地预览与数据更新 |
+| [版本号规则](versioning.md) | 次版本、修订号与 build 的升级范围 |
 | [验收记录](verification.md) | 自动测试、页面检查与未验证项 |
 | [活动日历](event-calendar.md) | 四周 banner、活动修正、官方来源、字镜存档与 AI 整理 |
 | [AI 服务](ai-services.md) | 模型建议、后台图片 / 公告测试、错误提示与请求兼容 |

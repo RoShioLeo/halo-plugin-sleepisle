@@ -4,5 +4,5 @@ Follow docs/PRODUCT-PLAN.md and docs/design-system.md. Preserve the deferred fou
 Keep calculations in web/core independent of the DOM and cover consequential math, imports, inventory changes and team constraints with tests.
 Personal archives belong to the authenticated Halo account and stay in private server documents; never trust a client-supplied owner. Guest browser storage is only a draft with explicit migration. Image requests go through the authenticated server proxy. Never expose provider credentials.
 Use the copied approved design tokens. No deployment, release or remote repository is implied by a local build.
-For small UI-only revisions, keep the plugin version and increment the build number. Bump the plugin version for feature or data-format changes.
+Follow docs/versioning.md: add/remove major feature modules -> MINOR; small feature adjustments -> PATCH; UI-only revisions -> build only, keeping the plugin version unchanged.
 Keep README concise. Put detailed feature, calculation, design, development and verification notes under docs/ and maintain docs/README.md as their index.

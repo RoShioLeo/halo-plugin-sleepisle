@@ -12,7 +12,7 @@ node design/generate.mjs --check
 
 安装包位于 `build/libs/SleepIsle-<version>.jar`。`build` 同时执行独立核心测试、设计快照检查和 Java 测试；测试范围见[验收记录](verification.md)。构建、站点升级与 GitHub Release 分别执行。
 
-纯 UI 小改动保持插件版本号，只递增 build；功能或数据格式变化再升级插件版本。
+版本与 build 按[版本号规则](versioning.md)执行：大模块增删升次版本，小功能调整升修订号，纯 UI 调整只升 build。
 
 ## 源码职责
 
