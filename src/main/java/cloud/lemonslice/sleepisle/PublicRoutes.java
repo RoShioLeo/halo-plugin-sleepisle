@@ -106,6 +106,7 @@ public final class PublicRoutes {
         boolean allowed=Set.of("index.html","app.js","icons.js","picker.js","form-draft.js","archive-sync.js","game-view.js","week-view.js","recipe-supply-view.js","calendar-view.js","calendar-admin.js","styles.css","game-ui.css","design-tokens.css","appearance.js","team-worker.js","planning-worker.js","data/catalog.json","data/game-details.json","data/extra-assets.json","data/example.json","data/assets.json","img/sleepisle.svg","img/sleepisle-dark.svg","img/sleepisle-small.svg","img/sleepisle-small-dark.svg","img/sunday.svg","LICENSE","NOTICE.txt").contains(name)
             ||name.matches("core/[a-z-]+\\.js")
             ||name.matches("img/(pokemon|ingredient|berries|recipe|mainskill|type|misc|island)/[a-zA-Z0-9_-]+\\.png");
+        allowed=allowed||Set.of("manifest.webmanifest","pwa.js","share-worker.js").contains(name);
         if(!allowed||name.contains(".."))return ServerResponse.notFound().build();
         Resource resource=new ClassPathResource("web/"+name,PublicRoutes.class.getClassLoader());
         // Optional filesystem resources are enabled only by the local preview launch command.
@@ -116,7 +117,7 @@ public final class PublicRoutes {
         }catch(java.io.IOException ignored){/* Keep the packaged resource. */}
         if(!resource.exists())return ServerResponse.notFound().build();
         String mime=name.equals("LICENSE")||name.endsWith(".txt")?"text/plain":name.endsWith(".html")?"text/html":name.endsWith(".css")?"text/css":name.endsWith(".js")?"text/javascript":
-            name.endsWith(".json")?"application/json":name.endsWith(".svg")?"image/svg+xml":"image/png";
+            name.endsWith(".webmanifest")?"application/manifest+json":name.endsWith(".json")?"application/json":name.endsWith(".svg")?"image/svg+xml":"image/png";
         var media=MediaType.parseMediaType(mime);
         if(!mime.startsWith("image/"))media=new MediaType(media,StandardCharsets.UTF_8);
         return ServerResponse.ok().contentType(media).cacheControl(CacheControl.noCache())

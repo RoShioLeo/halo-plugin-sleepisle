@@ -49,6 +49,8 @@ node design/generate.mjs --check
 
 ## 数据维护
 
+安卓分享接收由 `web/share-worker.js` 与 `web/core/share-import.js`、`share-inbox.js` 处理，只拦截分享目标的 POST；`web/pwa.js` 注册作用域并提供安装入口。账号与 AI 请求保持正常联网，不加入应用壳缓存。安装图标由既有 SVG 导出，普通构建直接打包已有 PNG。配置、暂存和本地分享测试页见[安卓分享导入](android-share.md)。
+
 重新获取数据使用 `scripts/fetch-data.mjs`，生成目录使用 `scripts/build-catalog.mjs`；料理显示名称、顺序、岛屿及额外素材使用 `scripts/build-game-details.mjs`。原始参数与显示适配分开维护，保留来源提交、许可和校验值。四处已登记的参数差异继续按产品规划后置。
 
 `scripts/build-skill-details.mjs` 从同一组固定输入生成 42 项主技能说明、图标映射与等级上限，生成前核对原始文件哈希。结果为 `web/core/skill-details-data.js`，来源见 `docs/skill-details-source.json`；`web/core/pokemon-details.js` 将当前填写等级转成展示效果。它不修改计算图鉴，不把蓄力期望或依赖队伍的数值写成固定收益，缺少等级时保留通用说明。

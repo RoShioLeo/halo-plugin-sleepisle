@@ -5,9 +5,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../web');
 const port=Number(process.env.SLEEPISLE_PORT||8094);
-const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.png':'image/png'};
+const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.webmanifest':'application/manifest+json; charset=utf-8','.svg':'image/svg+xml','.png':'image/png'};
 const server=http.createServer((request,response)=>{
   const pathname=new URL(request.url,'http://localhost').pathname;
+  if(pathname==='/tools/sleepisle/share-test'&&process.env.SLEEPISLE_SHARE_FIXTURE){
+    response.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});response.end(fs.readFileSync(process.env.SLEEPISLE_SHARE_FIXTURE));return;
+  }
   if(pathname==='/'||pathname==='/tools/sleepisle'){response.writeHead(302,{Location:'/tools/sleepisle/'});response.end();return;}
   if(pathname==='/tools/sleepisle/api/status'){response.writeHead(200,{'Content-Type':'application/json'});response.end(JSON.stringify({enabled:false,configured:false,authenticated:false,administrator:false,canRecognize:false}));return;}
   if(pathname==='/tools/sleepisle/api/archive'){response.writeHead(401,{'Content-Type':'application/json'});response.end(JSON.stringify({message:'本预览使用本机草稿；账号存档请运行 Halo。'}));return;}

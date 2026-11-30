@@ -2,6 +2,10 @@
 
 主规范：[LemonSlice 主题与界面规范](https://github.com/RoShioLeo/halo-theme-lemonglow/blob/main/docs/design-system.md)。2026-11-28 用户已确认沿用博客统一样式；功能开发优先，额外体验调整留到核心功能完成后。
 
+## 安卓分享入口
+
+安装到桌面入口位于账号工具栏，仅在安卓 Chrome 可安装时显示，使用现有次操作颜色和手机图标热区。系统分享进入同一截图弹窗，顶部以宝可梦盒子、食材及料理游戏图标展示三列导入类型，保留滑动选中底板、原图预览和主操作按钮。类型栏仅分享导入显示，普通选图沿用原有入口；窄屏同步重算底板并限制在容器内。
+
 ## 变量与页面
 
 使用主题 `design/tokens.json` 的快照和现有工具页适配器，生成 `web/design-tokens.css`。`--paper` / `--surface` / `--ink` / `--muted` / `--line` / `--input-border` 对应主规范的页面、表层、文字、分隔与控件边框；`--accent` 用于链接、焦点与选中，`--primary` / `--primary-ink` 用于主操作。

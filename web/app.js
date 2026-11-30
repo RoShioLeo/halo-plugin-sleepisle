@@ -19,6 +19,9 @@ import { EventCalendarView } from './calendar-view.js';
 import { CalendarAdmin } from './calendar-admin.js';
 import { SPECIALTY_LABELS,SPECIALTY_ICONS } from './core/pokemon-details.js';
 import { ISLANDS,islandById,switchIsland,rememberIsland,weekKey,weekNeedsUpdate,currentForecast,forecastSettings,waitForIngredients,potExpansionPresets } from './core/week.js';
+import {setupInstall} from './pwa.js';
+import {validateCaptureFiles,SHARE_KINDS} from './core/share-import.js';
+import {readSharedBatch,changeSharedKind,dropSharedBatch} from './core/share-inbox.js';
 
 const $=id=>document.getElementById(id);
 const e=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -56,6 +59,7 @@ function archiveStatusContent(local,name=''){
 }
 let catalog,store,state,page='judge',draft,evalLevel=30,judged=false,meal=null;
 let aiStatus={canRecognize:false},recognition=null,recognitionId=null,files=[],imageUrls=[],busy=false;
+let sharedBatchId=null;
 let teamResult=null,teamWorker=null,locked=new Set();
 let guestStore,picturePicker,gameViews,weekViews,eventCalendar,actionPending=false;
 let islandAutoTimer=null,statusTimer=null;
@@ -471,16 +475,50 @@ function updateRecognizeButton(){
   $('recognize').disabled=!aiStatus.canRecognize||!files.length||busy;
   $('recognize').textContent=busy?'识别中…':recognition?'重新识别':'开始识别';
 }
-function openCapture(kind){
+const loginReturnUrl=()=>'/login?redirect_uri='+encodeURIComponent(location.pathname+location.search);
+function clearSharedCapture(){
+  const id=sharedBatchId;sharedBatchId=null;$('shareCaptureKinds').hidden=true;
+  const url=new URL(location.href);url.searchParams.delete('share');url.searchParams.delete('share_error');history.replaceState(history.state,'',url);
+  $('archiveLogin').href=loginReturnUrl();const login=$('aiStatus').querySelector('a[href^="/login?"]');if(login)login.href=loginReturnUrl();
+  if(id)dropSharedBatch(id).catch(()=>{});
+}
+function setCaptureFiles(incoming){
+  validateCaptureFiles(incoming);
+  if(incoming.some(x=>!['image/png','image/jpeg'].includes(x.type)))throw new Error('请选择 PNG / JPEG 图片');
+  files=[...incoming];recognition=null;recognitionView();$('captureSourceDialog').close();
+  imageUrls.forEach(URL.revokeObjectURL);imageUrls=[];$('imagePreviews').innerHTML='';
+  for(const [index,file] of files.entries()){
+    const url=URL.createObjectURL(file);imageUrls.push(url);const control=document.createElement('button');control.type='button';control.dataset.viewCapture=index;control.setAttribute('aria-label','查看原始截图 '+(index+1)+'：'+file.name);control.setAttribute('aria-pressed','false');
+    const img=document.createElement('img');img.src=url;img.alt='';control.append(img);$('imagePreviews').append(control);
+  }
+  $('captureOriginal').hidden=false;$('captureReviewLayout').classList.add('has-original');selectCaptureSource(0);updateRecognizeButton();
+}
+async function resumeSharedCapture(){
+  const params=new URLSearchParams(location.search),id=params.get('share'),error=params.get('share_error');
+  if(error){clearSharedCapture();status({images:'分享的图片格式或大小不符合要求，请重新选择截图',size:'分享图片合计不能超过 10 MiB',storage:'手机暂存空间不足，请手动选择截图',receive:'分享接收失败，请打开眠岛后重新分享'}[error]||'分享接收失败，请重新分享',true);return;}
+  if(!id)return;
+  try{
+    const batch=await readSharedBatch(id);
+    if(!batch)throw new Error('分享图片已过期或不在当前浏览器，请重新分享');
+    sharedBatchId=id;setCaptureFiles(batch.files);openCapture(SHARE_KINDS.includes(batch.kind)?batch.kind:'pokemon',{keepFiles:true});
+    $('archiveLogin').href=loginReturnUrl();
+  }catch(error){clearSharedCapture();status(error.message||'未能读取分享图片，请重新分享',true);}
+}
+function openCapture(kind,{keepFiles=false}={}){
   if(busy||actionPending)return;
   if(page==='judge')draft=readProfile();
-  if(val('captureKind')!==kind||!recognition){
+  const changed=val('captureKind')!==kind,preserve=keepFiles||Boolean(sharedBatchId&&files.length);
+  if(!preserve&&(changed||!recognition)){
     recognition=null;files=[];imageUrls.forEach(URL.revokeObjectURL);imageUrls=[];
     $('captureFiles').value='';$('imagePreviews').innerHTML='';$('captureOriginal').hidden=true;$('captureReviewLayout').classList.remove('has-original');recognitionView();
   }
+  if(changed){recognition=null;recognitionView();}
   $('captureKind').value=kind;$('captureTitle').textContent={inventory:'更新食材背包',pokemon:'导入宝可梦',recipes:'导入菜谱等级'}[kind];
+  $('shareCaptureKinds').hidden=!sharedBatchId;
+  document.querySelectorAll('[data-share-kind]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.shareKind===kind)));
   $('manualInventory').hidden=kind!=='inventory';updateRecognizeButton();
   updateCaptureHelp();document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());openGameDialog('captureDialog');
+  if(sharedBatchId){changeSharedKind(sharedBatchId,kind).catch(()=>{});syncSegment('.capture-kinds',true);}
 }
 function showVisionStatus(label,href='',action=''){
   $('aiStatus').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4L12 3Z"/></svg><span>'+e(label)+'</span>'+(href?'<a href="'+e(href)+'">'+e(action)+chevronRightIcon+'</a>':'');
@@ -493,7 +531,7 @@ async function loadAiStatus() {
     $('settingsLink').hidden=!aiStatus.administrator;
     $('refreshCalendar').hidden=!aiStatus.administrator;
     if(aiStatus.canRecognize)showVisionStatus('视觉识别已就绪');
-    else if(!aiStatus.authenticated)showVisionStatus('视觉识别需登录','/login?redirect_uri='+encodeURIComponent(location.pathname),'登录账号');
+    else if(!aiStatus.authenticated)showVisionStatus('视觉识别需登录',loginReturnUrl(),'登录账号');
     else if(!aiStatus.configured||!aiStatus.enabled)showVisionStatus('视觉识别未启用',aiStatus.administrator?'/console/plugins/lemonslice-sleepisle':'',aiStatus.administrator?'配置服务':'');
     else showVisionStatus('视觉识别暂未开放');
   } catch {showVisionStatus('视觉服务连接失败');}
@@ -512,6 +550,7 @@ async function recognize() {
     const response=await fetch('api/recognize',{method:'POST',credentials:'same-origin',headers,body:JSON.stringify({kind:captureKind,images})});
     const raw=await response.json();if(!response.ok)throw new Error(raw.message||'截图识别失败');
     recognition=captureKind==='inventory'?normalizeBag(catalog,raw):captureKind==='recipes'?normalizeRecipeLevels(catalog,raw):normalizePokemon(catalog,raw);recognitionId=crypto.randomUUID();
+    if(sharedBatchId)clearSharedCapture();
     if(recognition.kind==='pokemon'){draft=recognition.profile;profileBaseline=null;judged=false;page='judge';render();$('captureDialog').close();}
     recognitionView();status(recognition.kind==='pokemon'?'识别完成，核对后保存':'识别完成，核对后导入');
   }catch(error){status(error.message||'截图识别失败，请重试',true);}
@@ -628,7 +667,7 @@ async function boot() {
     finally{control.disabled=false;label.textContent='同步公告';control.removeAttribute('aria-busy');}
   };
   render();await restoreSavedPlanning();updateCaptureHelp();loadAiStatus().then(()=>{if(aiStatus.administrator&&new URLSearchParams(location.search).get('manage')==='calendar')calendarAdmin.open();});$('backupHelp').innerHTML=help('包含宝可梦、食材背包、自选预留、菜谱等级、队伍、本周条件、各岛设置和固定的本餐方案。恢复备份会替换当前存档，导入前会再次确认。','备份范围');
-  const tabResizeObserver=new ResizeObserver(()=>['.tabs','.grade-list','.recommend-modes'].forEach(selector=>syncSegment(selector)));tabResizeObserver.observe(document.querySelector('.tabs'));
+  const tabResizeObserver=new ResizeObserver(()=>['.tabs','.grade-list','.recommend-modes','.capture-kinds'].forEach(selector=>syncSegment(selector)));tabResizeObserver.observe(document.querySelector('.tabs'));tabResizeObserver.observe($('shareCaptureKinds'));
   if(store instanceof AccountStore){
     archiveSync=new ArchiveSync({store,apply:acceptArchive,canPull:()=>!document.hidden&&!actionPending&&!busy,onError:reportFailure,onSynced:()=>status('已同步最新存档')});
     archiveSync.start();
@@ -638,6 +677,7 @@ async function boot() {
   setInterval(()=>{if(!document.hidden){updateWeekReminder();eventCalendar?.render();}},60000);
   setInterval(()=>{if(!document.hidden)eventCalendar?.load();},300000);
   document.addEventListener('click',async event=>{
+    const sharedKind=event.target.closest('[data-share-kind]');if(sharedKind){openCapture(sharedKind.dataset.shareKind,{keepFiles:true});return;}
     const capture=event.target.closest('[data-import]');if(capture){openCapture(capture.dataset.import);return;}
     const manual=event.target.closest('[data-import-manual]');if(manual&&!actionPending){$('captureDialog').close();openGameDialog('inventoryDialog');return;}
     const pot=event.target.closest('[data-pot-add]');if(pot&&!actionPending){$('skillBonus').value=Math.min(200,Math.max(0,Number($('skillBonus').value||0)+Number(pot.dataset.potAdd)));$('actualPot').value='';updatePotPreview();return;}
@@ -719,19 +759,8 @@ async function boot() {
   });
   $('chooseCapture').onclick=()=>$('captureFiles').click();
   $('captureFiles').onchange=()=>{
-    files=[...$('captureFiles').files];recognition=null;recognitionView();
-    $('captureSourceDialog').close();
-    imageUrls.forEach(URL.revokeObjectURL);imageUrls=[];
-    if(files.length>6||files.some(x=>!['image/png','image/jpeg'].includes(x.type)||x.size>5*1024*1024)||files.reduce((a,x)=>a+x.size,0)>10*1024*1024){
-      files=[];status('支持最多 6 张 PNG / JPEG，单张 5 MiB，合计 10 MiB',true);
-    }
-    $('imagePreviews').innerHTML='';for(const [index,file] of files.entries()){
-      const url=URL.createObjectURL(file);imageUrls.push(url);const control=document.createElement('button');control.type='button';control.dataset.viewCapture=index;control.setAttribute('aria-label','查看原始截图 '+(index+1)+'：'+file.name);control.setAttribute('aria-pressed','false');
-      const img=document.createElement('img');img.src=url;img.alt='';control.append(img);$('imagePreviews').append(control);
-    }
-    $('captureOriginal').hidden=!files.length;$('captureReviewLayout').classList.toggle('has-original',Boolean(files.length));
-    if(files.length)selectCaptureSource(0);
-    updateRecognizeButton();
+    const selected=[...$('captureFiles').files];if(!selected.length)return;
+    try{setCaptureFiles(selected);if(sharedBatchId)clearSharedCapture();}catch(error){status(error.message,true);}finally{$('captureFiles').value='';}
   };
   $('enlargeCapture').onclick=openCaptureSource;
   $('captureSourceImage').onload=sizeCaptureSource;
@@ -767,6 +796,7 @@ async function boot() {
   window.addEventListener('storage',event=>{
     if(store.key&&event.key===store.key){try{state=store.load();meal=null;teamResult=null;restoreSavedPlanning();render();status('本机草稿已从另一个页面更新');}catch(error){reportFailure(error);}}
   });
+  setupInstall(message=>status(message,true));$('archiveLogin').href=loginReturnUrl();await resumeSharedCapture();
 }
 document.addEventListener('error',event=>{if(event.target instanceof HTMLImageElement)event.target.hidden=true;},true);
 boot().catch(error=>{reportFailure(error);$('content').innerHTML='<p class="error">工具未能完整载入。现有资料不会被自动清空，请保留浏览器数据后重试。</p>';});
