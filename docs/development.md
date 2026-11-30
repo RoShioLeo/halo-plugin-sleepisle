@@ -10,9 +10,9 @@ node design/generate.mjs --check
 ./gradlew.bat build
 ```
 
-安装包位于 `build/libs/SleepIsle-<version>.jar`。`build` 同时执行独立核心测试、设计快照检查和 Java 测试；测试范围见[验收记录](verification.md)。构建、站点升级与 GitHub Release 分别执行。
+安装包位于 `build/libs/SleepIsle-<version>-build.<N>.jar`。`build` 同时执行独立核心测试、设计快照检查和 Java 测试；测试范围见[验收记录](verification.md)。构建、站点升级与 GitHub Release 分别执行。
 
-版本与 build 按[版本号规则](versioning.md)执行：大模块增删升次版本，小功能调整升修订号，纯 UI 调整只升 build。
+版本与 build 按[版本号规则](versioning.md)执行：大模块增删升次版本，小功能调整升修订号，纯 UI 调整只升 build。build 跨所有语义版本累计，不因升版本或日期变化而清零；准备发布新包时从既有最大值继续，同步页脚、JAR 清单和 `YYYYMMDD.N` 部署标识。
 
 ## 源码职责
 
