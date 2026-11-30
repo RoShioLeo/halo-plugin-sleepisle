@@ -673,11 +673,11 @@ async function boot() {
       const url=URL.createObjectURL(file);imageUrls.push(url);const control=document.createElement('button');control.type='button';control.dataset.viewCapture=index;control.setAttribute('aria-label','查看原始截图 '+(index+1)+'：'+file.name);control.setAttribute('aria-pressed','false');
       const img=document.createElement('img');img.src=url;img.alt='';control.append(img);$('imagePreviews').append(control);
     }
-    $('viewCaptureSource').hidden=!files.length;$('captureOriginal').hidden=!files.length;$('captureReviewLayout').classList.toggle('has-original',Boolean(files.length));
+    $('captureOriginal').hidden=!files.length;$('captureReviewLayout').classList.toggle('has-original',Boolean(files.length));
     if(files.length)selectCaptureSource(0);
     $('recognize').disabled=!aiStatus.canRecognize||!files.length||busy;
   };
-  $('viewCaptureSource').onclick=$('enlargeCapture').onclick=openCaptureSource;
+  $('enlargeCapture').onclick=openCaptureSource;
   $('captureSourceImage').onload=sizeCaptureSource;
   $('capturePrevious').onclick=()=>selectCaptureSource(sourceIndex-1);$('captureNext').onclick=()=>selectCaptureSource(sourceIndex+1);
   $('captureZoomIn').onclick=()=>{sourceZoom=Math.min(8,sourceZoom*1.25);sizeCaptureSource();};
