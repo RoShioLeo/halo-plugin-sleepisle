@@ -16,7 +16,7 @@ java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.release = 21 }
 test { useJUnitPlatform() }
 tasks.register('coreTest', Exec) {
-    commandLine 'node', '--test', '--test-timeout=30000', 'tests/core.test.mjs', 'tests/import.test.mjs', 'tests/storage.test.mjs', 'tests/account.test.mjs', 'tests/week.test.mjs', 'tests/calendar.test.mjs', 'tests/ai-test.test.mjs', 'tests/optimization.test.mjs', 'tests/meal-planning.test.mjs', 'tests/single-meal.test.mjs', 'tests/preparation.test.mjs', 'tests/recipe-supply.test.mjs'
+    commandLine 'node', '--test', '--test-timeout=30000', 'tests/core.test.mjs', 'tests/import.test.mjs', 'tests/storage.test.mjs', 'tests/account.test.mjs', 'tests/week.test.mjs', 'tests/calendar.test.mjs', 'tests/ai-test.test.mjs', 'tests/optimization.test.mjs', 'tests/meal-planning.test.mjs', 'tests/single-meal.test.mjs', 'tests/preparation.test.mjs', 'tests/recipe-supply.test.mjs', 'tests/evolution.test.mjs'
 }
 tasks.register('designCheck', Exec) { commandLine 'node', 'design/generate.mjs', '--check' }
 check { dependsOn coreTest, designCheck }

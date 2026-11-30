@@ -53,6 +53,8 @@ node design/generate.mjs --check
 
 `scripts/build-skill-details.mjs` 从同一组固定输入生成 42 项主技能说明、图标映射与等级上限，生成前核对原始文件哈希。结果为 `web/core/skill-details-data.js`，来源见 `docs/skill-details-source.json`；`web/core/pokemon-details.js` 将当前填写等级转成展示效果。它不修改计算图鉴，不把蓄力期望或依赖队伍的数值写成固定收益，缺少等级时保留通用说明。
 
+`scripts/build-evolution-data.mjs` 复用已固定的 `pokemon.json` 和 `Nature.ts`，生成 `web/core/evolution-data.js`；`web/core/evolution.js` 只建立比较副本，保留原个体与档案。谱系、形态、技能等级和携带量的规则及边界见[进化对比](evolution.md)。新增核心模块仍使用既有 `core/*.js` 静态路由。
+
 活动公告是独立的动态来源，使用版本化官方 HTML 适配器，不改离线图鉴快照。保存新公告或官方正文变更时，调用同站字镜 0.3.0 起的 `POST /apis/api.glyphlens.lemonslice.cloud/v1alpha1/convert`，保存当次转换结果与字库 / 词典修订信息；读取和未变更的同步不重转历史正文。接口地址从 Halo 配置的站点地址派生，不另存字镜字库快照。接口失败保留已有译文，新公告暂显示原文，后续同步重试。适配、缓存与 AI 边界见[活动日历](event-calendar.md)。
 
 好眠日、新月日与技能周图标为项目绘制的 SVG，使用 `scripts/build-calendar-icons.mjs` 和既有的 Resvg 模块生成 PNG；可通过 `SLEEPISLE_RESVG_MODULE` 指定模块路径。普通构建使用已纳入仓库的图片，不安装依赖或重新绘图。其余三个已确认活动图标直接复用已有游戏素材。

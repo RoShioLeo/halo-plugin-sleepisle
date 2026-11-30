@@ -91,7 +91,7 @@ export function recommendTeams(catalog,{profiles,currentTeam=[],locked=[],exclud
     const captain=currentTeam[0],ordered=[...members].sort((a,b)=>Number(b.id===captain)-Number(a.id===captain));
     return {ids:ordered.map(p=>p.id),...evaluateTeam(catalog,ordered,settings,type,targetId,context)};
   });
-  const teams=reports.sort(compare).slice(0,5);
+  const teams=reports.sort(compare).slice(0,3);
   for(const team of teams){team.added=team.ids.filter(id=>!currentTeam.includes(id));team.removed=currentTeam.filter(id=>!team.ids.includes(id));team.delta=baseline?.available?team.score-baseline.score:null;}
   return {teams,baseline,invalid,missingSlots:5-size,method:exact?'exhaustive-owned-combinations':'beam-and-swap',evaluated:reports.length,eligible:pool.length,
     note:'使用实际背包、自选预留及同一套三餐规划；产出为日均期望，后两餐不预测技能扩锅，实际用餐前需核对食材。'+(exact?'':'较大盒子使用候选搜索与换人优化。')};

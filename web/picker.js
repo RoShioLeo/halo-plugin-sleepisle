@@ -3,10 +3,18 @@ const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&
 const chevron='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
 const lockIcon='<svg class="field-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
 const check='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>';
+const recommended=item=>item.recommended?'<span class="recommended-tag">推荐</span>':'';
 const art=item=>item.stats?'':item.image?'<img src="'+escape(item.image)+'" alt="" width="80" height="80" loading="lazy" decoding="async">':'<span class="choice-placeholder" aria-hidden="true">'+(item.symbol||'+')+'</span>';
 export const specialtyBadge=({kind,label,icon})=>'<span class="specialty-tag" data-specialty="'+escape(kind)+'" aria-label="擅长'+escape(label)+'">'+(icon?'<img class="specialty-symbol" src="'+escape(icon)+'" alt="">':'')+'<span>'+escape(label)+'</span></span>';
 
 const metadata=item=>item.stats?'<span class="nature-stats">'+item.stats.map(x=>'<span class="nature-stat '+x.direction+'"><span>'+escape(x.label)+'</span>'+(x.direction==='neutral'?'':'<b aria-label="'+(x.direction==='up'?'提高':'降低')+'">'+(x.direction==='up'?'▲':'▼')+'</b>')+'</span>').join('')+'</span>':item.partnerMeta?'<small class="partner-choice-meta">'+escape(item.partnerMeta.level)+'</small>':item.hint?'<small>'+escape(item.hint)+'</small>':'';
+const skillGroups=[['树果数量',['Berry Finding']],['帮忙速度',['Helping Speed']],['帮手奖励',['Helping Bonus']],['食材几率',['Ingredient Finder']],['技能几率',['Skill Trigger']],['技能等级',['Skill Level Up']],['持有上限',['Inventory Up']],['活力回复',['Energy Recovery']],['睡眠 EXP',['Sleep EXP']],['研究 EXP',['Research EXP']],['梦之碎片',['Dream Shard']]];
+function skillMatrix(visible,selected){
+  const column=item=>item.id==='Inventory Up L'?'gold':item.tone||'';
+  const cell=({item,index},compact=true)=>'<button type="button" class="picker-option skill-option '+(item.tone||'')+'" data-pick-index="'+index+'" aria-label="'+escape('选择 '+item.name)+'" aria-pressed="'+(String(item.id)===String(selected))+'" title="'+escape(item.name+(item.hint?' · '+item.hint:''))+'"'+(item.disabled?' disabled':'')+'><strong>'+escape(compact?(item.id.match(/ [SML]$/)?.[0].trim()||'★'):item.name)+'</strong>'+(compact&&item.hint?'<small>'+escape(item.hint.replace(/^(速度|食材|技能|持有上限|主技能等级) /,''))+'</small>':'')+'</button>';
+  const clear=visible.find(x=>!x.item.id),rows=skillGroups.map(([name,prefixes])=>({name,items:visible.filter(({item})=>prefixes.some(prefix=>String(item.id).startsWith(prefix)))})).filter(row=>row.items.length);
+  return (clear?'<div class="skill-matrix-clear">'+cell(clear,false)+'</div>':'')+'<div class="skill-matrix-heading"><span>类型</span><b class="gold">金色</b><b class="blue">蓝色</b><b>普通</b></div>'+rows.map(row=>'<section class="skill-matrix-row" aria-label="'+escape(row.name)+'"><h3>'+escape(row.name)+'</h3>'+['gold','blue',''].map(tone=>{const entries=row.items.filter(({item})=>column(item)===tone).sort((a,b)=>'SML'.indexOf(a.item.symbol)-'SML'.indexOf(b.item.symbol));return '<div class="skill-matrix-cell">'+(entries.length?entries.map(entry=>cell(entry)).join(''):'<span class="skill-matrix-gap" aria-hidden="true">—</span>')+'</div>';}).join('')+'</section>').join('');
+}
 export class PicturePicker {
   constructor(enrich) {
     this.enrich=enrich;this.fields=new Map();this.active=null;
@@ -30,7 +38,7 @@ export class PicturePicker {
     if(options.hidden)return '<input type="hidden" data-choice-field="'+id+'" id="'+id+'" value="'+escape(value??'')+'">';
     const item=selected||{name:options.empty||'点这里选择',symbol:'+'};
     const badge=id==='species'&&item.specialty?specialtyBadge(item.specialty):'';
-    return '<div class="field choice-field" data-choice-field="'+id+'"><span class="field-label">'+escape(label)+(options.locked?lockIcon:'')+'</span><input type="hidden" id="'+id+'" value="'+escape(value??'')+'"><button type="button" class="picture-choice" data-picker="'+id+'" aria-haspopup="dialog" aria-label="'+escape(label+(options.locked?'（未解锁）':'')+'：'+item.name)+'">'+art(item)+'<span class="choice-copy"><strong>'+escape(item.name)+'</strong>'+metadata(item)+'</span>'+badge+chevron+'</button></div>';
+    return '<div class="field choice-field" data-choice-field="'+id+'"><span class="field-label">'+escape(label)+(options.locked?lockIcon:'')+'</span><input type="hidden" id="'+id+'" value="'+escape(value??'')+'"><button type="button" class="picture-choice" data-picker="'+id+'" aria-haspopup="dialog" aria-label="'+escape(label+(options.locked?'（未解锁）':'')+'：'+item.name)+'">'+art(item)+'<span class="choice-copy"><strong>'+escape(item.name)+recommended(item)+'</strong>'+metadata(item)+'</span>'+badge+chevron+'</button></div>';
   }
   replace(id,items,value) {
     const old=this.fields.get(id),node=document.querySelector('[data-choice-field="'+id+'"]');
@@ -48,9 +56,11 @@ export class PicturePicker {
     const q=normalizeName(document.getElementById('pickerSearch').value);
     const visible=this.choices.map((item,index)=>({item,index})).filter(({item})=>!q||normalizeName([item.name,item.id,item.key,item.hint,item.search,...(item.aliases||[])].join(' ')).includes(q));
     document.getElementById('pickerCount').textContent=visible.length+' 项';
+    const isSkills=/^sub\d$/.test(this.active);this.dialog.classList.toggle('skill-matrix-picker',isSkills);
+    if(isSkills){document.getElementById('pickerGrid').innerHTML=visible.length?skillMatrix(visible,this.selected):'<p class="picker-empty">没有找到匹配项，换个名称试试。</p>';return;}
     document.getElementById('pickerGrid').innerHTML=visible.length?visible.map(({item,index})=>{
       const selected=String(item.id)===String(this.selected),foods=item.foods||[];
-      return '<button type="button" class="picker-option '+(item.kind||'')+' '+(item.tone||'')+'" data-pick-index="'+index+'" aria-label="'+escape('选择 '+item.name)+'" aria-pressed="'+selected+'"'+(item.disabled?' disabled':'')+'>'+(selected?'<span class="picked-mark">'+check+'</span>':'')+art(item)+'<strong>'+escape(item.name)+'</strong>'+metadata(item)+(foods.length?'<span class="picker-foods">'+foods.map(x=>'<span><img src="'+escape(x.image)+'" alt="'+escape(x.name)+'" width="24" height="24"><b>'+x.quantity+'</b></span>').join('')+'</span>':'')+'</button>';
+      return '<button type="button" class="picker-option '+(item.kind||'')+' '+(item.tone||'')+'" data-pick-index="'+index+'" aria-label="'+escape('选择 '+item.name)+'" aria-pressed="'+selected+'"'+(item.disabled?' disabled':'')+'>'+(selected?'<span class="picked-mark">'+check+'</span>':'')+recommended(item)+art(item)+'<strong>'+escape(item.name)+'</strong>'+metadata(item)+(foods.length?'<span class="picker-foods">'+foods.map(x=>'<span><img src="'+escape(x.image)+'" alt="'+escape(x.name)+'" width="24" height="24"><b>'+x.quantity+'</b></span>').join('')+'</span>':'')+'</button>';
     }).join(''):'<p class="picker-empty">没有找到匹配项，换个名称试试。</p>';
   }
   choose(index) {

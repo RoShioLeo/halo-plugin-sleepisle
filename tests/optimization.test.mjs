@@ -118,6 +118,7 @@ test('small owned boxes match exhaustive team comparisons and applying ids prese
   const result=recommendTeams(catalog,{profiles,settings,currentTeam,type:'curry'});
   const exhaustive=profiles.map((_,i)=>evaluateTeam(catalog,profiles.filter((p,j)=>i!==j),settings,'curry').score);
   assert.equal(result.method,'exhaustive-owned-combinations');assert.equal(result.teams[0].score,Math.max(...exhaustive));
+  assert.equal(result.teams.length,3);
   for(const t of result.teams){assert.deepEqual(t.ids,t.members.map(m=>m.profile.id));if(t.ids.includes(currentTeam[0]))assert.equal(t.ids[0],currentTeam[0]);}
 });
 

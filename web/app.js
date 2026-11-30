@@ -189,21 +189,21 @@ function reservationForm() {
 function mealView() {
   if(!meal){
     const hasStock=Object.values(state.inventory).some(n=>n>0);
-    return '<div class="game-result-empty"><h2>本餐方案</h2>'+(hasStock?'<p class="muted">按当前背包配一餐</p>'+button('plan-meal','配一餐','primary'):'<button type="button" class="primary" data-import="inventory">更新背包</button>')+'</div>';
+    return '<div class="game-result-empty"><h2>本餐方案</h2>'+(hasStock?'<p class="muted">按当前背包配一餐</p>'+'<button type="button" class="primary" data-picker="mealRecipe">选择料理</button>':'<button type="button" class="primary" data-import="inventory">更新背包</button>')+'</div>';
   }
   const level=catalog.recipes.has(meal.recipe.id)?'<label class="current-recipe-level" for="currentRecipeLevel"><span>菜谱等级</span>'+countInput('currentRecipeLevel','当前菜谱等级',state.settings.recipeLevels[meal.recipe.id]||1,1,70,'inputmode="numeric"')+'</label>':'';
   const plan=state.mealPlanning,at=plan?.forecastAt,time=plan?.slot?mealWindow(plan.slot).label:'';
   const timing=time?'<span class="meal-time">'+e(time)+(at?' <time datetime="'+e(at)+'">'+e(new Date(at).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false}))+'</time>':'')+'</span>':'';
   const heading='<div class="result-title"><div><div class="meal-title-line"><h2>'+(meal.cooked?'已做这餐':at?'下一餐方案':'本餐方案')+'</h2>'+timing+'</div><p class="recipe-name">'+e(meal.recipe.name)+'</p></div>'+image(meal.recipe.image,meal.recipe.name)+'</div>'+level;
-  if(meal.cooked)return heading+'<div class="metrics"><div class="metric"><strong>'+fmt(meal.strength)+'</strong><span>做饭时预计收益</span></div><div class="metric"><strong>'+meal.usedQuantity+' / '+meal.capacity.total+'</strong><span>使用容量</span></div></div><div class="cooked-ingredients">'+Object.entries(meal.used).filter(([,n])=>n>0).map(([id,n])=>'<span class="stock-chip">'+image(catalog.ingredients.get(id).image,'','')+'<b>×'+n+'</b></span>').join('')+'</div><div class="actions"><button type="button" class="primary" data-import="inventory">更新背包，配下一餐</button></div>';
+  if(meal.cooked)return heading+'<div class="metrics"><div class="metric"><strong>'+fmt(meal.strength)+'</strong><span>做饭时预计收益</span></div><div class="metric"><strong>'+meal.usedQuantity+' / '+meal.capacity.total+'</strong><span>使用容量</span></div></div><div class="cooked-ingredients">'+Object.entries(meal.used).filter(([,n])=>n>0).map(([id,n])=>'<span class="stock-chip">'+image(catalog.ingredients.get(id).image,'','')+'<b>×'+n+'</b></span>').join('')+'</div>';
   if(!meal.ok){
     const wait=waitForIngredients(meal.used,state.inventory,currentForecast(catalog,state));
     return heading+notice(meal.issues,true)+(Object.keys(wait.missing).length?'<p class="metadata">'+(wait.hours==null?'缺料暂无队伍供给':'按本周队伍约 '+wait.hours+' 小时补齐')+'</p>':'')+'<div class="actions">'+button('adjust-meal','调整用料')+'<button type="button" data-import="inventory">更新背包</button></div>';
   }
-  const rows=ingredients().filter(x=>(meal.used[x.id]||0)>0||(meal.reserve.protected[x.id]||0)>0);
+  const rows=ingredients().filter(x=>(meal.used[x.id]||0)>0);
   return heading+
     '<div class="metrics"><div class="metric"><strong>'+fmt(meal.strength)+'</strong><span>预计普通收益</span></div><div class="metric"><strong>'+meal.usedQuantity+' / '+meal.capacity.total+'</strong><span>使用容量</span></div><div class="metric"><strong>'+fmt(meal.extraEnergy)+'</strong><span>追加食材基础能量</span></div></div>'+
-    '<div class="table-wrap"><table><thead><tr><th>食材</th><th>主料</th><th>追加</th><th>剩余</th><th>保护</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+foodName(x.id)+'</td><td>'+(meal.base[x.id]||0)+'</td><td>'+(meal.extra[x.id]||0)+'</td><td>'+(meal.remaining[x.id]||0)+'</td><td>'+(meal.reserve.protected[x.id]||0)+'</td></tr>').join('')+'</tbody></table></div>'+
+    '<div class="table-wrap"><table><thead><tr><th>食材</th><th>主料</th><th>追加</th><th>剩余</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+foodName(x.id)+'</td><td>'+(meal.base[x.id]||0)+'</td><td>'+(meal.extra[x.id]||0)+'</td><td>'+(meal.remaining[x.id]||0)+'</td></tr>').join('')+'</tbody></table></div>'+
     notice(Object.entries(meal.reserve.missing).map(([id,n])=>catalog.ingredients.get(id).name+'的预留目标还缺 '+n))+
     '<div class="actions">'+(meal.projected?'<button type="button" class="primary" data-import="inventory">更新背包</button>':button('confirm-meal','已按此做饭','primary'))+button('adjust-meal','调整用料','quiet')+'</div>';
 }
@@ -248,21 +248,7 @@ async function restoreSavedPlanning(){
 }
 function renderTeam(slide=false){$('content').innerHTML=gameViews.team(teamView());syncSegment('.recommend-modes',slide);formDraft.remember();}
 function teamView() {
-  if(!teamResult)return '<div class="game-result-empty team-start">'+button('recommend','推荐队伍','primary')+'</div>';
-  let html=notice(teamResult.missingSlots?['完整参选个体不足五只，还差 '+teamResult.missingSlots+' 只']:[]);
-  if(teamResult.invalid?.length)html+=notice(teamResult.invalid.map(x=>x.name+'未参与：'+x.missing.join('、')));
-  if(!teamResult.teams.length)return html+'<p class="empty">还没有可推荐的完整个体。</p>';
-  const mode=state.settings.teamMode,objective=mode==='berries'?'树果能量':mode==='ingredients'?'食材基础能量':'总能量';html+='<p class="metadata">'+objective+' / 日 '+help(teamResult.note)+'</p>';
-  if(teamResult.baseline?.available)html+='<p>当前队伍：<strong>'+fmt(teamResult.baseline.score)+'</strong> / 日</p>';
-  else if(teamResult.baseline)html+=notice(['当前队伍资料不完整，暂不计算换人收益']);
-  return html+teamResult.teams.map((team,i)=>'<article class="team-result"><div class="result-title"><h2>'+(i===0?'推荐队伍':'备选 '+i)+'</h2><div class="score">'+fmt(team.score)+'</div></div>'+
-    '<p class="muted metadata">日均估算：树果 '+fmt(team.berryEnergy)+' · 主技能直接能量 '+fmt(team.skillEnergy)+' · 料理 '+fmt(team.cookingEnergy)+'</p>'+
-    '<div class="team-members">'+team.members.map((m,index)=>'<div class="member">'+monImage(m.profile,'')+'<span>'+e(profileName(m.profile))+'</span><small>'+(index===0?'队长 · ':'')+'Lv.'+m.profile.level+'</small></div>').join('')+'</div>'+
-    '<p>换上：'+e(team.added.map(id=>profileName(state.profiles.find(p=>p.id===id))).join('、')||'无需换人')+'；换下：'+e(team.removed.map(id=>profileName(state.profiles.find(p=>p.id===id))).join('、')||'无')+'</p>'+
-    (team.delta!==null?'<p>相对当前队伍：'+(team.delta>=0?'+':'')+fmt(team.delta)+' 能量 / 日</p>':'')+
-    '<p class="recipe-name">料理参考：'+e(team.cooking.meals.map(x=>x.name).join('；'))+'</p>'+
-    '<div class="table-wrap"><table><thead><tr><th>食材</th><th>普通帮忙预计 / 日</th></tr></thead><tbody>'+Object.entries(team.ingredients).filter(([,n])=>n>0).map(([id,n])=>'<tr><td>'+foodName(id)+'</td><td>'+fmt(n,1)+'</td></tr>').join('')+'</tbody></table></div>'+
-    notice(team.warnings)+button('use-recommended','设为当前队伍',i===0?'primary':'','data-index="'+i+'"')+'</article>').join('');
+  return gameViews.teamResults(teamResult);
 }
 function renderBox(){$('content').innerHTML=gameViews.box();formDraft.remember();}
 function renderShared(){
@@ -412,9 +398,6 @@ async function action(name,target) {
   else if(name==='clear-reserves'){
     await mutate(s=>{s.minimum={};s.plans=[];});refreshReservePlans();document.querySelectorAll('[data-minimum]').forEach(field=>field.value='0');
     for(const saved of dialogSnapshots.get($('reserveDialog'))||[])if(saved.el.matches('[data-minimum]'))saved.value='0';
-  }
-  else if(name==='plan-meal'){
-    foodDraft.currentPlanId='';await recommendMeal();renderFood();animateReveal($('mealResult'));status('');
   }
   else if(name==='prepare-next-meal'){
     const next=nextMealPreparation(new Date(),state.settings.mealHours);foodDraft.hours=next.hours;foodDraft.forecastAt=next.at;renderFood();
