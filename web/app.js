@@ -13,7 +13,7 @@ import { normalizeBag, normalizePokemon, confirmedBagItems,normalizeRecipeLevels
 import { PicturePicker } from './picker.js';
 import { FormDraft,canRefreshView } from './form-draft.js';
 import { ArchiveSync } from './archive-sync.js';
-import { createGameViews } from './game-view.js';
+import { createGameViews,subskillTone } from './game-view.js';
 import { createWeekViews } from './week-view.js';
 import { EventCalendarView } from './calendar-view.js';
 import { CalendarAdmin } from './calendar-admin.js';
@@ -477,12 +477,16 @@ function recognitionView() {
         });
       }catch(error){reportFailure(error);}
     };
-    $('discardRecognition').onclick=()=>{recognition=null;recognitionView();};
+    $('discardRecognition').onclick=()=>{recognition=null;recognitionView();updateRecognizeButton();};
   }
 }
 function updateCaptureHelp(){
   const detail={inventory:'上传食材包包页，可用多张补全；识别后的数量先核对再导入。',recipes:'上传菜谱列表或详情页，识别菜名和 Lv. 等级；可用多张补全。',pokemon:'同一只宝可梦可分多张截图，覆盖名称、食材、性格和副技能。'}[val('captureKind')];
   $('captureHelp').innerHTML='<span>最多 6 张 · PNG / JPEG</span>'+help(detail+' 单张最多 5 MiB，合计最多 10 MiB。','截图要求');
+}
+function updateRecognizeButton(){
+  $('recognize').disabled=!aiStatus.canRecognize||!files.length||busy;
+  $('recognize').textContent=busy?'识别中…':recognition?'重新识别':'开始识别';
 }
 function openCapture(kind){
   if(busy||actionPending)return;
@@ -492,7 +496,7 @@ function openCapture(kind){
     $('captureFiles').value='';$('imagePreviews').innerHTML='';$('captureOriginal').hidden=true;$('captureReviewLayout').classList.remove('has-original');recognitionView();
   }
   $('captureKind').value=kind;$('captureTitle').textContent={inventory:'更新食材背包',pokemon:'导入宝可梦',recipes:'导入菜谱等级'}[kind];
-  $('manualInventory').hidden=kind!=='inventory';$('recognize').disabled=!aiStatus.canRecognize||!files.length;
+  $('manualInventory').hidden=kind!=='inventory';updateRecognizeButton();
   updateCaptureHelp();document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());openGameDialog('captureDialog');
 }
 function showVisionStatus(label,href='',action=''){
@@ -510,12 +514,12 @@ async function loadAiStatus() {
     else if(!aiStatus.configured||!aiStatus.enabled)showVisionStatus('视觉识别未启用',aiStatus.administrator?'/console/plugins/lemonslice-sleepisle':'',aiStatus.administrator?'配置服务':'');
     else showVisionStatus('视觉识别暂未开放');
   } catch {showVisionStatus('视觉服务连接失败');}
-  $('recognize').disabled=!aiStatus.canRecognize||!files.length||busy;
+  updateRecognizeButton();
 }
 async function recognize() {
   if(!files.length||!aiStatus.canRecognize)return;
   const captureKind=$('captureKind').value;
-  busy=true;$('recognize').disabled=true;status('视觉 AI 正在读取截图…',false,'info');
+  busy=true;updateRecognizeButton();status('视觉 AI 正在读取截图…',false,'info');
   try {
     const images=await Promise.all(files.map(file=>new Promise((resolve,reject)=>{
       const reader=new FileReader();reader.onload=()=>resolve({dataUrl:reader.result});reader.onerror=reject;reader.readAsDataURL(file);
@@ -528,7 +532,7 @@ async function recognize() {
     if(recognition.kind==='pokemon'){draft=recognition.profile;profileBaseline=null;judged=false;page='judge';render();$('captureDialog').close();}
     recognitionView();status(recognition.kind==='pokemon'?'识别完成，核对后保存':'识别完成，核对后导入');
   }catch(error){status(error.message||'截图识别失败，请重试',true);}
-  finally{busy=false;$('recognize').disabled=!aiStatus.canRecognize||!files.length;}
+  finally{busy=false;updateRecognizeButton();}
 }
 
 function readProfileForSpecies(){return readProfile(draft.speciesId);}
@@ -563,7 +567,7 @@ function enrichChoices(field,items) {
     else if(catalog.berries.has(key)){const berry=catalog.berries.get(key);item.image=berry.image;item.aliases=berry.aliases||[];item.kind='berry-option';item.disabled=Array.from({length:3},(_,i)=>'weekFavorite'+i).some(id=>id!==field&&val(id)===key);}
     else if(field==='weekIslandId'){const island=islandById(key);item.image=island?.image;item.hint=(state.islands[key]?.areaBonus||0)+'%';item.kind='island-option';}
     else if(field==='nature'&&catalog.natures.has(key)){const n=catalog.natures.get(key);item.hint='';item.stats=n.up===n.down?[{label:'能力无变化',direction:'neutral'}]:[{label:labels[n.up]||n.up,direction:'up'},{label:labels[n.down]||n.down,direction:'down'}];item.kind='nature-option';}
-    else if(/^sub\d/.test(field)&&catalog.subskills.has(key)){const sub=catalog.subskills.get(key);item.symbol=key.match(/ [SML]$/)?.[0]?.trim()||'✦';item.kind='skill-option';item.tone=key.includes('Bonus')||key==='Berry Finding S'?'gold':key.endsWith('M')||key.endsWith('L')?'blue':'';
+    else if(/^sub\d/.test(field)&&catalog.subskills.has(key)){const sub=catalog.subskills.get(key);item.symbol=key.match(/ [SML]$/)?.[0]?.trim()||'✦';item.kind='skill-option';item.tone=subskillTone(key);
       item.disabled=UNLOCKS.some((_,i)=>'sub'+i!==field&&val('sub'+i)===key);const fx=sub.effects;item.hint=fx.speed?'速度 +'+Math.round(fx.speed*100)+'%':fx.ingredient?'食材 +'+Math.round(fx.ingredient*100)+'%':fx.skill?'技能 +'+Math.round(fx.skill*100)+'%':fx.carry?'持有上限 +'+fx.carry:fx.berries?'每次多 1 颗树果':fx.helpingBonus?'全队帮忙加速':fx.skillLevel?'主技能等级 +'+fx.skillLevel:'';}
     else if(['dishType','teamType','weekDishType'].includes(field)){item.image=mixedRecipe(key).image;item.kind='dish-option';}
     else if(field==='ribbon'){item.image=Number(key)?'img/misc/ribbon'+key+'.png':null;item.symbol='—';item.kind='ribbon-option';}
@@ -730,6 +734,7 @@ async function boot() {
       }
     }catch(error){reportFailure(error);}
   });
+  $('chooseCapture').onclick=()=>$('captureFiles').click();
   $('captureFiles').onchange=()=>{
     files=[...$('captureFiles').files];recognition=null;recognitionView();
     $('captureSourceDialog').close();
@@ -743,8 +748,7 @@ async function boot() {
     }
     $('captureOriginal').hidden=!files.length;$('captureReviewLayout').classList.toggle('has-original',Boolean(files.length));
     if(files.length)selectCaptureSource(0);
-    $('recognize').disabled=!aiStatus.canRecognize||!files.length||busy;
-    if(files.length&&aiStatus.canRecognize&&!actionPending)perform(recognize).catch(error=>reportFailure(error));
+    updateRecognizeButton();
   };
   $('enlargeCapture').onclick=openCaptureSource;
   $('captureSourceImage').onload=sizeCaptureSource;

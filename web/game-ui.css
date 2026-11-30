@@ -208,6 +208,10 @@
 
 /* Color separates layered surfaces; same-tone fields and highlighted states keep their frames. */
 button,.file-button{border-color:transparent;background:var(--surface)}
+.capture-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.capture-actions>.primary{background:var(--primary);color:var(--primary-ink)}
+.capture-actions>.primary:hover:not(:disabled){background:var(--primary-hover)}
+.capture-actions>.primary:disabled{background:var(--surface);color:var(--muted);opacity:1}
 .quiet,.number-stepper button{background:transparent}
 .tabs,
 .main-skill-card,
