@@ -3,6 +3,7 @@ import { DEFAULT_BASE_POT } from './food.js';
 import { mealWindow } from './meal-planner.js';
 import { getRecipe } from './food.js';
 import { materializeSingleMeal,sameCounts } from './single-meal.js';
+import { mergeProfileEdits } from './profile-edits.js';
 import { ISLANDS,islandById,rememberIsland,weekKey } from './week.js';
 export const STORAGE_KEY='lemonslice-sleepisle-v1';
 export function initialState() {
@@ -135,6 +136,7 @@ export function canUndoMeal(s){
   try{const after=JSON.parse(last.after),current=JSON.parse(mealRelevant(s));for(const key of ['completedMeal','mealPlanning'])if(!Object.hasOwn(after,key))delete current[key];return JSON.stringify(after)===JSON.stringify(current);}catch{return false;}
 }
 export function revisionConflict(){return Object.assign(new Error('存档已更新'),{status:409,code:'revision-conflict'});}
+export function archiveChanged(message='已同步最新方案，请核对后继续'){return Object.assign(new Error(message),{code:'archive-changed'});}
 export class Store {
   constructor(catalog,storage,key=STORAGE_KEY){this.catalog=catalog;this.storage=storage;this.key=key;}
   load() {
@@ -161,12 +163,14 @@ export class Store {
     };
     return globalThis.window && globalThis.navigator?.locks ? navigator.locks.request(this.key,run) : run();
   }
-  saveProfile(expected,profile) {
+  saveProfile(expected,profile,baseline=this.load().profiles.find(p=>p.id===profile.id)) {
+    const normalized=this.catalog.profile(profile);
+    if(!normalized.id)normalized.id=uuid();
     return this.mutate(expected,s=>{
-      const normalized=this.catalog.profile(profile);
-      if(!normalized.id)normalized.id=uuid();
       const index=s.profiles.findIndex(x=>x.id===normalized.id);
-      if(index>=0)s.profiles[index]=normalized;else s.profiles.push(normalized);
+      if(index>=0)s.profiles[index]=mergeProfileEdits(baseline,normalized,s.profiles[index]);
+      else if(baseline)throw archiveChanged('这只宝可梦已在另一端移出，当前编辑仍保留');
+      else s.profiles.push(structuredClone(normalized));
     });
   }
   applyInventory(expected,items,importId=uuid()) {
@@ -197,10 +201,11 @@ export class Store {
       if(meal?.projected)throw new Error('备料预测不能扣减实际库存，请更新背包后按实际库存计算');
       if(!meal.ok)throw new Error('本餐方案不可执行');
       const single=s.mealPlanning?.kind==='single';
+      if(meal.planId&&(!single||meal.planId!==s.mealPlanning.id))throw archiveChanged();
       if(single){
+        if(s.mealPlanning.status==='cooked')return false;
         const current=materializeSingleMeal(this.catalog,s);
-        if(s.mealPlanning.status==='cooked')throw new Error('这份方案已记录做饭');
-        if(!current?.ok||meal.planId!==current.planId||meal.recipe.id!==current.recipe.id||!sameCounts(meal.used,current.used))throw new Error('背包或方案已更新，请核对用量');
+        if(!current?.ok||meal.planId!==current.planId||meal.recipe.id!==current.recipe.id||!sameCounts(meal.used,current.used))throw archiveChanged('背包或方案已同步，请核对用量');
         meal=current;
       }
       const slot=single?s.mealPlanning.slot:mealWindow(now).key;
@@ -217,10 +222,11 @@ export class Store {
       s.meals.push({id:uuid(),time:new Date(now).toISOString(),recipe:meal.recipe.name,used:meal.used,before,after:mealRelevant(s)});
     });
   }
-  undoMeal(expected) {
+  undoMeal(expected,receiptId=this.load().meals.at(-1)?.id) {
     return this.mutate(expected,s=>{
       const last=s.meals.at(-1);
-      if(!last)throw new Error('没有可撤销的做饭记录');
+      if(!last)return false;
+      if(last.id!==receiptId)throw archiveChanged('做饭记录已更新，当前记录未撤销');
       const current=JSON.parse(mealRelevant(s));let after;
       try{after=JSON.parse(last.after);}catch{throw new Error('上次做饭记录无法读取');}
       if(!Object.hasOwn(after,'completedMeal'))delete current.completedMeal;

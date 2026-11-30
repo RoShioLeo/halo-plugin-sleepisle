@@ -52,7 +52,7 @@ test('cooking is idempotent, freezes the cooked summary, and undo preserves a ne
   const state=setup({recipeId:'FANCY_APPLE_CURRY'});state.settings.skillBonus=7;
   const store=savedStore(state),original=materializeSingleMeal(catalog,state);
   const cooked=await store.confirmMeal(0,original,morning);assert.ok(canUndoMeal(cooked));assert.equal(cooked.settings.skillBonus,0);
-  await assert.rejects(()=>store.confirmMeal(cooked.revision,original,morning),/已记录/);
+  const repeated=await store.confirmMeal(cooked.revision,original,morning);assert.deepEqual(repeated,cooked);
   const upgraded=await store.mutate(cooked.revision,s=>s.settings.recipeLevels.FANCY_APPLE_CURRY=41);
   const summary=materializeSingleMeal(catalog,upgraded);assert.equal(summary.strength,original.strength);assert.equal(summary.recipeLevel,original.recipeLevel);assert.ok(canUndoMeal(upgraded));
   const undone=await store.undoMeal(upgraded.revision);assert.deepEqual(undone.inventory,state.inventory);assert.deepEqual(undone.mealPlanning,state.mealPlanning);assert.equal(undone.settings.recipeLevels.FANCY_APPLE_CURRY,41);

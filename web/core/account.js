@@ -1,4 +1,4 @@
-import { Store,validateState,initialState,invalidateMealPlanning,revisionConflict } from './storage.js';
+import { Store,validateState,initialState,invalidateMealPlanning } from './storage.js';
 
 async function json(response) {
   let value;try{value=await response.json();}catch{throw new Error('账号存档服务未返回有效资料，请保留当前页面并稍后重试');}
@@ -16,23 +16,37 @@ export class AccountTransport {
 }
 export class AccountStore extends Store {
   constructor(catalog,transport,view){
-    super(catalog,null);this.transport=transport;this.key=null;this.accountId=view.accountId;this.accountName=view.accountName;this.hydrate(view);
+    super(catalog,null);this.transport=transport;this.key=null;this.accountId=view.accountId;this.accountName=view.accountName;this.pending=Promise.resolve();this.hydrate(view);
   }
   hydrate(view){
-    if(view.accountId!==this.accountId)throw new Error('登录账号已变化，请重新载入页面');
+    if(view.accountId!==this.accountId)throw Object.assign(new Error('登录账号已变化，请重新载入页面'),{code:'account-changed'});
     const value=view.state?validateState(this.catalog,view.state):initialState();
     value.meals=Array.isArray(view.state?.meals)?view.state.meals.slice(-20):[];
     if(view.state&&value.revision!==view.revision)throw new Error('账号存档版本不一致，请重新载入');
     value.revision=view.revision;this.value=value;this.exists=Boolean(view.state);
   }
   load(){return structuredClone(this.value);}
-  async refresh(){this.hydrate(await this.transport.read());return this.load();}
-  async mutate(expected,action){
-    if(expected!==this.value.revision)throw revisionConflict();
-    const next=this.load();if(action(next)===false)return this.load();
-    invalidateMealPlanning(this.value,next);
-    const checked=validateState(this.catalog,next);checked.meals=next.meals.slice(-20);
-    // Only commit the local cache after the private server document was saved successfully.
-    const view=await this.transport.write(this.accountId,expected,checked);this.hydrate(view);return this.load();
+  enqueue(work){
+    const result=this.pending.then(work);this.pending=result.catch(()=>{});return result;
+  }
+  async readLatest(){this.hydrate(await this.transport.read());return this.load();}
+  refresh(){return this.enqueue(()=>this.readLatest());}
+  mutate(expected,action){
+    return this.enqueue(async()=>{
+      for(let attempt=0;attempt<4;attempt++){
+        const before=this.load(),next=structuredClone(before);
+        if(action(next)===false)return before;
+        invalidateMealPlanning(before,next);
+        const checked=validateState(this.catalog,next);checked.meals=next.meals.slice(-20);
+        try{
+          // Every retry reruns the operation against current data, including cooking guards.
+          const view=await this.transport.write(this.accountId,before.revision,checked);this.hydrate(view);return this.load();
+        }catch(error){
+          if(error.status!==409)throw error;
+          await this.readLatest();
+          if(attempt===3)throw Object.assign(new Error('最新资料已同步，保存暂未完成，请再试一次'),{code:'archive-busy'});
+        }
+      }
+    });
   }
 }
