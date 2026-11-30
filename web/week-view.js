@@ -35,8 +35,7 @@ export function createWeekViews(ctx){
   function supply(hours=0){
     const {catalog,state}=ctx.read(),forecast=currentForecast(catalog,state);
     if(!forecast.available)return '<div class="team-supply"><div class="section-caption"><h3>本周队伍</h3><button type="button" class="quiet" data-page="team">设置队伍</button></div><span class="metadata">'+e(forecast.missing?.[0]||'队伍资料未完整')+'</span></div>';
-    const total=Object.values(forecast.ingredients).reduce((sum,n)=>sum+n,0);
-    return '<div class="team-supply"><div class="section-caption"><h3>本周队伍 '+help('按普通帮忙估算，已结合本周队伍、缎带、收取间隔与营地条件。随机技能食材不计入；每餐前的实际产出会波动。')+'</h3><span>'+ctx.fmt(total,1)+' / 日</span></div><div class="supply-members">'+state.currentTeam.map(id=>state.profiles.find(x=>x.id===id)).filter(Boolean).map(p=>monImage(p,'')).join('')+'</div><div class="supply-foods">'+Object.entries(forecast.ingredients).map(([id,n])=>'<span title="'+e(catalog.ingredients.get(id).name)+'">'+image(catalog.ingredients.get(id).image,'','')+'<span><b>'+ctx.fmt(n,1)+'</b><small>/ 日'+(hours>0?' · '+hours+'h +'+Math.floor(n*hours/24):'')+'</small></span></span>').join('')+'</div></div>';
+    return '<div class="team-supply"><div class="section-caption"><h3>本周队伍 '+help('按当前队伍的平均产出估算，实际收取会有波动。')+'</h3><span>每小时</span></div><div class="supply-members">'+state.currentTeam.map(id=>state.profiles.find(x=>x.id===id)).filter(Boolean).map(p=>monImage(p,'')).join('')+'</div><div class="supply-foods">'+Object.entries(forecast.ingredients).map(([id,n])=>'<span title="'+e(catalog.ingredients.get(id).name)+'">'+image(catalog.ingredients.get(id).image,'','')+'<span><b>'+ctx.fmt(n/24,n/24<.1?2:1)+'</b>'+(hours>0?'<small>预计 +'+Math.floor(n*hours/24)+'</small>':'')+'</span></span>').join('')+'</div></div>';
   }
   return {summary,dialogs,page,berryFields,primaryFields,supply};
 }

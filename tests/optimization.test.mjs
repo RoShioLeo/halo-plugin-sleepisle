@@ -101,7 +101,6 @@ test('only the actual first meal can be committed; future plans do not write or 
   const result=planMeals(c,{inventory:state.inventory,supply:{milk:4},recipeId:'APPLE',settings:state.settings,times:[{hours:0},{hours:6},{hours:12}]});
   await assert.rejects(()=>store.confirmMeal(state.revision,result.meals[1]),/预测/);
   state=await store.confirmMeal(state.revision,result.first);assert.equal(state.inventory.apple,2);assert.equal(state.inventory.milk||0,0);
-  state=await store.undoMeal(state.revision);assert.deepEqual(state.inventory,{apple:3});
 });
 
 test('team cooking uses identical stock, reservations, timing and capacity, with the island bonus applied once',()=>{

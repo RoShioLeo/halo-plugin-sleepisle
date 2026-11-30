@@ -103,7 +103,7 @@ public final class PublicRoutes {
         }));
     }
     private Mono<ServerResponse> file(String name) {
-        boolean allowed=Set.of("index.html","app.js","picker.js","form-draft.js","archive-sync.js","game-view.js","week-view.js","calendar-view.js","calendar-admin.js","styles.css","game-ui.css","design-tokens.css","appearance.js","team-worker.js","planning-worker.js","data/catalog.json","data/game-details.json","data/extra-assets.json","data/example.json","data/assets.json","img/sleepisle.svg","img/sleepisle-small.svg","img/sunday.svg","LICENSE","NOTICE.txt").contains(name)
+        boolean allowed=Set.of("index.html","app.js","picker.js","form-draft.js","archive-sync.js","game-view.js","week-view.js","calendar-view.js","calendar-admin.js","styles.css","game-ui.css","design-tokens.css","appearance.js","team-worker.js","planning-worker.js","data/catalog.json","data/game-details.json","data/extra-assets.json","data/example.json","data/assets.json","img/sleepisle.svg","img/sleepisle-dark.svg","img/sleepisle-small.svg","img/sleepisle-small-dark.svg","img/sunday.svg","LICENSE","NOTICE.txt").contains(name)
             ||name.matches("core/[a-z-]+\\.js")
             ||name.matches("img/(pokemon|ingredient|berries|recipe|mainskill|type|misc|island)/[a-zA-Z0-9_-]+\\.png");
         if(!allowed||name.contains(".."))return ServerResponse.notFound().build();

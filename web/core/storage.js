@@ -4,6 +4,7 @@ import { mealWindow } from './meal-planner.js';
 import { getRecipe } from './food.js';
 import { materializeSingleMeal,sameCounts } from './single-meal.js';
 import { mergeProfileEdits } from './profile-edits.js';
+import { preparationHours,rebasePreparation } from './preparation.js';
 import { ISLANDS,islandById,rememberIsland,weekKey } from './week.js';
 export const STORAGE_KEY='lemonslice-sleepisle-v1';
 export function initialState() {
@@ -29,9 +30,11 @@ function validatePlanning(catalog,plan) {
     const capacity=integer(plan.capacity,1,5000,'已保存锅容量');
     if(Object.values(used).reduce((a,n)=>a+n,0)>capacity&&plan.status==='cooked')throw new Error('已做料理用料超出容量');
     const slot=mealSlot(plan.slot);if(!slot)throw new Error('已保存餐次无效');
+    const forecastAt=mealSlot(plan.forecastAt);
+    if(forecastAt&&(Date.parse(forecastAt)<Date.parse(plan.createdAt)||Date.parse(forecastAt)-Date.parse(plan.createdAt)>168*3600000))throw new Error('备餐时间无效');
     return {kind:'single',id:plan.id,createdAt:plan.createdAt,slot,recipeId:recipe.id,
-      currentPlanId:plan.currentPlanId||null,avoidOtherRecipes:plan.avoidOtherRecipes,hours:integer(plan.hours,0,168,'备料时间'),status:plan.status,used,
-      recipeLevel:integer(plan.recipeLevel,1,70,'菜谱等级'),capacity,strength:integer(plan.strength,0,Number.MAX_SAFE_INTEGER,'料理收益')};
+      currentPlanId:plan.currentPlanId||null,avoidOtherRecipes:plan.avoidOtherRecipes,hours:preparationHours(plan.hours),status:plan.status,used,
+      recipeLevel:integer(plan.recipeLevel,1,70,'菜谱等级'),capacity,strength:integer(plan.strength,0,Number.MAX_SAFE_INTEGER,'料理收益'),...(forecastAt?{forecastAt}:{})};
   }
   if(plan.kind!=null)throw new Error('已保存规划类型无效');
   if(plan.recipeId!=='auto'&&!catalog.recipes.has(plan.recipeId)&&!['mixed-curry','mixed-salad','mixed-dessert'].includes(plan.recipeId))throw new Error('已保存规划的料理无效');
@@ -54,6 +57,7 @@ export function planningContext(s) {
 export function invalidateMealPlanning(before,next) {
   if(next.mealPlanning?.kind==='single'){
     const plan=next.mealPlanning;
+    if(!sameCounts(before.inventory,next.inventory))rebasePreparation(next);
     if(plan.currentPlanId&&!next.plans.some(p=>p.id===plan.currentPlanId))plan.currentPlanId=null;
     if(plan.status==='planned'&&before.dishType!==next.dishType)next.mealPlanning=null;
     return;
@@ -130,11 +134,6 @@ export function validateState(catalog,input) {
   return next;
 }
 const uuid=()=>globalThis.crypto.randomUUID();
-const mealRelevant=s=>JSON.stringify({inventory:s.inventory,plans:s.plans,actualPot:s.settings.actualPot,skillBonus:s.settings.skillBonus,completedMeal:s.completedMeal,mealPlanning:s.mealPlanning?.kind==='single'?s.mealPlanning:null});
-export function canUndoMeal(s){
-  const last=s.meals.at(-1);if(!last)return false;
-  try{const after=JSON.parse(last.after),current=JSON.parse(mealRelevant(s));for(const key of ['completedMeal','mealPlanning'])if(!Object.hasOwn(after,key))delete current[key];return JSON.stringify(after)===JSON.stringify(current);}catch{return false;}
-}
 export function revisionConflict(){return Object.assign(new Error('存档已更新'),{status:409,code:'revision-conflict'});}
 export function archiveChanged(message='已同步最新方案，请核对后继续'){return Object.assign(new Error(message),{code:'archive-changed'});}
 export class Store {
@@ -180,6 +179,7 @@ export class Store {
         if(!this.catalog.ingredients.has(item.id))throw new Error('请先确认所有食材名称');
         s.inventory[item.id]=integer(item.quantity,0,9999,'食材数量');
       }
+      rebasePreparation(s);
       s.appliedImports.push(importId);
     });
   }
@@ -198,7 +198,7 @@ export class Store {
   }
   confirmMeal(expected,meal,now=new Date()) {
     return this.mutate(expected,s=>{
-      if(meal?.projected)throw new Error('备料预测不能扣减实际库存，请更新背包后按实际库存计算');
+      if(meal?.projected)throw new Error('备料预测不能扣减实际库存，请先更新背包并核对用量');
       if(!meal.ok)throw new Error('本餐方案不可执行');
       const single=s.mealPlanning?.kind==='single';
       if(meal.planId&&(!single||meal.planId!==s.mealPlanning.id))throw archiveChanged();
@@ -212,30 +212,13 @@ export class Store {
       if(!single&&meal.time?.slot&&meal.time.slot!==slot)throw new Error('方案所属餐次已过，请重新规划');
       if(!single&&s.completedMeal===slot)throw new Error('本餐已标记做过，请从下一餐规划');
       for(const [id,n]of Object.entries(meal.used))if((s.inventory[id]||0)<n)throw new Error('库存已变化，请重新计算');
-      const before={inventory:structuredClone(s.inventory),plans:structuredClone(s.plans),actualPot:s.settings.actualPot,skillBonus:s.settings.skillBonus,completedMeal:s.completedMeal,mealPlanning:structuredClone(s.mealPlanning)};
       for(const [id,n]of Object.entries(meal.used))s.inventory[id]=(s.inventory[id]||0)-n;
       if(meal.currentPlanId) s.plans=s.plans.flatMap(x=>x.id===meal.currentPlanId?(x.servings>1?[{...x,servings:x.servings-1}]:[]):[x]);
       s.settings.skillBonus=0;s.settings.actualPot=null;
       s.completedMeal=slot;
       if(single)Object.assign(s.mealPlanning,{status:'cooked',recipeLevel:meal.recipeLevel,capacity:meal.capacity.total,strength:meal.strength,
         currentPlanId:s.plans.some(p=>p.id===s.mealPlanning.currentPlanId)?s.mealPlanning.currentPlanId:null});
-      s.meals.push({id:uuid(),time:new Date(now).toISOString(),recipe:meal.recipe.name,used:meal.used,before,after:mealRelevant(s)});
-    });
-  }
-  undoMeal(expected,receiptId=this.load().meals.at(-1)?.id) {
-    return this.mutate(expected,s=>{
-      const last=s.meals.at(-1);
-      if(!last)return false;
-      if(last.id!==receiptId)throw archiveChanged('做饭记录已更新，当前记录未撤销');
-      const current=JSON.parse(mealRelevant(s));let after;
-      try{after=JSON.parse(last.after);}catch{throw new Error('上次做饭记录无法读取');}
-      if(!Object.hasOwn(after,'completedMeal'))delete current.completedMeal;
-      if(!Object.hasOwn(after,'mealPlanning'))delete current.mealPlanning;
-      if(JSON.stringify(after)!==JSON.stringify(current))throw new Error('库存、计划或扩容已修改，不能用旧记录覆盖新资料');
-      Object.assign(s,{inventory:last.before.inventory,plans:last.before.plans});
-      s.settings.actualPot=last.before.actualPot;s.settings.skillBonus=last.before.skillBonus;s.meals.pop();
-      s.completedMeal=last.before.completedMeal||null;
-      s.mealPlanning=last.before.mealPlanning||null;
+      s.meals.push({id:uuid(),time:new Date(now).toISOString(),recipe:meal.recipe.name,used:meal.used});
     });
   }
   importBackup(expected,input) {

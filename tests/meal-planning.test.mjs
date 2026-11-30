@@ -55,7 +55,7 @@ test('a saved plan restores the same choices and stays valid across unrelated ch
   assert.equal(state.mealPlanning,null);
 });
 
-test('expired or already completed plans cannot consume stock; undo restores the meal marker',async()=>{
+test('expired or already completed legacy plans cannot consume stock',async()=>{
   const store=new Store(catalog,new MemoryStorage());
   let state=await store.mutate(0,s=>{s.inventory={apple:50};s.settings.basePot=15;});
   const meal=planMeals(catalog,{inventory:state.inventory,settings:state.settings,times:mealSchedule(now())}).first;
@@ -65,7 +65,6 @@ test('expired or already completed plans cannot consume stock; undo restores the
   const stock=structuredClone(state.inventory);
   await assert.rejects(()=>store.confirmMeal(state.revision,meal,now()),/本餐已/);
   assert.deepEqual(store.load().inventory,stock);
-  state=await store.undoMeal(state.revision);assert.equal(state.completedMeal,null);assert.deepEqual(state.inventory,{apple:50});
 });
 
 test('invalid persisted schedule cannot be restored as an executable plan',()=>{
@@ -74,14 +73,4 @@ test('invalid persisted schedule cannot be restored as an executable plan',()=>{
   assert.throws(()=>validateState(catalog,state),/规划的时间/);
   state.mealPlanning=savedPlan();state.mealPlanning.times[0].slot='invalid';
   assert.throws(()=>validateState(catalog,state),/餐次标记/);
-});
-test('upgrading preserves undo for receipts written before meal markers were introduced',async()=>{
-  const memory=new MemoryStorage(),store=new Store(catalog,memory);
-  let state=await store.mutate(0,s=>{s.inventory={apple:50};s.settings.basePot=15;});
-  const meal=planMeals(catalog,{inventory:state.inventory,settings:state.settings,times:mealSchedule(now())}).first;
-  state=await store.confirmMeal(state.revision,meal,now());
-  const legacy=structuredClone(state),last=legacy.meals.at(-1),after=JSON.parse(last.after);
-  delete after.completedMeal;last.after=JSON.stringify(after);delete last.before.completedMeal;delete legacy.completedMeal;
-  memory.setItem(store.key,JSON.stringify(legacy));
-  state=await store.undoMeal(state.revision);assert.deepEqual(state.inventory,{apple:50});assert.equal(state.completedMeal,null);
 });

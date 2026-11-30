@@ -34,20 +34,19 @@ test('invalid recipe imports are atomic and cannot replace an existing level',as
     assert.deepEqual(store.load(),s);
   }
 });
-test('cooking consumes one plan, resets single-meal expansion and undo restores only meal state',async()=>{
+test('cooking consumes one plan and resets single-meal expansion without affecting the box',async()=>{
   const store=create();let s=await store.mutate(0,s=>{s.inventory={apple:14,tail:4};s.plans=[{id:'plan',recipeId:'FANCY_APPLE_CURRY',servings:2}];s.settings.actualPot=7;s.settings.skillBonus=27;});
-  const before=structuredClone(s);
   const meal=planMeal(catalog,{inventory:s.inventory,recipeId:'FANCY_APPLE_CURRY',plans:s.plans,currentPlanId:'plan',settings:s.settings});
   s=await store.confirmMeal(s.revision,meal);assert.equal(s.inventory.apple,7);assert.equal(s.plans[0].servings,1);assert.equal(s.settings.actualPot,null);assert.equal(s.settings.skillBonus,0);
   s=await store.saveProfile(s.revision,{...example,nickname:'做饭后保存'});
-  s=await store.undoMeal(s.revision);assert.deepEqual(s.inventory,before.inventory);assert.deepEqual(s.plans,before.plans);assert.equal(s.settings.actualPot,7);assert.equal(s.settings.skillBonus,27);assert.equal(s.profiles.length,1);
+  assert.equal(s.profiles.length,1);assert.equal(s.inventory.apple,7);assert.equal(s.plans[0].servings,1);assert.equal(s.meals.length,1);
 });
 test('stale meal calculation and changed inventory cannot overwrite newer state',async()=>{
   const store=create();let s=await store.applyInventory(0,[{id:'apple',quantity:20}]);
   const meal=planMeal(catalog,{inventory:s.inventory,recipeId:'FANCY_APPLE_CURRY',settings:{actualPot:7}}),revision=s.revision;
   s=await store.applyInventory(revision,[{id:'apple',quantity:19}]);await assert.rejects(()=>store.confirmMeal(revision,meal),/更新/);
   s=await store.confirmMeal(s.revision,meal);s=await store.applyInventory(s.revision,[{id:'apple',quantity:8}]);
-  await assert.rejects(()=>store.undoMeal(s.revision),/修改/);assert.equal(store.load().inventory.apple,8);
+  assert.equal(store.load().inventory.apple,8);
 });
 test('backup rejects invalid data before replacement and imported receipts are never trusted',async()=>{
   const store=create();let s=await store.saveProfile(0,example);

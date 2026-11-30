@@ -15,7 +15,7 @@ class PublicRoutesTest {
         http.get().uri("/tools/sleepisle/").exchange().expectStatus().isOk().expectBody(String.class).value(org.assertj.core.api.Assertions::assertThat);
         http.get().uri("/tools/sleepisle/data/example.json").exchange().expectStatus().isOk();
         http.get().uri("/tools/sleepisle/core/account.js").exchange().expectStatus().isOk();
-        for(String module:new String[]{"archive-sync.js","form-draft.js","core/profile-edits.js"})
+        for(String module:new String[]{"archive-sync.js","form-draft.js","core/profile-edits.js","core/preparation.js"})
             http.get().uri("/tools/sleepisle/"+module).exchange().expectStatus().isOk().expectHeader().contentType("text/javascript;charset=UTF-8");
         http.get().uri("/tools/sleepisle/planning-worker.js").exchange().expectStatus().isOk().expectHeader().contentType("text/javascript;charset=UTF-8");
         http.get().uri("/tools/sleepisle/core/meal-planner.js").exchange().expectStatus().isOk();
@@ -25,6 +25,8 @@ class PublicRoutesTest {
         http.put().uri("/tools/sleepisle/api/calendar/manage/12345678").bodyValue("{}").exchange().expectStatus().isUnauthorized();
         http.get().uri("/tools/sleepisle/core/calendar-sync.js").exchange().expectStatus().isOk().expectHeader().contentType("text/javascript;charset=UTF-8");
         http.get().uri("/tools/sleepisle/img/sleepisle-small.svg").exchange().expectStatus().isOk().expectHeader().contentType("image/svg+xml");
+        for(String logo:new String[]{"sleepisle-dark.svg","sleepisle-small-dark.svg"})
+            http.get().uri("/tools/sleepisle/img/"+logo).exchange().expectStatus().isOk().expectHeader().contentType("image/svg+xml");
         http.get().uri("/tools/sleepisle/api/calendar").exchange().expectStatus().isOk().expectBody().jsonPath("$.events").isArray().jsonPath("$.enabled").isEqualTo(false).jsonPath("$.apiKey").doesNotExist();
         http.get().uri("/tools/sleepisle/api/calendar/12345678").exchange().expectStatus().isNotFound();
         http.post().uri("/tools/sleepisle/api/calendar/refresh").exchange().expectStatus().isUnauthorized();

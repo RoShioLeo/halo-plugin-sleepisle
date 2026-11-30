@@ -6,7 +6,7 @@ const check='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6
 const art=item=>item.stats?'':item.image?'<img src="'+escape(item.image)+'" alt="" width="80" height="80" loading="lazy" decoding="async">':'<span class="choice-placeholder" aria-hidden="true">'+(item.symbol||'+')+'</span>';
 export const specialtyBadge=({kind,label,icon})=>'<span class="specialty-tag" data-specialty="'+escape(kind)+'" aria-label="擅长'+escape(label)+'">'+(icon?'<img class="specialty-symbol" src="'+escape(icon)+'" alt="">':'')+'<span>'+escape(label)+'</span></span>';
 
-const metadata=item=>item.stats?'<span class="nature-stats">'+item.stats.map(x=>'<span class="nature-stat '+x.direction+'"><span>'+escape(x.label)+'</span>'+(x.direction==='neutral'?'':'<b aria-label="'+(x.direction==='up'?'提高':'降低')+'">'+(x.direction==='up'?'▲':'▼')+'</b>')+'</span>').join('')+'</span>':item.partnerMeta?'<small class="partner-choice-meta"><span>'+escape(item.partnerMeta.level)+'</span><span class="meta-divider"> · </span><span class="meta-species">'+escape(item.partnerMeta.name)+'</span></small>':item.hint?'<small>'+escape(item.hint)+'</small>':'';
+const metadata=item=>item.stats?'<span class="nature-stats">'+item.stats.map(x=>'<span class="nature-stat '+x.direction+'"><span>'+escape(x.label)+'</span>'+(x.direction==='neutral'?'':'<b aria-label="'+(x.direction==='up'?'提高':'降低')+'">'+(x.direction==='up'?'▲':'▼')+'</b>')+'</span>').join('')+'</span>':item.partnerMeta?'<small class="partner-choice-meta">'+escape(item.partnerMeta.level)+'</small>':item.hint?'<small>'+escape(item.hint)+'</small>':'';
 export class PicturePicker {
   constructor(enrich) {
     this.enrich=enrich;this.fields=new Map();this.active=null;

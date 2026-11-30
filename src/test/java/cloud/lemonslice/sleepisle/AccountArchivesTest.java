@@ -100,8 +100,9 @@ class AccountArchivesTest {
             .put("recipeId","FANCY_APPLE_CURRY").putNull("currentPlanId").put("avoidOtherRecipes",true).put("hours",0).put("status","planned")
             .put("recipeLevel",23).put("capacity",15).put("strength",1500);
         plan.putObject("used").put("apple",7).put("milk",8);
+        plan.put("forecastAt","2026-11-30T00:30:00.000Z").put("hours",0.5);
         archives.write(alice,request(alice,0,state)).block();assertEquals(plan,archives.read(alice).block().state().path("mealPlanning"));assertNull(archives.read(bob).block().state());
-        for(String key:new String[]{"status","slot","recipeId"}){
+        for(String key:new String[]{"status","slot","recipeId","forecastAt"}){
             var bad=state.deepCopy();((ObjectNode)bad.path("mealPlanning")).put(key,"bad");assertThrows(ResponseStatusException.class,()->archives.validate(bad));
         }
         var badFood=state.deepCopy();((ObjectNode)badFood.path("mealPlanning").path("used")).put("alien",1);assertThrows(ResponseStatusException.class,()->archives.validate(badFood));

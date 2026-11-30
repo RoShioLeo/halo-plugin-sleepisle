@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {catalog,profile,MemoryStorage,close} from './helpers.mjs';
-import {initialState,Store,validateState,canUndoMeal} from '../web/core/storage.js';
+import {initialState,Store,validateState} from '../web/core/storage.js';
 import {selectSingleMeal,saveSingleMeal,materializeSingleMeal,needsNewMeal,nextMealSlot} from '../web/core/single-meal.js';
 import {production} from '../web/core/math.js';
 import {mealWindow} from '../web/core/meal-planner.js';
@@ -21,7 +21,8 @@ test('a single meal uses actual stock only, fixes its allocation and survives al
   const meal=materializeSingleMeal(catalog,after);assert.ok(meal.ok);assert.deepEqual(meal.used,used);assert.equal(meal.used.tail,undefined);
   assert.equal(meal.recipeLevel,40);assert.deepEqual(savedStore(after).load().mealPlanning,after.mealPlanning);
   const noStock=initialState();noStock.settings.basePot=100;
-  assert.equal(selectSingleMeal(catalog,noStock,{hours:168,supply:{apple:999}}),null);
+  assert.equal(selectSingleMeal(catalog,noStock),null);
+  assert.throws(()=>selectSingleMeal(catalog,noStock,{hours:168,supply:{apple:999}}),/队伍/);
 });
 test('a reduced bag reports the fixed shortage rather than silently changing dish or filler',async()=>{
   const before=setup(),id=Object.keys(before.mealPlanning.used)[0],store=savedStore(before);
@@ -48,22 +49,21 @@ test('clock changes never expire a selected actual-stock meal; a new bag can sta
   const checked=setup();checked.completedMeal=mealWindow(morning).key;
   assert.equal(nextMealSlot(checked,morning),mealWindow(new Date(2026,10,30,12)).key);
 });
-test('cooking is idempotent, freezes the cooked summary, and undo preserves a newly upgraded level',async()=>{
+test('cooking is idempotent and preserves its summary after a recipe upgrade',async()=>{
   const state=setup({recipeId:'FANCY_APPLE_CURRY'});state.settings.skillBonus=7;
   const store=savedStore(state),original=materializeSingleMeal(catalog,state);
-  const cooked=await store.confirmMeal(0,original,morning);assert.ok(canUndoMeal(cooked));assert.equal(cooked.settings.skillBonus,0);
+  const cooked=await store.confirmMeal(0,original,morning);assert.equal(cooked.settings.skillBonus,0);
   const repeated=await store.confirmMeal(cooked.revision,original,morning);assert.deepEqual(repeated,cooked);
   const upgraded=await store.mutate(cooked.revision,s=>s.settings.recipeLevels.FANCY_APPLE_CURRY=41);
-  const summary=materializeSingleMeal(catalog,upgraded);assert.equal(summary.strength,original.strength);assert.equal(summary.recipeLevel,original.recipeLevel);assert.ok(canUndoMeal(upgraded));
-  const undone=await store.undoMeal(upgraded.revision);assert.deepEqual(undone.inventory,state.inventory);assert.deepEqual(undone.mealPlanning,state.mealPlanning);assert.equal(undone.settings.recipeLevels.FANCY_APPLE_CURRY,41);
+  const summary=materializeSingleMeal(catalog,upgraded);assert.equal(summary.strength,original.strength);assert.equal(summary.recipeLevel,original.recipeLevel);assert.equal(upgraded.settings.recipeLevels.FANCY_APPLE_CURRY,41);assert.equal(upgraded.meals.length,1);
+  assert.equal(Object.hasOwn(upgraded.meals[0],'before'),false);assert.equal(Object.hasOwn(upgraded.meals[0],'after'),false);
 });
-test('consuming the last reserved serving can be undone; a newer bag disables stale undo',async()=>{
+test('consuming the last reserved serving preserves later bag updates',async()=>{
   const state=setup({recipeId:'FANCY_APPLE_CURRY'});state.plans=[{id:'reserve',recipeId:'FANCY_APPLE_CURRY',servings:1}];
   const options={recipeId:'auto',currentPlanId:'reserve'},result=selectSingleMeal(catalog,state,options);state.mealPlanning=saveSingleMeal(catalog,state,result,options,morning,'reserved');
   const store=savedStore(state),cooked=await store.confirmMeal(0,materializeSingleMeal(catalog,state),morning);
-  assert.equal(cooked.plans.length,0);assert.ok(canUndoMeal(cooked));
-  const changed=await store.applyInventory(cooked.revision,[{id:'milk',quantity:99}]);assert.equal(canUndoMeal(changed),false);
-  await assert.rejects(()=>store.undoMeal(changed.revision),/不能用旧记录/);assert.equal(store.load().inventory.milk,99);
+  assert.equal(cooked.plans.length,0);
+  await store.applyInventory(cooked.revision,[{id:'milk',quantity:99}]);assert.equal(store.load().inventory.milk,99);
 });
 test('archive validation rejects malformed single meals without replacing the bag',()=>{
   const state=setup();assert.deepEqual(validateState(catalog,state).mealPlanning,state.mealPlanning);

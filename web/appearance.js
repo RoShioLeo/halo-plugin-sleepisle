@@ -14,6 +14,9 @@
         document.documentElement.dataset.colorMode = mode;
         document.documentElement.dataset.colorScheme = scheme;
         document.documentElement.style.colorScheme = scheme;
+        document.querySelectorAll('[data-light-asset][data-dark-asset]').forEach(asset => {
+            asset.setAttribute(asset.tagName === 'LINK' ? 'href' : 'src', scheme === 'dark' ? asset.dataset.darkAsset : asset.dataset.lightAsset);
+        });
         document.querySelector('meta[name="theme-color"]').content = scheme === 'dark' ? '#15171b' : '#ffffff';
         document.querySelectorAll('[data-color-mode-icon]').forEach(icon => { icon.toggleAttribute('hidden', icon.dataset.colorModeIcon !== mode); });
         const toggle = document.getElementById('appearanceToggle');

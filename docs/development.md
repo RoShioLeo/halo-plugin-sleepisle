@@ -21,6 +21,7 @@ node design/generate.mjs --check
 | `web/archive-sync.js` | 聚合账号自动同步请求、前台定时检查和错误反馈 |
 | `web/form-draft.js` | 记录表单基准、提取变更与恢复未保存编辑，避免打断输入和弹窗 |
 | `web/core/account.js`、`web/core/profile-edits.js` | 账号读写串行队列、冲突重试及个体字段合并 |
+| `web/core/preparation.js` | 下一餐参考时间、预计背包与备料重算 |
 | `web/game-view.js`、`web/week-view.js`、`web/picker.js` | 游戏内容、岛屿和图片选择控件 |
 | `web/calendar-view.js`、`web/core/calendar.js` | 活动日历展示、官方时间校验、游戏日边界与周筛选 |
 | `web/calendar-admin.js`、`web/core/calendar-sync.js` | 管理员活动修正表单、版本及 CSRF 请求、手动同步任务跟进 |
@@ -30,7 +31,7 @@ node design/generate.mjs --check
 | `ui/src/` | 注册到原生设置表单的 AI 测试组件，复用 Halo Vue 与按钮 |
 | `tests/`、`src/test/` | 核心计算、导入、库存和服务端回归 |
 
-账号的所有写入口通过 `AccountStore.mutate`，最多尝试四次，每次版本冲突后重读并重新执行操作；做饭及撤销仍在最新数据上校验。个体字段、食材数量、菜谱等级和队伍位置按本次修改合并到最新存档，避免完整旧表单覆盖另一端。自动同步遇到输入焦点、弹窗或正在执行的操作时延后重画，恢复后保留未保存字段。共用模块按职责拆分，页面只组织流程。
+账号的所有写入口通过 `AccountStore.mutate`，最多尝试四次，每次版本冲突后重读并重新执行操作；做饭在最新数据上校验。个体字段、食材数量、菜谱等级和队伍位置按本次修改合并到最新存档，避免完整旧表单覆盖另一端。自动同步遇到输入焦点、弹窗或正在执行的操作时延后重画，恢复后保留未保存字段。共用模块按职责拆分，页面只组织流程。
 
 ## 本地预览
 

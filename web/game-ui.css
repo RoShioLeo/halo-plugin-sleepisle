@@ -64,8 +64,8 @@
 @media(max-width:350px){.partner-traits .nature-picker .choice-copy{display:flex;align-items:center;gap:2px}.partner-traits .nature-picker .nature-stat{justify-content:center}.partner-traits .picture-choice{min-height:84px}}
 .team-slot .picture-choice{justify-content:center}
 .has-segment-indicator{position:relative;isolation:isolate}.segment-indicator{position:absolute;top:0;left:0;z-index:0;pointer-events:none;box-sizing:border-box;background:var(--paper);border:1px solid var(--line);border-radius:10px}.tabs .segment-indicator{border-radius:14px;border-color:var(--sleep-outline)}.has-segment-indicator>button{position:relative;z-index:1;background:transparent;transition:none}.has-segment-indicator>button:hover:not(:disabled){background:transparent}.has-segment-indicator>button[aria-selected=true],.has-segment-indicator>button[aria-pressed=true]{background:transparent;border-color:transparent;box-shadow:none}.capture-kinds{padding:4px;gap:4px;border:1px solid var(--line);border-radius:22px;background:var(--surface)}.capture-kinds .segment-indicator{border-radius:18px;border-color:var(--accent);background:var(--sleep-honey)}
-.forecast-hours{margin-top:24px}.team-slot{container-type:inline-size}.partner-choice-meta{display:flex;align-items:center;justify-content:center;max-width:100%}.partner-choice-meta .meta-species{min-width:0}
-@container(max-width:128px){.partner-choice-meta{flex-direction:column;line-height:1.5}.partner-choice-meta .meta-divider{display:none}.partner-choice-meta .meta-species{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+.forecast-hours{margin-top:24px}.partner-choice-meta{line-height:18px;white-space:nowrap}
+.team-slot .choice-copy{width:100%}.team-slot .choice-copy strong{width:100%;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
 .week-reminder{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:12px;margin:0 0 20px;padding:12px 16px;border:1px solid var(--sleep-outline);border-radius:16px;background:var(--sleep-honey);font-size:14px}.week-reminder>img{width:28px;height:28px;object-fit:contain}.week-reminder>button{white-space:nowrap}
 @media(max-width:480px){.week-reminder{grid-template-columns:28px minmax(0,1fr)}.week-reminder>button{grid-column:2;justify-self:start}}
 /* Shared two-week calendar, styled as a small game event board. */
@@ -128,7 +128,7 @@
 .forecast-preparation{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:24px}
 .forecast-preparation>.forecast-hours{margin-top:0}.forecast-preparation .field{margin:0}
 .forecast-preparation .number-stepper{grid-template-columns:44px 52px 44px}
-.forecast-preparation>.checkbox{min-height:46px;margin:0;font-size:14px;white-space:nowrap}
+.forecast-preparation>button{min-height:46px;padding:8px 10px;font-size:13px;white-space:nowrap}
 .capture-kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 .recipe-levels-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-top:16px}
 .recipe-level-tile{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;padding:12px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
