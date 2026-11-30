@@ -16,6 +16,8 @@ test('prepare next meal skips the current meal and uses the saved meal hours',()
   const next=nextMealPreparation(now());assert.equal(next.hours,4.5);assert.equal(next.label,'午餐');assert.equal(new Date(next.at).getHours(),12);
   const custom=nextMealPreparation(now(),[9,13,20]);assert.equal(custom.hours,5.5);assert.equal(new Date(custom.at).getHours(),13);
   const midnight=nextMealPreparation(new Date(2026,10,30,1,30),[8,12,1]);assert.equal(midnight.hours,6.5);assert.equal(midnight.label,'早餐');
+  const rounded=nextMealPreparation(new Date(2026,10,30,7,18));assert.equal(rounded.hours,4.5);assert.equal(new Date(rounded.at).getHours(),12);
+  const near=nextMealPreparation(new Date(2026,10,30,11,59));assert.equal(near.hours,.5);
 });
 test('zero hours uses the actual bag; preparation adds estimated supply before selecting a dish',()=>{
   const state=setup(),before=structuredClone(state),options={hours:12};

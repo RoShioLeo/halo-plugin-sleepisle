@@ -3,11 +3,16 @@ import {currentForecast,projectedInventory} from './week.js';
 
 export function nextMealPreparation(now=new Date(),hours=[8,12,18]){
   const next=mealSchedule(now,0,validMealHours(hours)?hours:[8,12,18])[1];
-  return {at:next.at,hours:next.hours,label:next.label};
+  return {at:next.at,hours:roundPreparationHours(next.hours),label:next.label};
+}
+
+export function roundPreparationHours(hours){
+  preparationHours(hours);
+  return hours===0?0:Math.max(.5,Math.round(hours*2)/2);
 }
 
 export function preparationHours(hours){
-  if(!Number.isFinite(hours)||hours<0||hours>168)throw new Error('备餐参考应为 0–168 小时');
+  if(!Number.isFinite(hours)||hours<0||hours>168)throw new Error('备餐时间应为 0–168 小时');
   return hours;
 }
 

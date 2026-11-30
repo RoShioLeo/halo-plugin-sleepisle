@@ -1,4 +1,5 @@
 import { Catalog, UNLOCKS, INGREDIENT_UNLOCKS, normalizeName } from './core/catalog.js';
+import {chevronRightIcon} from './icons.js';
 import { grade, production,profileAtLevel } from './core/math.js';
 import {ingredientUses} from './core/uses.js';
 import {mealSchedule} from './core/meal-planner.js';
@@ -6,7 +7,7 @@ import { DISH_TYPES, getRecipe, mixedRecipe, potCapacity } from './core/food.js'
 import { Store, validateState } from './core/storage.js';
 import { mergeProfileEdits } from './core/profile-edits.js';
 import {saveSingleMeal,selectSingleMeal,materializeSingleMeal,needsNewMeal} from './core/single-meal.js';
-import {nextMealPreparation,preparationHours,rebasePreparation} from './core/preparation.js';
+import {nextMealPreparation,roundPreparationHours,rebasePreparation} from './core/preparation.js';
 import { AccountStore,AccountTransport } from './core/account.js';
 import { normalizeBag, normalizePokemon, confirmedBagItems,normalizeRecipeLevels,confirmedRecipeLevels } from './core/recognition.js';
 import { PicturePicker } from './picker.js';
@@ -71,15 +72,18 @@ const skillName=id=>catalog.subskills.get(id)?.name||'未确认';
 const speciesLabel=s=>s.name+' · '+({Berries:'树果',Ingredients:'食材',Skills:'技能',All:'复合'}[s.specialty]||s.specialty)+(s.available?'':'（参数待补）');
 function status(message,error=false,tone='success'){
   clearTimeout(statusTimer);
+  statusBox.getAnimations({subtree:true}).forEach(animation=>animation.cancel());
   if(!message){if(statusBox.matches(':popover-open'))statusBox.hidePopover();statusBox.innerHTML='';if(!statusBox.isConnected)document.body.append(statusBox);return;}
   const icon=error?'<circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 3v1"/>':tone==='info'?'<circle cx="12" cy="12" r="9"/><path d="M12 10v7m0-10v.5"/>':'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>';
   const host=[...document.querySelectorAll('dialog[open]')].at(-1)||document.body;
   if(statusBox.parentElement!==host){if(statusBox.matches(':popover-open'))statusBox.hidePopover();host.append(statusBox);}
-  statusBox.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icon+'</svg><span>'+e(message)+'</span><button type="button" class="status-dismiss" aria-label="关闭提示"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>';
+  statusBox.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icon+'</svg><span>'+e(message)+'</span><button type="button" class="status-dismiss" aria-label="关闭提示"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button><span class="status-countdown" aria-hidden="true"></span>';
   statusBox.dataset.error=String(error);statusBox.dataset.tone=tone;
   statusBox.querySelector('.status-dismiss').onclick=()=>status('');
   if(!statusBox.matches(':popover-open'))statusBox.showPopover();
-  statusTimer=setTimeout(()=>status(''),error?8000:4000);
+  const duration=error?8000:4000;
+  statusBox.querySelector('.status-countdown').animate([{transform:'scaleX(1)'},{transform:'scaleX(0)'}],{duration,easing:'linear',fill:'forwards'});
+  statusTimer=setTimeout(()=>status(''),duration);
 }
 function reportFailure(error){const changed=error.code==='archive-changed';status(error.message,!changed,changed?'info':'success');}
 function selectCaptureSource(index){
@@ -216,7 +220,7 @@ function runMealPlanner(options){
   });
 }
 async function recommendMeal(recipeId='auto'){
-  const hours=foodDraft.forecastAt?Math.max(0,(Date.parse(foodDraft.forecastAt)-Date.now())/3600000):foodDraft.hours;
+  const hours=roundPreparationHours(foodDraft.forecastAt?Math.max(0,(Date.parse(foodDraft.forecastAt)-Date.now())/3600000):foodDraft.hours);
   foodDraft.hours=hours;if(!hours)foodDraft.forecastAt=null;
   const options={recipeId,currentPlanId:foodDraft.currentPlanId||null,avoidOtherRecipes:foodDraft.avoidOtherRecipes,hours,...(hours&&foodDraft.forecastAt?{forecastAt:foodDraft.forecastAt}:{})};
   const inputs=s=>JSON.stringify([s.inventory,s.settings,s.plans,s.minimum,s.dishType,s.currentTeam,s.profiles,s.islandId,s.favorites,s.week]),before=inputs(state);
@@ -484,7 +488,7 @@ function openCapture(kind){
   updateCaptureHelp();document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());openGameDialog('captureDialog');
 }
 function showVisionStatus(label,href='',action=''){
-  $('aiStatus').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4L12 3Z"/></svg><span>'+e(label)+'</span>'+(href?'<a href="'+e(href)+'">'+e(action)+'</a>':'');
+  $('aiStatus').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4L12 3Z"/></svg><span>'+e(label)+'</span>'+(href?'<a href="'+e(href)+'">'+e(action)+chevronRightIcon+'</a>':'');
 }
 async function loadAiStatus() {
   try {
@@ -687,8 +691,8 @@ async function boot() {
       } else if(/^member\d$/.test(event.target.id)){
         await perform(()=>teamSettings());teamResult=null;renderTeam();
       } else if(event.target.id==='forecastHours'){
-        const hours=nullable('forecastHours');
-        try{preparationHours(hours);}catch(error){$('forecastHours').value=foodDraft.hours;throw error;}
+        let hours;
+        try{hours=roundPreparationHours(nullable('forecastHours'));}catch(error){$('forecastHours').value=foodDraft.hours;throw error;}
         foodDraft.hours=hours;foodDraft.forecastAt=null;renderFood();
       } else if(['basePot','actualPot','skillBonus','eventPotBonus','sunday'].includes(event.target.id)){
         if(event.target.id!=='actualPot')$('actualPot').value='';updatePotPreview();

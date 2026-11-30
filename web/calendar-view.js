@@ -1,5 +1,6 @@
 import { normalizeCalendarFeed,calendarWindow,calendarIcon,calendarArticleBlocks,officialArticle,calendarWeekLabel,OFFICIAL_NEWS } from './core/calendar.js';
 import { refreshOfficialCalendar } from './core/calendar-sync.js';
+import {externalLinkIcon,chevronRightIcon} from './icons.js';
 
 const ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 2v6m10-6v6M3 11h18m-13 4h3m2 0h3m-8 3h3"/></svg>';
 const WEEKDAYS=['一','二','三','四','五','六','日'];
@@ -31,7 +32,7 @@ export class EventCalendarView {
     const signature=JSON.stringify([model.start,model.days.find(d=>d.today)?.key,this.feed]);if(signature===this.signature)return;this.signature=signature;
     const e=this.e,first=model.visibleWeeks[0].days[0],last=model.visibleWeeks.at(-1).days.at(-1);
     const crossYear=first.key.slice(0,4)!==last.key.slice(0,4),range=(crossYear?first.key.slice(0,4)+'/':'')+first.month+'/'+first.day+' — '+(crossYear?last.key.slice(0,4)+'/':'')+last.month+'/'+last.day;
-    this.root.innerHTML='<div class="calendar-heading"><div class="calendar-title"><span class="calendar-emblem">'+ICON+'</span><div><div class="calendar-title-line"><h2 id="calendarTitle">活动日历</h2>'+this.help('每日 04:00 换日，每周周一 4:00 轮换岛屿。','日历说明')+'</div><span class="calendar-range">'+range+'</span></div></div><a href="'+OFFICIAL_NEWS+'" target="_blank" rel="noopener noreferrer">官方公告 ↗</a></div>'+
+    this.root.innerHTML='<div class="calendar-heading"><div class="calendar-title"><span class="calendar-emblem">'+ICON+'</span><div><div class="calendar-title-line"><h2 id="calendarTitle">活动日历</h2>'+this.help('每日 04:00 换日，每周周一 4:00 轮换岛屿。','日历说明')+'</div><span class="calendar-range">'+range+'</span></div></div><a href="'+OFFICIAL_NEWS+'" target="_blank" rel="noopener noreferrer">官方公告 '+externalLinkIcon+'</a></div>'+
       model.visibleWeeks.map(week=>
       '<div class="calendar-sheet"><div class="calendar-week-label"><strong>'+calendarWeekLabel(week.index)+'</strong><span>'+week.days[0].month+'/'+week.days[0].day+' — '+week.days.at(-1).month+'/'+week.days.at(-1).day+'</span></div><div class="calendar-week" style="--calendar-lanes:'+week.lanes+'"><div class="calendar-days">'+week.days.map((d,i)=>'<div class="calendar-day'+(d.today?' is-today':'')+(i>4?' is-weekend':'')+'"'+(d.today?' aria-current="date"':'')+'><small>'+WEEKDAYS[i]+'</small><span>'+d.day+'</span></div>').join('')+'</div><div class="calendar-tracks">'+week.segments.map(s=>{
         const title=s.event.title.match(/「([^」]+)」/)?.[1]||s.event.title;
@@ -65,10 +66,10 @@ export class EventCalendarView {
   }
   open(key){
     const entry=this.model.entries.find(x=>x.key===key);if(!entry)return;
-    this.dialog.innerHTML='<header class="dialog-heading"><h2 id="calendarDetailTitle">'+this.e(entry.event.title)+'</h2><button type="button" class="dialog-close" data-dialog-close aria-label="关闭活动详情">×</button></header><div class="dialog-body"><article class="calendar-original" data-calendar-original aria-label="公告正文" aria-busy="true"><p class="metadata">正在读取公告…</p></article><a class="calendar-source-link" href="'+this.e(entry.event.source.url)+'" target="_blank" rel="noopener noreferrer">查看官方原文 ↗</a></div>';if(!this.dialog.open)this.dialog.showModal();this.dialog.scrollTop=0;this.loadArticle(entry.event);
+    this.dialog.innerHTML='<header class="dialog-heading"><h2 id="calendarDetailTitle">'+this.e(entry.event.title)+'</h2><button type="button" class="dialog-close" data-dialog-close aria-label="关闭活动详情">×</button></header><div class="dialog-body"><article class="calendar-original" data-calendar-original aria-label="公告正文" aria-busy="true"><p class="metadata">正在读取公告…</p></article><a class="calendar-source-link" href="'+this.e(entry.event.source.url)+'" target="_blank" rel="noopener noreferrer">查看官方原文 '+externalLinkIcon+'</a></div>';if(!this.dialog.open)this.dialog.showModal();this.dialog.scrollTop=0;this.loadArticle(entry.event);
   }
   openWeek(index){
     const week=this.model.weeks[index];if(!week)return;const events=[...new Map([...week.segments,...week.overflow].map(s=>[s.event.id,s.event])).values()];
-    this.articleController?.abort();this.dialog.innerHTML='<header class="dialog-heading"><h2 id="calendarDetailTitle">'+calendarWeekLabel(index)+'活动</h2><button type="button" class="dialog-close" data-dialog-close aria-label="关闭活动详情">×</button></header><div class="dialog-body calendar-week-list">'+events.map(event=>'<button type="button" class="calendar-week-choice" data-calendar-open="'+this.e(event.id)+'">'+this.icon(event)+'<span><strong>'+this.e(event.title)+'</strong><small>'+event.periods.map(p=>this.e(formatTime(p.startsAt)+' — '+formatTime(p.endsAt))).join(' · ')+'</small></span><span aria-hidden="true">›</span></button>').join('')+'</div>';if(!this.dialog.open)this.dialog.showModal();this.dialog.scrollTop=0;
+    this.articleController?.abort();this.dialog.innerHTML='<header class="dialog-heading"><h2 id="calendarDetailTitle">'+calendarWeekLabel(index)+'活动</h2><button type="button" class="dialog-close" data-dialog-close aria-label="关闭活动详情">×</button></header><div class="dialog-body calendar-week-list">'+events.map(event=>'<button type="button" class="calendar-week-choice" data-calendar-open="'+this.e(event.id)+'">'+this.icon(event)+'<span><strong>'+this.e(event.title)+'</strong><small>'+event.periods.map(p=>this.e(formatTime(p.startsAt)+' — '+formatTime(p.endsAt))).join(' · ')+'</small></span><span aria-hidden="true">'+chevronRightIcon+'</span></button>').join('')+'</div>';if(!this.dialog.open)this.dialog.showModal();this.dialog.scrollTop=0;
   }
 }
