@@ -19,6 +19,7 @@ node design/generate.mjs --check
 | 路径 | 职责 |
 | --- | --- |
 | `web/core/` | 图鉴校验、评分与产出、料理规划、队伍、岛屿及存档；不依赖 DOM |
+| `web/core/team-cooking.js` | 稳定日产出的长期料理预算，逐项食材约束与平均份数；不读取背包 |
 | `web/app.js` | 页面状态、操作、账号连接、滑动选中底板与每周提醒 |
 | `web/archive-sync.js` | 聚合账号自动同步请求、前台定时检查和错误反馈 |
 | `web/form-draft.js` | 记录表单基准、提取变更与恢复未保存编辑，避免打断输入和弹窗 |

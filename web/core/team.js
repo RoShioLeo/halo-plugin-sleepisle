@@ -1,6 +1,6 @@
 import { effects, production,energyMean,wakingEnergy } from './math.js';
-import { recipeEnergy, potCapacity } from './food.js';
-import {planMeals} from './meal-planner.js';
+import { recipeEnergy } from './food.js';
+import {sustainableCooking} from './team-cooking.js';
 export function forecastTeam(catalog,members,settings={}) {
   const bonus=members.reduce((a,p)=>a+effects(catalog,p.subskills,p.level||1).helpingBonus,0);
   const sleepBonus=members.reduce((a,p)=>a+effects(catalog,p.subskills,p.level||1).energyBonus,0);
@@ -23,18 +23,16 @@ export function forecastTeam(catalog,members,settings={}) {
     berryEnergy:reports.reduce((a,x)=>a+x.berryEnergy,0),skillEnergy:reports.reduce((a,x)=>a+x.directSkillEnergy,0),
     warnings:[...new Set(reports.map(x=>x.warning).filter(Boolean).concat(reports.some(x=>x.effect.kind==='ingredients')?['随机技能食材未计入持续料理供给']:[]))]};
 }
-export function evaluateTeam(catalog,members,settings,type,targetId=null,context={}) {
+export function evaluateTeam(catalog,members,settings,type,targetId=null) {
   const forecast=forecastTeam(catalog,members,settings);
   if(!forecast.available)return forecast;
-  const times=context.times||[{hours:8},{hours:16},{hours:24}],days=Math.max(24,times.at(-1).hours)/24;
-  const routine={...settings};
-  const planned=planMeals(catalog,{inventory:context.inventory||{},supply:forecast.ingredients,settings:routine,type,plans:context.plans||[],minimum:context.minimum||{},times,targetId,recipeId:context.recipeId||'auto',currentPlanId:context.currentPlanId||null,avoidOtherRecipes:context.avoidOtherRecipes??true,maxEvaluations:context.maxEvaluations??120});
-  const cooking={energy:planned.ok?planned.energy:0,targetMeals:planned.ok?planned.targetMeals:0,meals:planned.ok?planned.meals.map(m=>({id:m.recipe.id,name:m.recipe.name,mixed:Boolean(m.recipe.mixed),time:m.time})):[],plan:planned};
+  const planned=sustainableCooking(catalog,forecast.ingredients,settings,type,targetId);
+  const cooking={energy:planned.energy,targetMeals:planned.targetMeals,meals:planned.meals,plan:planned};
   const ingredientEnergy=Object.entries(forecast.ingredients).reduce((sum,[id,n])=>sum+n*catalog.ingredients.get(id).energy,0);
-  const cookingEnergy=cooking.energy/days,totalEnergy=forecast.berryEnergy+forecast.skillEnergy+cookingEnergy,mode=settings.teamMode||'balanced';
-  return {...forecast,warnings:[...forecast.warnings,...(!planned.ok?['指定本餐尚不能制作：'+planned.issues.join('；')]:[])],cooking,capacity:potCapacity(routine).total,ingredientEnergy,cookingEnergy,totalEnergy,mode,periodHours:days*24,score:mode==='berries'?forecast.berryEnergy:mode==='ingredients'?ingredientEnergy:totalEnergy};
+  const cookingEnergy=cooking.energy,totalEnergy=forecast.berryEnergy+forecast.skillEnergy+cookingEnergy,mode=settings.teamMode||'balanced';
+  return {...forecast,cooking,capacity:planned.capacity,ingredientEnergy,cookingEnergy,totalEnergy,mode,periodHours:24,score:mode==='berries'?forecast.berryEnergy:mode==='ingredients'?ingredientEnergy:totalEnergy};
 }
-export function recommendTeams(catalog,{profiles,currentTeam=[],locked=[],excluded=[],settings={},type='curry',targetId=null,context={}}) {
+export function recommendTeams(catalog,{profiles,currentTeam=[],locked=[],excluded=[],settings={},type='curry',targetId=null}) {
   const mode=settings.teamMode||'balanced';
   if(!['balanced','berries','ingredients'].includes(mode))throw new Error('推荐方向无效');
   if(mode==='berries')targetId=null;
@@ -51,7 +49,7 @@ export function recommendTeams(catalog,{profiles,currentTeam=[],locked=[],exclud
   const size=Math.min(5,pool.length),fixed=locked.map(id=>pool.find(x=>x.profile.id===id).profile),unlocked=pool.filter(x=>!locked.includes(x.profile.id));
   const key=members=>members.map(p=>p.id).sort().join('|');
   const baselineMembers=currentTeam.map(id=>profiles.find(p=>p.id===id)).filter(Boolean);
-  const baseline=baselineMembers.length?evaluateTeam(catalog,baselineMembers,settings,type,targetId,context):null;
+  const baseline=baselineMembers.length?evaluateTeam(catalog,baselineMembers,settings,type,targetId):null;
   const compare=(a,b)=>(targetId?b.cooking.targetMeals-a.cooking.targetMeals:0)||b.score-a.score||key(a.members.map(m=>m.profile)).localeCompare(key(b.members.map(m=>m.profile)));
   const possible=(n,k)=>{let count=1;for(let i=1;i<=k;i++){count=count*(n-i+1)/i;if(count>126)return count;}return count;};
   const exact=possible(unlocked.length,size-fixed.length)<=126,found=new Map();
@@ -71,7 +69,7 @@ export function recommendTeams(catalog,{profiles,currentTeam=[],locked=[],exclud
       const id=key(members);if(cache.has(id))return cache.get(id);
       const report=forecastTeam(catalog,members,settings),ingredient=Object.entries(report.ingredients).reduce((s,[id,n])=>s+n*catalog.ingredients.get(id).energy,0);
       let potential=0;
-      for(const recipe of recipes){const fit=recipe.ingredients.reduce((s,x)=>s+Math.min(1,((context.inventory?.[x.id]||0)+(report.ingredients[x.id]||0))/(x.quantity*3)),0)/recipe.ingredients.length;potential=Math.max(potential,fit*recipeEnergy(catalog,recipe,settings.recipeLevels?.[recipe.id]||1)*3);}
+      for(const recipe of recipes){const fit=Math.min(1,...recipe.ingredients.map(x=>(report.ingredients[x.id]||0)/(x.quantity*3)));potential=Math.max(potential,fit*recipeEnergy(catalog,recipe,settings.recipeLevels?.[recipe.id]||1)*3);}
       const score=mode==='berries'?report.berryEnergy:mode==='ingredients'?ingredient+(targetId?potential:0):report.berryEnergy+report.skillEnergy+potential;
       cache.set(id,score);return score;
     }
@@ -89,10 +87,10 @@ export function recommendTeams(catalog,{profiles,currentTeam=[],locked=[],exclud
   const reports=[...found.values()].map(members=>{
     // Preserve an existing captain when retained; ids and rendered members use identical order.
     const captain=currentTeam[0],ordered=[...members].sort((a,b)=>Number(b.id===captain)-Number(a.id===captain));
-    return {ids:ordered.map(p=>p.id),...evaluateTeam(catalog,ordered,settings,type,targetId,context)};
+    return {ids:ordered.map(p=>p.id),...evaluateTeam(catalog,ordered,settings,type,targetId)};
   });
   const teams=reports.sort(compare).slice(0,3);
   for(const team of teams){team.added=team.ids.filter(id=>!currentTeam.includes(id));team.removed=currentTeam.filter(id=>!team.ids.includes(id));team.delta=baseline?.available?team.score-baseline.score:null;}
   return {teams,baseline,invalid,missingSlots:5-size,method:exact?'exhaustive-owned-combinations':'beam-and-swap',evaluated:reports.length,eligible:pool.length,
-    note:'使用实际背包、自选预留及同一套三餐规划；产出为日均期望，后两餐不预测技能扩锅，实际用餐前需核对食材。'+(exact?'':'较大盒子使用候选搜索与换人优化。')};
+    note:'按队伍稳定日产出评估；料理为长期平均份数，不消耗背包库存或预留，不重复计算一次性扩锅与周日容量。'+(exact?'':'较大盒子使用候选搜索与换人优化。')};
 }

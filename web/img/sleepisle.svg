@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none" role="img" aria-labelledby="logo-title logo-description">
   <title id="logo-title">眠岛研究所</title>
-  <desc id="logo-description">浅薄荷底、暖金月牙与深青绿的椰树、岛岸线。</desc>
+  <desc id="logo-description">浅薄荷底、暖金月牙与深青绿的椰树、岛岸线与蓝色海浪。</desc>
   <rect width="64" height="64" rx="16" fill="#EAF4ED"/>
   <svg x="5.6" y="3.9" width="56" height="56" viewBox="288 166 732 732" color="#426B5B" fill="none" aria-hidden="true">
 <!-- Crescent: exact intersections of two circles; outer radius 121, inner radius 113. -->
@@ -15,6 +15,6 @@
     <path id="frond-lower-right" d="M756 420 C821 441 864 508 856 560 C854 575 852 585 849 592 C845 600 841 596 842 587 C847 521 800 463 756 420 Z"/>
   </g>
   <path id="island" fill="currentColor" stroke="currentColor" stroke-width="6" stroke-linejoin="round" d="M410 775 C535 691 686 686 834 776 C843 782 841 793 830 787 C687 726 548 714 416 782 C405 788 402 781 410 775 Z"/>
-  <path id="shoreline" d="M350 825 C442 801 534 801 626 825 S810 849 902 825" stroke="currentColor" stroke-width="26" stroke-linecap="round"/>
+  <path id="shoreline" d="M350 825 C442 801 534 801 626 825 S810 849 902 825" stroke="#3C7EAA" stroke-width="26" stroke-linecap="round"/>
   </svg>
 </svg>

@@ -63,3 +63,8 @@ test('every available evolution accepts all source ingredient choices, with the 
     }
   }
 });
+
+test('a derived carry preview is not rejected or clamped by the manual-entry limit',()=>{
+  const p=profile('7',{carry:200}),evolved=evolveProfile(catalog,p,'9');
+  assert.ok(evolved.carry>200);assert.equal(p.carry,200);
+});

@@ -13,9 +13,12 @@ export function evolveProfile(catalog,p,targetId){
   if(!target)throw new Error('该形态不是此宝可梦可比较的进化形');
   const source=catalog.pokemon.get(p.speciesId),steps=target.evolutionCount-source.evolutionCount;
   const max=MAIN_SKILL_DETAILS[target.mainSkill]?.maxLevel||catalog.data.mainSkills[target.mainSkill]?.values?.length||8;
-  return catalog.profile({...p,speciesId:targetId,observedFrequency:null,
+  const carry=p.carry==null?null:Math.max(1,p.carry+target.carry-source.carry+5*steps);
+  const preview=catalog.profile({...p,speciesId:targetId,observedFrequency:null,
     skillLevel:p.skillLevel==null?null:Math.min(max,p.skillLevel+steps),
-    carry:p.carry==null?null:Math.max(1,p.carry+target.carry-source.carry+5*steps)});
+    carry:null});
+  // Derived previews can exceed the manual-entry limit; never clamp or rewrite the source.
+  return {...preview,carry};
 }
 
 export function evolutionComparison(catalog,p,settings={}){

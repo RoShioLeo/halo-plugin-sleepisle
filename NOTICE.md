@@ -28,3 +28,7 @@ Traditional Chinese recipe names and recipe numbers are transcribed from the gam
 Event titles, official time metadata and notice references are synchronized from [the official Pokémon Sleep Traditional Chinese news pages](https://www.pokemonsleep.net/zh/news/). The HTML adapter is an independent reader, not an official API or an affiliation claim. Entries link to their original notices; unsupported rewards are retained for display and are not applied as calculation modifiers.
 
 Calendar text uses a fixed one-candidate character snapshot from GlyphLens. Its source hash is recorded in `docs/calendar-character-source.json`; original data notices and the applicable OpenCC / Unicode licenses are retained in `licenses/glyphlens-NOTICE.md`, `licenses/glyphlens-OpenCC-LICENSE.txt` and `licenses/glyphlens-Unicode-LICENSE.txt`.
+
+## 进化条件事实
+
+0.2.0 的进化等级、糖果、道具、共同睡眠、性别和时段事实参考 Serebii Pokémon Sleep 图鉴（https://www.serebii.net/pokemonsleep/pokemon.shtml）。逐页来源与内容哈希见 `docs/evolution-conditions-source.json`；这些游戏事实及游戏相关权利不因本项目代码许可变为 MIT 许可。没有复制其页面排版或图片。

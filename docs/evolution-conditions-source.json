@@ -1,0 +1,746 @@
+{
+  "generatedAt": "2026-12-01T16:04:33.963784+00:00",
+  "retrievedAt": "2026-12-01T15:41:11.490390+00:00",
+  "publisher": "Serebii.net community Sleep dex",
+  "rules": 133,
+  "sources": [
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/alolanvulpix.shtml",
+      "sha256": "04963d7301469bbc146d2d5c0acb5bcb52cd41a14494c90edbf6d3275b0c2c5f",
+      "fetchedAt": "2026-12-01T15:38:30.006671+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/aron.shtml",
+      "sha256": "eb317f57d1405a153fcbf9351d44303d4c59e91e7145ea0d071c67613e8da75b",
+      "fetchedAt": "2026-12-01T15:38:31.885262+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/bagon.shtml",
+      "sha256": "7477f031361495218b1b4c0e28264694bd2713022563efca5d8c6797441ef77b",
+      "fetchedAt": "2026-12-01T15:38:29.800520+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/bayleef.shtml",
+      "sha256": "f7853b0211d4b0ec63d291c2173dc7d75de0f3de921a92d78e86853e49057a00",
+      "fetchedAt": "2026-12-01T15:38:30.120347+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/bellsprout.shtml",
+      "sha256": "bfc09cbe90eb1ea2e95655787b71e09deee69aa5e7de400380df06d575c0c92e",
+      "fetchedAt": "2026-12-01T15:38:31.394054+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/bonsly.shtml",
+      "sha256": "45c426e2c701a53ff321cd97070764f08f19d65f37e388db568d4dc439fb1b19",
+      "fetchedAt": "2026-12-01T15:38:31.209156+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/bulbasaur.shtml",
+      "sha256": "68dafb14b5e9d0395b9137ce5c1a7419358a0bdc072ea5f1e0e32828ab483d2c",
+      "fetchedAt": "2026-12-01T15:38:31.082787+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/caterpie.shtml",
+      "sha256": "b663e554bcb278e7325a7edb8f5d19dad4ffe24e8a5007f11cacaa464d2f67c4",
+      "fetchedAt": "2026-12-01T15:38:31.245444+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/cetoddle.shtml",
+      "sha256": "0f8ac96911c7995b3dd62495cc9d57ed02efed79a29f5da4f8cc7a0cfddb61bf",
+      "fetchedAt": "2026-12-01T15:38:32.153698+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/chansey.shtml",
+      "sha256": "761c424ce7c4f565228279cb282b7f2b81be02cd273b6ae5bb424ddc6fa5aa31",
+      "fetchedAt": "2026-12-01T15:38:32.241717+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/charjabug.shtml",
+      "sha256": "a464864d6d74a0b18e99826ad24600d0e42ce42ea2100f6a4ef6c878d17d5320",
+      "fetchedAt": "2026-12-01T15:38:32.411019+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/charmander.shtml",
+      "sha256": "c952554a407b6d5359e25242b1f9dd00aa3bfca5122d6714ffa2529fa08456ce",
+      "fetchedAt": "2026-12-01T15:38:32.552586+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/charmeleon.shtml",
+      "sha256": "8a4ff30d5a2d2efcff3e7561993fd04ea0407ffcc693d66149efbb7e1e87e1df",
+      "fetchedAt": "2026-12-01T15:38:33.557905+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/chikorita.shtml",
+      "sha256": "2d10530a5bbbe536fb1439251c6af8983cf58cf1616e1a1ae114a77d8315356b",
+      "fetchedAt": "2026-12-01T15:38:33.399386+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/chimchar.shtml",
+      "sha256": "9a249692d534c9f6fbc200c9c4213e3ed3554b8eb074910f60fc870b2d1140d2",
+      "fetchedAt": "2026-12-01T15:38:33.276682+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/clefairy.shtml",
+      "sha256": "e52bb05b3c0462370acabc1022a05705ff36a50c7a86ae76740b6b37b91d96aa",
+      "fetchedAt": "2026-12-01T15:38:33.536939+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/cleffa.shtml",
+      "sha256": "1f8a7f49c2233f0de550a0e52b9ccf2a2f3bfd2f67efb4bf33d855cef6d6d9d9",
+      "fetchedAt": "2026-12-01T15:38:33.713907+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/combusken.shtml",
+      "sha256": "7d5306657fcca7c28029fb7eafddc6cc9e71cdac2a8c1cfc172915d38e122d0b",
+      "fetchedAt": "2026-12-01T15:38:34.329788+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/cottonee.shtml",
+      "sha256": "bb1c97b37b432d33371604ec6c9a348b965ab78c5c7c5773613f2f799896c534",
+      "fetchedAt": "2026-12-01T15:38:34.472954+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/croagunk.shtml",
+      "sha256": "c49211bb9f88a9f2a21a8b696465554e08e905a5f241b1366f4c28c3bb511fbf",
+      "fetchedAt": "2026-12-01T15:38:34.740412+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/crocalor.shtml",
+      "sha256": "cee65f1ad7e08269990a88b363eced2e75c52345e29da886a32a686a6eb4323a",
+      "fetchedAt": "2026-12-01T15:38:35.189284+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/croconaw.shtml",
+      "sha256": "095f55d981ae9bbf001ffeca70e240058ca553cc00e38dd98b8d00ba2516a136",
+      "fetchedAt": "2026-12-01T15:38:34.925527+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/cubone.shtml",
+      "sha256": "414ca878ee65dee007dbbe0c17cf1bf1160a1675c0d1d904f30c01fd86b5a96e",
+      "fetchedAt": "2026-12-01T15:38:35.399578+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/cutiefly.shtml",
+      "sha256": "b97cf2633bac7f071c43b3e350a3e63604476f946d7928bb316604372ff62790",
+      "fetchedAt": "2026-12-01T15:38:35.546905+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/cyndaquil.shtml",
+      "sha256": "3d1e9247141dda40a74296a3826e56c092ae8adc412676287f3c8cec614b1879",
+      "fetchedAt": "2026-12-01T15:38:35.860316+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/diglett.shtml",
+      "sha256": "071498a66ddd804e9400dfef274994b843b6e2ed0f4d90841df9f4eca1c3d236",
+      "fetchedAt": "2026-12-01T15:38:36.075242+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/doduo.shtml",
+      "sha256": "af4f82497e36db94d49c35aa5c4fb368ffdeb027c88383b75d4a6c0ff6ccd2c3",
+      "fetchedAt": "2026-12-01T15:38:36.511141+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/dragonair.shtml",
+      "sha256": "6b6c41c8ccf2721fa8b0f8a360dd374eedc93d7222f7a73ec83ed7b7907b9314",
+      "fetchedAt": "2026-12-01T15:38:36.436107+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/dratini.shtml",
+      "sha256": "89f6fc12173d522a398effaa4264694f99d8f6cae82f2c0242a0e28cb0c14715",
+      "fetchedAt": "2026-12-01T15:38:36.594029+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/drifloon.shtml",
+      "sha256": "bc9a2ed384dd1b53876ba1ca913ad3078683ae20aaf5cdd49a0cc8b74fd1cf32",
+      "fetchedAt": "2026-12-01T15:38:37.112442+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/dwebble.shtml",
+      "sha256": "3ee5c8a10b786028f2188f2fdd2fd0c67df0f86be99a0a68fc726da993a6adc7",
+      "fetchedAt": "2026-12-01T15:38:37.217856+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/eevee.shtml",
+      "sha256": "deed118af46526abaa6797055a854a3f5c63ff042682570803eeb60326cbe292",
+      "fetchedAt": "2026-12-01T15:38:38.640877+00:00",
+      "rows": 8
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/ekans.shtml",
+      "sha256": "fa96903381d04c45e28307f2cd04e281be2e924d84673cddaa5d790d2f24858c",
+      "fetchedAt": "2026-12-01T15:38:37.637216+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/flaaffy.shtml",
+      "sha256": "9e4d8454404b3c4f69527a6ed368f72f8252406f050f63278fba71cb336a21a4",
+      "fetchedAt": "2026-12-01T15:38:37.646713+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/floragato.shtml",
+      "sha256": "7b69d0b739d81c00e17a0a2187fb90aea4c43654db8cca02745ba3e72e464f94",
+      "fetchedAt": "2026-12-01T15:38:38.265838+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/foongus.shtml",
+      "sha256": "d718c395d5f333c060859ca5f8491a8fc5ae54097ec19875add83c880b960010",
+      "fetchedAt": "2026-12-01T15:38:38.537026+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/fuecoco.shtml",
+      "sha256": "05ea6274138a8d805eafbccf30b271f9f5b78b8f63e805958f59d5d0c04903fa",
+      "fetchedAt": "2026-12-01T15:38:38.765446+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/gastly.shtml",
+      "sha256": "93c9250dc9075792883d003c1d0148dc31c2ea6b96b7c0e850155ffa48980e5f",
+      "fetchedAt": "2026-12-01T15:38:38.700538+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/geodude.shtml",
+      "sha256": "a9f07e1885bedc5432f5a13e5648491b7c00f7ffaf940305a351e213cf1e8d6c",
+      "fetchedAt": "2026-12-01T15:38:39.380860+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/graveler.shtml",
+      "sha256": "1aaeeef6e085d4d9ff96d1bcd40d2bf7d531e022cfb6e61367a6a55c63f117fe",
+      "fetchedAt": "2026-12-01T15:38:39.809534+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/grotle.shtml",
+      "sha256": "302036491367b24f78686beb2e61a65e3567979e715a21f9cea4c0a11ed6ec9f",
+      "fetchedAt": "2026-12-01T15:38:39.674109+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/grovyle.shtml",
+      "sha256": "09c7d9ae1362b8e632812191c8c2dd0ca7c3774c7a1131dd80967de2bb21eb69",
+      "fetchedAt": "2026-12-01T15:38:39.738131+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/growlithe.shtml",
+      "sha256": "7d9dba97e11ab1441ba05059ef4def27e392ed2b0c4744ec621d00ba188f7f85",
+      "fetchedAt": "2026-12-01T15:38:39.893015+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/grubbin.shtml",
+      "sha256": "5c5beb9f4158c6edcbac87cad9640b4c7d19ffbe241c988ae78b8fc48664f582",
+      "fetchedAt": "2026-12-01T15:38:40.668636+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/gulpin.shtml",
+      "sha256": "02bcbbbaebb5bdf1262b1c8cc45c56142205fc324f4464b4024043a8d1d054c1",
+      "fetchedAt": "2026-12-01T15:38:40.714090+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/happiny.shtml",
+      "sha256": "1e4091e790493c83cfea7e3cc5fc269885859ab219b7b9c36684f415a21dc18e",
+      "fetchedAt": "2026-12-01T15:38:40.782856+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/haunter.shtml",
+      "sha256": "7b8f08d024b0b1d143ddadff15d01ca2fc3c25bbe184678a434e938934eb7f2b",
+      "fetchedAt": "2026-12-01T15:38:41.122381+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/houndour.shtml",
+      "sha256": "57007426574fd8a496107cf359247a5392491701e6cdda54277aa03177b0d1b6",
+      "fetchedAt": "2026-12-01T15:38:41.249270+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/igglybuff.shtml",
+      "sha256": "965691206f30861ba1ba6fc5e1e42f4d976388569bcfd21fa3d27ba09014090a",
+      "fetchedAt": "2026-12-01T15:38:41.787287+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/ivysaur.shtml",
+      "sha256": "fab56da8fc2e6b889fbfeea087665dc02493ce27d67d89dff8f583460eb9f073",
+      "fetchedAt": "2026-12-01T15:38:41.799885+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/jigglypuff.shtml",
+      "sha256": "b7cfce0a2ee51d4346985991ee35b20bb3c8478ff279346908b4ec3389d37b74",
+      "fetchedAt": "2026-12-01T15:38:42.003787+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/kirlia.shtml",
+      "sha256": "6708b574b9069c87d4cd627be170e2029938514f969cb8e4024e976cf00d0df3",
+      "fetchedAt": "2026-12-01T15:38:42.600922+00:00",
+      "rows": 4
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/lairon.shtml",
+      "sha256": "de8aef13c806ccac72a7ac9946f8a51f8e2a2600d6b0ac14265531aa7d820211",
+      "fetchedAt": "2026-12-01T15:38:42.578140+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/larvitar.shtml",
+      "sha256": "c708d549ab8da180ba654a96f72af70b679619cdf741ade7baa2cbf62c7c02ee",
+      "fetchedAt": "2026-12-01T15:38:42.971578+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/luxio.shtml",
+      "sha256": "0e4576af3d013c5446d96a33cf33a06aa9581f563dfca91abfa0dc7ae2fb6692",
+      "fetchedAt": "2026-12-01T15:38:43.427420+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/magnemite.shtml",
+      "sha256": "7f931ac97b3681863a1867059679a9122147e8e3bf4198849661ed78cbd76725",
+      "fetchedAt": "2026-12-01T15:38:43.090553+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/magneton.shtml",
+      "sha256": "0253ede3793a91078a499f50b150b66dc760b9760f693f1499179b10f0229350",
+      "fetchedAt": "2026-12-01T15:38:43.852777+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/mankey.shtml",
+      "sha256": "cb0d6b7e9b761ca2ba7f420ed36d94a42e3bd14ca4e39fb497f825a6ad467fee",
+      "fetchedAt": "2026-12-01T15:38:44.079744+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/mareep.shtml",
+      "sha256": "9db128955eb56088786e94543dc61bd0cd0fe0b2ad62d27d6d6b4bf772fab038",
+      "fetchedAt": "2026-12-01T15:38:44.432452+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/marshtomp.shtml",
+      "sha256": "18dfc7630f043919c39769eccae4e146f640b91a6fc4f9ed29d597805357eba1",
+      "fetchedAt": "2026-12-01T15:38:44.129078+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/meowth.shtml",
+      "sha256": "64485cfee74340bf97bdff0af0cc490aa477ca4cb64d3d965ca82085cf918b79",
+      "fetchedAt": "2026-12-01T15:38:44.467048+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/metapod.shtml",
+      "sha256": "96b69a882ee0ba0c135de3118cc4b8b316ca00eb58c7f18b78364918f6f31637",
+      "fetchedAt": "2026-12-01T15:38:45.140316+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/mimejr..shtml",
+      "sha256": "7623cb52d86990639c32bfd982f74f7cb2f43290cad4d74263ff2449844ef9a6",
+      "fetchedAt": "2026-12-01T15:38:45.202602+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/misdreavus.shtml",
+      "sha256": "7b344a1b9cc9df15276efa6c4de6aa00c88021531c1cdf5fbde9f272c8382a6c",
+      "fetchedAt": "2026-12-01T15:38:45.176968+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/monferno.shtml",
+      "sha256": "098af89c4d168d7bab333c6e6864a040a6b1cbf7b908dec5e1ada6cf5a041ea8",
+      "fetchedAt": "2026-12-01T15:38:45.557227+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/mudkip.shtml",
+      "sha256": "10a9d73607384409cfb4d5b91a28e6c3777e875a107b651a34faa69ed376bbdf",
+      "fetchedAt": "2026-12-01T15:38:45.504120+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/munna.shtml",
+      "sha256": "5b539e166e86d7e417c46e4dd0870de6b31126b4aab648d3171a6cd61bb1e5b6",
+      "fetchedAt": "2026-12-01T15:38:46.881911+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/murkrow.shtml",
+      "sha256": "92fee7d4f49e62ede54a809334e5f2366c69485a29bdca0405f3a534f302185a",
+      "fetchedAt": "2026-12-01T15:38:46.316647+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/natu.shtml",
+      "sha256": "b9c07ed87fb8c342515c001d2dced5a2fc3b2e0dd2e39b37d0419e4c5dd82dcf",
+      "fetchedAt": "2026-12-01T15:38:46.265378+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/noibat.shtml",
+      "sha256": "59e9785d2c67f1ed3ef92850f99746f52b47b7b2091e1b2ef1072fefceee17a2",
+      "fetchedAt": "2026-12-01T15:39:01.749081+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/onix.shtml",
+      "sha256": "2514f223d7f7f356e3ab60539af5022800c31dcdad49d8f801f8143b3fcd67a9",
+      "fetchedAt": "2026-12-01T15:39:01.848189+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/paldeanwooper.shtml",
+      "sha256": "eb1d7b9c33dedd4f21fbfa830005d8a51d97a9121c7800603b11cc4040819e5c",
+      "fetchedAt": "2026-12-01T15:39:01.941030+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/pawmi.shtml",
+      "sha256": "f36208cdd154c0dc1a227a738e0b4cee456802549f4f8d4e29067d364201094c",
+      "fetchedAt": "2026-12-01T15:39:01.860722+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/pawmo.shtml",
+      "sha256": "8070e2b63923ba16d62986f191dd16ac65b98f863bbf0a1754862535f1052239",
+      "fetchedAt": "2026-12-01T15:39:01.758822+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/pichu.shtml",
+      "sha256": "f548be5ae37bef8fe85394e6c6e79e5a7465780e6c959a901d986f4ccb30483d",
+      "fetchedAt": "2026-12-01T15:39:03.109008+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/pikachu.shtml",
+      "sha256": "d5e66c6a74da4f83a1b5042ccde66c85835fef7eded1863b807729cd92a76bbb",
+      "fetchedAt": "2026-12-01T15:39:03.470976+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/piplup.shtml",
+      "sha256": "0ea7ebb7681b82bbfac60cef8c9da91e3be37a32c8421cec5690f4d9379212ba",
+      "fetchedAt": "2026-12-01T15:39:03.244251+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/prinplup.shtml",
+      "sha256": "b0a62adc154aa22fe81f942a4c2a52729502454c51566097281df30b2aa5409d",
+      "fetchedAt": "2026-12-01T15:39:02.908890+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/psyduck.shtml",
+      "sha256": "22903c1bd2c77021d3d5de8c22068c9a45745a7394bad61c222020862b7449fe",
+      "fetchedAt": "2026-12-01T15:39:03.085648+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/pumpkaboo.shtml",
+      "sha256": "9d2aea35f34deec3c1d12e87e16afb973e135b709ab1a1e8341b266f09a1affb",
+      "fetchedAt": "2026-12-01T15:41:11.490390+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/pumpkaboojumbovariety.shtml",
+      "sha256": "dfbed1ccc14cbdd01bf5d37581418ed7ceef7c79515cf7f8d7b6fda2f942cb04",
+      "fetchedAt": "2026-12-01T15:39:03.971626+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/pumpkaboolargevariety.shtml",
+      "sha256": "adafb3d57ed2256e79fec94806f72c22283e5a6d28d797f7a8dcc32bfe30ad41",
+      "fetchedAt": "2026-12-01T15:39:05.374156+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/pumpkaboosmallvariety.shtml",
+      "sha256": "36da7c8ae136ac73ba8023340ae46de46869aedca3ebd47565b5e2cf15c685a6",
+      "fetchedAt": "2026-12-01T15:39:04.423064+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/pupitar.shtml",
+      "sha256": "19d9acd2ec7500f61e0acbc7661b923a884858564426c6db53232522beda3815",
+      "fetchedAt": "2026-12-01T15:39:04.312928+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/quaxly.shtml",
+      "sha256": "fbac22abdf2038a98dad9c73f78e1fb046dab8a6e86ddfd49240fd215c1fdcc5",
+      "fetchedAt": "2026-12-01T15:39:06.165673+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/quaxwell.shtml",
+      "sha256": "99cf30daea0f6da1bc39b69984259e47e0ad21dcade004e2797f27e99b2e7189",
+      "fetchedAt": "2026-12-01T15:39:07.716762+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/quilava.shtml",
+      "sha256": "e6b1b94682a6eff4750ecad660f06552fa78478c54b33b9915af4e5cac835089",
+      "fetchedAt": "2026-12-01T15:39:06.337872+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/ralts.shtml",
+      "sha256": "00d737f5d9ed489ba6c62ab01c020ff712046d72d0c56e2419a07cc70cd2c59b",
+      "fetchedAt": "2026-12-01T15:39:08.296312+00:00",
+      "rows": 4
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/rattata.shtml",
+      "sha256": "dee0cb04bb4a6c8f0e115ce56ebacc19d9ceea8a82e7e7f2c3d0abc35648f297",
+      "fetchedAt": "2026-12-01T15:39:07.004448+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/riolu.shtml",
+      "sha256": "90d095a3ad5f62b502804d38c23d9ab9f54d5393c4180f84fcfbf1466142d953",
+      "fetchedAt": "2026-12-01T15:39:07.965839+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/rufflet.shtml",
+      "sha256": "41e1015435be022bd377c695027c5a5e5b76299a311b76694323bab3e0f3cb73",
+      "fetchedAt": "2026-12-01T15:39:08.051804+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/sandshrew.shtml",
+      "sha256": "4697df2b266a0a94fd13f5b1b33062b4710d788503de5de698c9f35dd15adcaa",
+      "fetchedAt": "2026-12-01T15:39:08.618037+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/sealeo.shtml",
+      "sha256": "a5a1a2a4d3ceac2943943398fb3afe6f0060e8ea66dd4adf30ed24f85e48b803",
+      "fetchedAt": "2026-12-01T15:39:09.756131+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/shelgon.shtml",
+      "sha256": "87c4b264b4511d4fa5b25183463f5001ed63c229eb97ae8b20146820f5af2215",
+      "fetchedAt": "2026-12-01T15:39:09.636395+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/shinx.shtml",
+      "sha256": "e213511bba82c9ae446b21ebb9e6f318ca45652dc6d5d6d19cca41691c5afa1d",
+      "fetchedAt": "2026-12-01T15:39:09.263370+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/shuppet.shtml",
+      "sha256": "807a65369f5900d00f393ca5ca151ccde3fd87ef6234c579a97bb504ce458a40",
+      "fetchedAt": "2026-12-01T15:39:09.599057+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/slakoth.shtml",
+      "sha256": "4ce789d76ab0194629db5079967a1af9e9ff5785b16515742db37fcedb9d3c5a",
+      "fetchedAt": "2026-12-01T15:39:10.790408+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/slowpoke.shtml",
+      "sha256": "2e81c181926c8ba98ca04b2ae8f6dec2d67ea54cf0544d1dab9efcf983e7e814",
+      "fetchedAt": "2026-12-01T15:39:10.510847+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/sneasel.shtml",
+      "sha256": "064fb4f0afa8b0691d81a0402e0d990491b63a783d6fe4217793edcb707dbbb3",
+      "fetchedAt": "2026-12-01T15:39:11.876009+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/snover.shtml",
+      "sha256": "0bea1012a3ede29ff8417655dda8a52e4019c64905864b2c726840228e7993e0",
+      "fetchedAt": "2026-12-01T15:39:11.045834+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/spheal.shtml",
+      "sha256": "33f15cb17b201b3698acfbdabb2b82bdddf7f6df7a4bcba1a005e4b9ddbddbaa",
+      "fetchedAt": "2026-12-01T15:39:10.941370+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/sprigatito.shtml",
+      "sha256": "e01a8ed9fcfaf1436a45889ba9eb307c99f24ac43d121f0bc2fe629db774c511",
+      "fetchedAt": "2026-12-01T15:39:12.577346+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/squirtle.shtml",
+      "sha256": "4e430649e5190d8c92d73eb635ee0f0a2d3ea5642fbaa1ccd875ca6922becf1f",
+      "fetchedAt": "2026-12-01T15:39:12.895964+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/stufful.shtml",
+      "sha256": "693b2952a5bcb30bb930e14d22a2b03dda437b799856e4540b6c7f1792bfdb80",
+      "fetchedAt": "2026-12-01T15:39:12.242522+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/swablu.shtml",
+      "sha256": "1190f9354afe8d0ff1a72dc1e7c1d9fab44d4560bac07c122df6cc5da2591e44",
+      "fetchedAt": "2026-12-01T15:39:12.288822+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/tinkatink.shtml",
+      "sha256": "864f4cca8d498066275c1075b53ff8b8e8294e21ebd108c02ffa11d1a0e0428a",
+      "fetchedAt": "2026-12-01T15:39:13.003361+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/tinkatuff.shtml",
+      "sha256": "9e02ed36b4f809bd0def463652429aa3f396e1d59b05768989c2243914e53668",
+      "fetchedAt": "2026-12-01T15:39:13.444298+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/togepi.shtml",
+      "sha256": "be434021d880c94d1ac46b128165068639216bdf87067486082f9cc354b84d27",
+      "fetchedAt": "2026-12-01T15:39:14.570977+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/togetic.shtml",
+      "sha256": "e2539e5bb4f52102b4e7f60d8385526878e914293828e4b189b1147da5864115",
+      "fetchedAt": "2026-12-01T15:39:13.791140+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/torchic.shtml",
+      "sha256": "c1f783ceb2c065304909e1b3aa890f22cac912618abc8def8dd5b040528926bc",
+      "fetchedAt": "2026-12-01T15:39:14.547009+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/totodile.shtml",
+      "sha256": "a9da7812c5d849c8bf066c4c439edf3dc8df800c77bd0c2f671adf1150152358",
+      "fetchedAt": "2026-12-01T15:39:14.777746+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/toxel.shtml",
+      "sha256": "6e863339245659f7cd6eff78603cc4529003f70c22284e7e0a3a1025140077ca",
+      "fetchedAt": "2026-12-01T15:39:14.843395+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/trapinch.shtml",
+      "sha256": "a5f0960115390f5188d6ff9e44da39a0e578e52d41dd1bb8470e46c761ff28b6",
+      "fetchedAt": "2026-12-01T15:39:15.217589+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/treecko.shtml",
+      "sha256": "272f8e5bd0e976fd7aca0dbb00e067fe258fbcbe2bbb247d91f722916562fb9b",
+      "fetchedAt": "2026-12-01T15:39:16.440895+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/turtwig.shtml",
+      "sha256": "eac3898e2f98b23d7996e79bf3ee75558e4b80dfb75cba74aba6daeaba686620",
+      "fetchedAt": "2026-12-01T15:39:16.466270+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/tyrunt.shtml",
+      "sha256": "02ffbb14f3c0cc2a679c5b1b8d14ccd91768ed805aa7614e56b183e9a7c3f66c",
+      "fetchedAt": "2026-12-01T15:39:15.904376+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/vibrava.shtml",
+      "sha256": "c72ce3f48ef980dacf0e7752e9e6a8c554eb70d134cd4f53ab6fa68675f060d1",
+      "fetchedAt": "2026-12-01T15:39:15.952591+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/vigoroth.shtml",
+      "sha256": "e0dae10a97d67dccc63c83e7cf68c3b74509ca52bea9482d3abcbaad42f41726",
+      "fetchedAt": "2026-12-01T15:39:16.325600+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/vulpix.shtml",
+      "sha256": "b589aa13bdbe84b55f7488c3427b1c2216863ef7683e26f04e8eab53a7f8a87f",
+      "fetchedAt": "2026-12-01T15:39:17.023577+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/wartortle.shtml",
+      "sha256": "b76c4143797217b8386d1c9db2980fcbe43e88bbbb35d09fc4ad4126e0ce9cce",
+      "fetchedAt": "2026-12-01T15:39:17.049188+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/weepinbell.shtml",
+      "sha256": "a4bb61f46eecebe4d835b64e3360f4b41cab7cb579b2789050f83307ea6fa4d1",
+      "fetchedAt": "2026-12-01T15:39:17.445139+00:00",
+      "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/wooper.shtml",
+      "sha256": "4853936bf5fc939e967818ada6cfda80d86f358d1c0b4e3eb93c2303930d4577",
+      "fetchedAt": "2026-12-01T15:39:17.783472+00:00",
+      "rows": 1
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/wynaut.shtml",
+      "sha256": "ea3197228eb132cd97bae090a9f47bc70c0e943c8a743157b855fea826806576",
+      "fetchedAt": "2026-12-01T15:39:18.223889+00:00",
+      "rows": 1
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import {ingredientCount} from './picker.js';
 import { ISLANDS,islandById,currentForecast,weekKey } from './core/week.js';
 import { DISH_TYPES,mixedRecipe } from './core/food.js';
 import {chevronRightIcon} from './icons.js';
@@ -19,7 +20,7 @@ export function createWeekViews(ctx){
   }
   function summary(){
     const {state}=ctx.read(),island=islandById(state.islandId),review=state.week.key!==weekKey();
-    return '<button type="button" class="week-summary" data-dialog="weekDialog" aria-label="编辑本周小岛"><span class="week-land-art">'+image(island.image,'','')+'</span><span class="week-summary-copy"><small>本周小岛</small><strong>'+e(island.name)+'</strong><span>'+e(DISH_TYPES[state.dishType])+' · '+state.settings.areaBonus+'%'+(state.settings.goodCamp?image('img/misc/camp.png','好露营券生效','week-camp-badge'):'')+'</span></span><span class="week-summary-berries">'+(state.favorites.length?berryImages(state.favorites):'<small>树果待选</small>')+'</span>'+(review?'<span class="week-review">本周待更新</span>':'')+'</button>';
+    return '<button type="button" class="week-summary" data-dialog="weekDialog" aria-label="编辑本周小岛"><span class="week-land-art">'+image(island.image,'','')+'</span><span class="week-summary-copy"><small>本周小岛</small><strong>'+e(island.name)+'</strong><span title="岛屿加成">+'+state.settings.areaBonus+'%'+(state.settings.goodCamp?image('img/misc/camp.png','好露营券生效','week-camp-badge'):'')+'</span></span><span class="week-summary-icons"><span class="week-dish-icon" title="'+e(DISH_TYPES[state.dishType])+'">'+image(mixedRecipe(state.dishType).image,'','')+'<small>'+e(DISH_TYPES[state.dishType])+'</small></span><span class="week-summary-berries">'+(state.favorites.length?berryImages(state.favorites):'<small>树果待选</small>')+'</span></span>'+(review?'<span class="week-review">本周待更新</span>':'')+'</button>';
   }
   function dialogs(){
     const {state}=ctx.read(),island=islandById(state.islandId);
@@ -36,7 +37,7 @@ export function createWeekViews(ctx){
   function supply(hours=0){
     const {catalog,state}=ctx.read(),forecast=currentForecast(catalog,state);
     if(!forecast.available)return '<div class="team-supply"><div class="section-caption"><h3>食材收益</h3><button type="button" class="quiet" data-page="team">设置队伍</button></div><span class="metadata">'+e(forecast.missing?.[0]||'队伍资料未完整')+'</span></div>';
-    return '<div class="team-supply"><div class="section-caption"><div class="supply-title"><h3>食材收益 '+help('按当前队伍的平均产出估算，实际收取会有波动。')+'</h3><small>个 / 小时</small></div><button type="button" class="supply-recipes" data-dialog="recipeSupplyDialog" aria-haspopup="dialog">队伍料理'+chevronRightIcon+'</button></div><div class="supply-members">'+state.currentTeam.map(id=>state.profiles.find(x=>x.id===id)).filter(Boolean).map(p=>monImage(p,'')).join('')+'</div><div class="supply-foods">'+Object.entries(forecast.ingredients).map(([id,n])=>'<span title="'+e(catalog.ingredients.get(id).name)+'">'+image(catalog.ingredients.get(id).image,'','')+'<span><b>'+ctx.fmt(n/24,n/24<.1?2:1)+'</b>'+(hours>0?'<small>预计 +'+Math.floor(n*hours/24)+'</small>':'')+'</span></span>').join('')+'</div></div>';
+    return '<div class="team-supply"><div class="section-caption"><div class="supply-title"><h3>食材收益 '+help('按当前队伍的平均产出估算，实际收取会有波动。')+'</h3><small>个 / 小时</small></div><button type="button" class="supply-recipes" data-dialog="recipeSupplyDialog" aria-haspopup="dialog">队伍料理'+chevronRightIcon+'</button></div><div class="supply-members">'+state.currentTeam.map(id=>state.profiles.find(x=>x.id===id)).filter(Boolean).map(p=>monImage(p,'')).join('')+'</div><div class="supply-foods">'+Object.entries(forecast.ingredients).map(([id,n])=>ingredientCount(catalog.ingredients.get(id),ctx.fmt(n/24,n/24<.1?2:1),{reserveDetail:true,detail:hours>0?'预计 '+(state.inventory[id]||0)+'+'+Math.floor(n*hours/24):'现有 '+(state.inventory[id]||0)})).join('')+'</div></div>';
   }
   return {summary,dialogs,page,berryFields,primaryFields,supply};
 }

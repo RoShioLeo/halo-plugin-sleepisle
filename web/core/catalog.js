@@ -41,7 +41,12 @@ export class Catalog {
       if(!ing || !species.ingredientOptions[i].some(x=>x.id===ing.id))throw new Error('第 '+(i+1)+' 食材槽不在该宝可梦候选范围内');
       return ing.id;
     });
-    return {id:input.id||null,speciesId:species.id,nickname:String(input.nickname||'').trim().slice(0,40),
+    const gender=input.gender||null;
+    if(gender!==null&&!['male','female'].includes(gender))throw new Error('性别无效');
+    const sleepHours=input.sleepHours==null||input.sleepHours===''?null:Number(input.sleepHours);
+    if(sleepHours!==null&&(!Number.isFinite(sleepHours)||sleepHours<0||sleepHours>100000))throw new Error('共同睡眠时间无效');
+    if(sleepHours!==null&&sleepHours<([0,200,500,1000,2000][input.ribbon||0]||0))throw new Error('共同睡眠时间低于所选缎带的要求');
+    return {id:input.id||null,speciesId:species.id,nickname:String(input.nickname||'').trim().slice(0,40),gender,sleepHours,
       nature:nature?.id||null,subskills,ingredients,
       level:input.level==null||input.level===''?null:integer(input.level,1,100,'等级'),
       skillLevel:input.skillLevel==null||input.skillLevel===''?null:integer(input.skillLevel,1,8,'主技能等级'),

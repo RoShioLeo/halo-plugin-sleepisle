@@ -103,14 +103,15 @@ test('only the actual first meal can be committed; future plans do not write or 
   state=await store.confirmMeal(state.revision,result.first);assert.equal(state.inventory.apple,2);assert.equal(state.inventory.milk||0,0);
 });
 
-test('team cooking uses identical stock, reservations, timing and capacity, with the island bonus applied once',()=>{
+test('team cooking uses sustainable daily supply while short-term meal planning keeps stock and one-off capacity',()=>{
   const members=['9','6','3','26','282'].map(id=>profile(id)),settings={basePot:51,actualPot:60,skillBonus:7,areaBonus:35};
   const context={inventory:{apple:30,milk:30,tail:4},minimum:{tail:4},plans:[],times:[{hours:0},{hours:8},{hours:24}]};
   const team=evaluateTeam(catalog,members,settings,'curry',null,context);
   const food=planMeals(catalog,{...context,supply:team.ingredients,settings,type:'curry'});
-  assert.equal(team.cooking.energy,food.energy);assert.equal(team.cookingEnergy,food.energy);
-  close(assert,team.totalEnergy,team.berryEnergy+team.skillEnergy+food.energy);
-  assert.equal(team.cooking.plan.first.capacity.total,60);assert.equal(team.cooking.plan.meals[1].capacity.total,51);
+  assert.equal(team.cooking.plan.basis,'sustainable-daily');assert.equal(team.capacity,51);
+  close(assert,team.totalEnergy,team.berryEnergy+team.skillEnergy+team.cookingEnergy);
+  assert.equal(food.first.capacity.total,60);assert.equal(food.meals[1].capacity.total,51);
+  for(const [id,n]of Object.entries(team.cooking.plan.used))assert.ok(n<=(team.ingredients[id]||0)+1e-7);
 });
 
 test('small owned boxes match exhaustive team comparisons and applying ids preserves the displayed captain',()=>{

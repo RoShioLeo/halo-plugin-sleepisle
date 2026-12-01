@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none" role="img" aria-labelledby="logo-title logo-description">
   <title id="logo-title">眠岛研究所</title>
-  <desc id="logo-description">小尺寸图标：薄荷底、金色月牙和深青绿椰树小岛。</desc>
+  <desc id="logo-description">小尺寸图标：薄荷底、金色月牙和深青绿椰树小岛与蓝色海浪。</desc>
   <rect width="64" height="64" rx="16" fill="#EAF4ED"/>
   <!-- Circular crescent, optically weighted for favicon and plugin-list sizes. -->
   <path id="moon" d="M15.95509 7.55764 A9.5 9.5 0 1 0 25.31414 21.59621 A8.5 8.5 0 0 1 15.95509 7.55764 Z" stroke="#946D12" stroke-width="2.8" stroke-linejoin="round"/>
@@ -13,5 +13,5 @@
     <path d="M43 23 C50 26.2 53.8 32.6 51.6 38.3 C50.6 31.8 47.1 27.1 43 23Z"/>
   </g>
   <path id="island" d="M13.5 49 Q31.8 38.5 50.5 49" stroke="#426B5B" stroke-width="3" stroke-linecap="round"/>
-  <path id="shoreline" d="M9 56 Q21.5 53 34 56 T59 56" stroke="#426B5B" stroke-width="3.1" stroke-linecap="round"/>
+  <path id="shoreline" d="M9 56 Q21.5 53 34 56 T59 56" stroke="#3C7EAA" stroke-width="3.1" stroke-linecap="round"/>
 </svg>
