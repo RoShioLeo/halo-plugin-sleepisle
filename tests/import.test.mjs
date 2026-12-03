@@ -3,6 +3,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { catalog,example } from './helpers.mjs';
 import { normalizeBag,normalizePokemon,confirmedBagItems,normalizeRecipeLevels,confirmedRecipeLevels } from '../web/core/recognition.js';
+
+test('an explicitly empty screenshot can be reviewed, an inconclusive recognition cannot',()=>{
+  assert.deepEqual(normalizeBag(catalog,{items:[],reportedUsed:0}).items,[]);
+  assert.throws(()=>normalizeBag(catalog,{items:[]}),/没有返回可核对/);
+});
 import { Catalog } from '../web/core/catalog.js';
 const reference=JSON.parse(fs.readFileSync(new URL('./recognition-reference.json',import.meta.url)));
 const recipesReference=JSON.parse(fs.readFileSync(new URL('./recipe-levels-reference.json',import.meta.url)));

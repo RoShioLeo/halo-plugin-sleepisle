@@ -36,7 +36,7 @@ export class AccountStore extends Store {
       for(let attempt=0;attempt<4;attempt++){
         const before=this.load(),next=structuredClone(before);
         if(action(next)===false)return before;
-        invalidateMealPlanning(before,next);
+        invalidateMealPlanning(before,next,this.catalog);
         const checked=validateState(this.catalog,next);checked.meals=next.meals.slice(-20);
         try{
           // Every retry reruns the operation against current data, including cooking guards.

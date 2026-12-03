@@ -8,6 +8,7 @@ import {recipeSupplyDialog} from './recipe-supply-view.js';
 import {evolutionTargets,evolutionComparison} from './core/evolution.js';
 import {evolutionEligibility} from './core/evolution-advice.js';
 import {forecastSettings} from './core/week.js';
+import {MEAL_STRATEGIES} from './core/meal-strategy.js';
 export function subskillTone(id){
   if(!id)return '';
   if(id.includes('Bonus')||id==='Berry Finding S'||id==='Skill Level Up M')return 'gold';
@@ -54,6 +55,16 @@ export function createGameViews(ctx) {
   function reservePlanCards(){
     const {catalog,state}=ctx.read();
     return state.plans.map(plan=>{const recipe=catalog.recipes.get(plan.recipeId);return '<article class="reserve-plan-card">'+button('remove-plan','×','quiet reserve-plan-remove','data-id="'+e(plan.id)+'" aria-label="移除'+e(recipe.name)+'预留"')+image(recipe.image,'','')+'<h3>'+e(recipe.name)+'</h3><b>× '+plan.servings+'</b><small>'+e(ctx.planReadiness(plan))+'</small></article>';}).join('')+'<button type="button" class="reserve-plan-add" data-dialog="reservePlanDialog" aria-haspopup="dialog"><span aria-hidden="true">+</span><strong>添加预留</strong></button>';
+  }
+  function mealStrategyFields(state){
+    const target=state.settings.mealTargetId;
+    const targetId=ctx.read().catalog.recipes.get(target)?.type===state.dishType?target:'';
+    const selected=state.settings.mealStrategy;
+    const strategy=selected==='target'&&!targetId?'balanced':selected;
+    const options=Object.entries(MEAL_STRATEGIES).map(([id,label])=>'<option value="'+id+'"'+(strategy===id?' selected':'')+'>'+label+'</option>').join('');
+    const description='综合规划兼顾能量与练级。能量优先比较整周收益。均衡练级优先等级低、本周做得少的菜。定向练级优先给所选菜谱积累经验。';
+    return '<div class="meal-strategy-settings"><div class="field"><span class="field-caption"><label for="mealStrategy">规划策略</label>'+help(description,'规划策略说明')+'</span><select id="mealStrategy">'+options+'</select></div>'+
+      '<div id="mealTargetField"'+(['balanced','target'].includes(strategy)?'':' hidden')+'>'+select('mealTarget','目标菜谱',[{id:'',name:'未指定'},...recipeChoices(state.dishType,false)],targetId)+'</div></div>';
   }
   return {
     modal,reservePlanCards,
@@ -114,11 +125,12 @@ export function createGameViews(ctx) {
       const planEditor=modal('reservePlanDialog','添加菜谱预留','<div class="reserve-editor">'+select('reserveRecipe','菜谱',[...catalog.recipes.values()].sort((a,b)=>(a.order||0)-(b.order||0)),catalog.data.recipes[0].id)+number('reserveServings','份数',1,1,21)+'</div>','<button type="button" data-dialog-close>取消</button>'+button('add-plan','确认添加','primary'));
       const currentPlans=state.plans.filter(x=>catalog.recipes.get(x.recipeId).type===type);
       const mealOptions='<div class="meal-options">'+select('currentPlan','使用的预留计划',[{id:'',name:'未指定'},...currentPlans.map(x=>({id:x.id,name:catalog.recipes.get(x.recipeId).name+' ×'+x.servings}))],foodDraft.currentPlanId)+checkbox('avoidRecipe','避免追加成其他菜谱',foodDraft.avoidOtherRecipes)+'</div>';
-      const conditions=modal('foodConditions','本餐条件',ctx.capacityForm(mealOptions),button('save-food-conditions','保存条件','primary'));
+      const conditions=modal('foodConditions','本餐条件',mealStrategyFields(state)+ctx.capacityForm(mealOptions),button('save-food-conditions','保存条件','primary'));
       const reserveCount=state.plans.length+Object.values(state.minimum).filter(n=>n>0).length;
       const levelRecipes=[...catalog.recipes.values()].sort((a,b)=>Number(b.type===type)-Number(a.type===type)||(a.order||0)-(b.order||0));
       const levels=modal('recipeLevelsDialog','菜谱等级','<div class="recipe-levels-toolbar"><label class="dialog-search-label"><input type="search" data-filter="recipeLevelsGrid" placeholder="搜索菜谱" aria-label="搜索菜谱等级"></label><button type="button" data-import="recipes">导入菜谱截图</button></div><div id="recipeLevelsGrid" class="recipe-levels-grid">'+levelRecipes.map(recipe=>'<article class="recipe-level-tile" data-filter-text="'+e(recipe.name+' '+(recipe.aliases||[]).join(' '))+'">'+image(recipe.image,'','')+'<strong>'+e(recipe.name)+'</strong><label class="recipe-level-input"><span>等级</span><input id="recipe-level-'+recipe.id+'" data-recipe-level="'+recipe.id+'" type="number" inputmode="numeric" min="1" max="70" value="'+(state.settings.recipeLevels[recipe.id]||1)+'" aria-label="'+e(recipe.name)+'等级"></label></article>').join('')+'</div>',button('save-recipe-levels','保存等级','primary'));
-      const preparation='<div class="forecast-preparation"><div class="forecast-hours">'+number('forecastHours','备餐时间 / 小时',foodDraft.hours,0,168,'step="0.5"','0 小时按现有食材推荐；增加时间后，计入队伍预计收集的食材。')+'</div>'+button('prepare-next-meal','准备下一餐')+'</div>';
+      const preparation='<div class="forecast-preparation"><div class="forecast-hours">'+number('forecastHours','备餐时间 / 小时',foodDraft.hours,0,168,'step="0.5"','0 小时按现有食材推荐；增加时间后，计入队伍预计收集的食材。')+'</div>'+button('prepare-next-meal','准备下一餐')+'</div>'+
+        button('plan-meal',foodDraft.hours>0?'规划下一餐':'规划本餐','primary meal-plan-action');
       return '<div class="game-topline"><h2>食材规划</h2><div class="game-top-actions"><button type="button" class="game-entry" data-import="inventory">'+icon('ingredients')+'<span>更新背包</span><small>'+total+'</small></button>'+opener('reserveDialog',reserveCount?'预留 · '+reserveCount:'预留',icon('stockpile_strength'))+'</div></div><div class="stock-preview">'+(chips||'<span class="muted">背包为空</span>')+'</div><div class="split game-split"><section class="game-panel cooking-sheet"><input type="hidden" id="dishType" value="'+type+'"><div class="meal-choice-heading"><span>'+e(DISH_TYPES[type])+'</span><div><button type="button" class="quiet" data-dialog="recipeLevelsDialog">菜谱等级</button><button type="button" class="quiet" data-dialog="weekDialog">本周设置</button></div></div>'+select('mealRecipe','本餐料理',[{id:'auto',name:'推荐料理'},...recipeChoices(type).map(recipe=>({...recipe,recommended:recipe.id===recommendedRecipeId}))],foodDraft.mealRecipe)+opener('foodConditions','锅容量 · '+potCapacity(state.settings).total,icon('pot'))+ctx.weekViews.supply(foodDraft.hours)+preparation+'</section><section class="game-panel result-panel" id="mealResult">'+result+'</section></div>'+bag+reserve+planEditor+conditions+levels+recipeSupplyDialog({...ctx,modal});
     },
     team(result) {
@@ -131,7 +143,8 @@ export function createGameViews(ctx) {
       const objective=state.settings.teamMode==='berries'?'树果能量':state.settings.teamMode==='ingredients'?'食材基础能量':'总能量';
       const currentEnergy=currentTeamReport?.available?'<span class="current-team-energy"><strong>'+ctx.fmt(currentTeamReport.score)+'</strong><small>'+objective+' / 日</small>'+help('按本周条件估算当前五只伙伴的日产出；料理按稳定供给的长期平均计算，不消耗现有背包。','当前队伍能量说明')+'</span>':'';
       const modes='<div class="recommend-modes">'+[['balanced','综合'],['berries','树果'],['ingredients','食材']].map(([id,label])=>button('team-mode',label,'','data-value="'+id+'" aria-pressed="'+(state.settings.teamMode===id)+'"')).join('')+'</div>';
-      return '<div class="game-topline"><h2>组队推荐</h2><span class="weekly-caption">'+e(DISH_TYPES[state.dishType])+'</span></div><section class="game-panel"><input type="hidden" id="teamType" value="'+state.dishType+'"><div class="team-strategy">'+modes+help('综合比较树果、主技能与三餐能量；树果方向比较树果能量；食材方向比较普通帮忙食材的基础能量。锁定伙伴会保留在推荐中。')+'<button type="button" class="quiet team-goal-entry" data-dialog="teamGoals"'+(state.settings.teamMode==='berries'?' hidden':'')+'>'+e(teamTarget?catalog.recipes.get(teamTarget).name:'目标料理')+'</button></div><div class="section-caption current-team-caption"><div class="current-team-heading"><h3>本周队伍</h3>'+currentEnergy+'</div><div class="team-heading-actions">'+opener('teamLocks','锁定伙伴',image('img/misc/team.png','','game-icon'))+'</div></div><div class="current-team-slots">'+slots+'</div>'+(hasTeamResult?'<div class="actions main-actions">'+button('recommend','重新推荐','primary')+'</div>':'')+'</section><section id="teamResults" class="game-team-results">'+result+'</section>'+goals+locks;
+      const goPlus='<div class="go-plus-controls"><div>'+checkbox('goPlusEnabled','GO Plus+',state.settings.goPlusEnabled)+help('睡帽皮卡丘作为额外帮手，按友好度计入树果和食材；不占五人位置，不计转补给站奖励。','GO Plus+ 计算说明')+'</div>'+(state.settings.goPlusEnabled?'<div class="go-plus-level"><label for="goPlusLevel">友好度</label>'+ctx.countInput('goPlusLevel','GO Plus+ 友好度',state.settings.goPlusLevel,1,20)+'</div>':'')+'</div>';
+      return '<div class="game-topline"><h2>组队推荐</h2><span class="weekly-caption">'+e(DISH_TYPES[state.dishType])+'</span></div><section class="game-panel"><input type="hidden" id="teamType" value="'+state.dishType+'"><div class="team-strategy">'+modes+help('综合比较树果、主技能与三餐能量；树果方向比较树果能量；食材方向比较普通帮忙食材的基础能量。锁定伙伴会保留在推荐中。')+'<button type="button" class="quiet team-goal-entry" data-dialog="teamGoals"'+(state.settings.teamMode==='berries'?' hidden':'')+'>'+e(teamTarget?catalog.recipes.get(teamTarget).name:'目标料理')+'</button></div><div class="section-caption current-team-caption"><div class="current-team-heading"><h3>本周队伍</h3>'+currentEnergy+'</div><div class="team-heading-actions">'+opener('teamLocks','锁定伙伴',image('img/misc/team.png','','game-icon'))+'</div></div><div class="current-team-slots">'+slots+'</div>'+goPlus+(hasTeamResult?'<div class="actions main-actions">'+button('recommend','重新推荐','primary')+'</div>':'')+'</section><section id="teamResults" class="game-team-results">'+result+'</section>'+goals+locks;
     },
     box() {
       const {catalog,state}=ctx.read();

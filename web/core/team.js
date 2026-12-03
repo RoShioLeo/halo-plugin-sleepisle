@@ -1,6 +1,7 @@
 import { effects, production,energyMean,wakingEnergy } from './math.js';
 import { recipeEnergy } from './food.js';
 import {sustainableCooking} from './team-cooking.js';
+import {goPlusProduction} from './go-plus.js';
 export function forecastTeam(catalog,members,settings={}) {
   const bonus=members.reduce((a,p)=>a+effects(catalog,p.subskills,p.level||1).helpingBonus,0);
   const sleepBonus=members.reduce((a,p)=>a+effects(catalog,p.subskills,p.level||1).energyBonus,0);
@@ -19,8 +20,10 @@ export function forecastTeam(catalog,members,settings={}) {
   }
   const ingredients={};
   reports.forEach(r=>Object.entries(r.ingredients).forEach(([id,n])=>ingredients[id]=(ingredients[id]||0)+n));
+  const goPlus=goPlusProduction(catalog,settings);
+  if(goPlus)for(const [id,n]of Object.entries(goPlus.ingredients))ingredients[id]=(ingredients[id]||0)+n;
   return {available:true,members:members.map((p,i)=>({profile:p,...reports[i]})),ingredients,
-    berryEnergy:reports.reduce((a,x)=>a+x.berryEnergy,0),skillEnergy:reports.reduce((a,x)=>a+x.directSkillEnergy,0),
+    ...(goPlus?{goPlus}:{}),berryEnergy:reports.reduce((a,x)=>a+x.berryEnergy,0)+(goPlus?.berryEnergy||0),skillEnergy:reports.reduce((a,x)=>a+x.directSkillEnergy,0),
     warnings:[...new Set(reports.map(x=>x.warning).filter(Boolean).concat(reports.some(x=>x.effect.kind==='ingredients')?['随机技能食材未计入持续料理供给']:[]))]};
 }
 export function evaluateTeam(catalog,members,settings,type,targetId=null) {

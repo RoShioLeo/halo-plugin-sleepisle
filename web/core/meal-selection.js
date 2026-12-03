@@ -1,0 +1,23 @@
+import {saveSingleMeal,selectSingleMeal} from './single-meal.js';
+import {completedMealSlots} from './meal-planner.js';
+
+export const mealRecipeChoice=plan=>plan?.kind==='single'?plan.status==='planned'&&plan.selectionMode==='auto'?'auto':plan.recipeId:'auto';
+
+function inputs(state){
+  const plan=state.mealPlanning,{threshold,teamMode,mealStrategy,mealTargetId,mealHours,energyMultiplier,collectionHours,goPlusEnabled,goPlusLevel,...settings}=state.settings;
+  const hasSupply=plan?.hours>0||state.currentTeam.length>0||goPlusEnabled;
+  const supply=hasSupply?[mealHours,energyMultiplier,collectionHours,goPlusEnabled,goPlusEnabled?goPlusLevel:null,state.currentTeam,state.currentTeam.map(id=>state.profiles.find(p=>p.id===id)),state.islandId,state.favorites,state.week]:null;
+  return JSON.stringify([state.inventory,state.minimum,state.plans,settings,state.dishType,
+    plan?.currentPlanId,plan?.avoidOtherRecipes,plan?.hours,plan?.forecastAt,[...completedMealSlots(state)],supply]);
+}
+
+// Recalculate within the archive mutation, so retries use the latest bag and selection.
+export function refreshMealSelection(catalog,before,next,now=new Date()){
+  const plan=next.mealPlanning;
+  if(plan?.kind!=='single'||plan.status!=='planned'||plan.selectionMode!=='auto'||plan.id!==before.mealPlanning?.id||inputs(before)===inputs(next))return;
+  const hours=plan.forecastAt?Math.max(0,Math.min(168,(Date.parse(plan.forecastAt)-new Date(now).getTime())/3600000)):0;
+  const options={recipeId:'auto',currentPlanId:plan.currentPlanId,avoidOtherRecipes:plan.avoidOtherRecipes,hours,...(hours?{forecastAt:plan.forecastAt}:{})};
+  // Incomplete team inputs must not prevent saving profiles or settings.
+  try{next.mealPlanning=saveSingleMeal(catalog,next,selectSingleMeal(catalog,next,options,now),options,now);}
+  catch{ /* The existing plan retains its missing-data warning until inputs are complete. */ }
+}

@@ -26,7 +26,7 @@ export function forecastSettings(state){
 }
 export function currentForecast(catalog,state){
   const members=state.currentTeam.map(id=>state.profiles.find(x=>x.id===id)).filter(Boolean);
-  if(!members.length)return {available:false,missing:['还没有设置本周队伍'],ingredients:{},members:[]};
+  if(!members.length&&!state.settings.goPlusEnabled)return {available:false,missing:['还没有设置本周队伍'],ingredients:{},members:[]};
   return {...forecastTeam(catalog,members,forecastSettings(state)),count:members.length};
 }
 export function potExpansionPresets(catalog,state){

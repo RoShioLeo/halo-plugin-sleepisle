@@ -4,7 +4,8 @@ const number = (value,label,max=9999) => {
   return integer(String(value).replace(/[x×,，\s]|個|个/g,''),0,max,label);
 };
 export function normalizeBag(catalog,raw) {
-  if(!Array.isArray(raw.items)||!raw.items.length||raw.items.length>100)throw new Error('AI 没有返回可核对的食材记录');
+  const emptyBag=raw.reportedUsed===0||raw.reportedUsed==='0';
+  if(!Array.isArray(raw.items)||(!raw.items.length&&!emptyBag)||raw.items.length>100)throw new Error('AI 没有返回可核对的食材记录');
   const items=[],warnings=Array.isArray(raw.warnings)?raw.warnings.map(String).slice(0,30):[];
   for(const input of raw.items) {
     const name=String(input.name||input.id||'').slice(0,100),ingredient=catalog.single('ingredients',name);
@@ -32,6 +33,12 @@ export function confirmedBagItems(catalog,rows) {
     if(item.quantity==null||item.quantity==='')throw new Error('识别不清的数量需先确认，不能按 0 导入');
     return {id:item.id,quantity:integer(item.quantity,0,9999,'食材数量')};
   });
+}
+export function bagSnapshot(catalog,rows) {
+  const items=rows.some(row=>row.include!==false)?confirmedBagItems(catalog,rows):[];
+  const selected=new Set(items.map(item=>item.id));
+  const keepIds=[...catalog.ingredients.keys()].filter(id=>!selected.has(id));
+  return {items,keepIds};
 }
 export function normalizeRecipeLevels(catalog,raw) {
   if(!Array.isArray(raw.recipes)||!raw.recipes.length||raw.recipes.length>100)throw new Error('AI 没有返回可核对的菜谱等级');

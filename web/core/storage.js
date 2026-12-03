@@ -1,15 +1,17 @@
 import { integer } from './catalog.js';
 import { DEFAULT_BASE_POT } from './food.js';
-import { mealWindow } from './meal-planner.js';
+import { completedMealSlots,mealWindow } from './meal-planner.js';
 import { getRecipe } from './food.js';
 import { materializeSingleMeal,sameCounts } from './single-meal.js';
 import { mergeProfileEdits } from './profile-edits.js';
 import { preparationHours,rebasePreparation } from './preparation.js';
 import { ISLANDS,islandById,rememberIsland,weekKey } from './week.js';
+import {refreshMealSelection} from './meal-selection.js';
+import {MEAL_STRATEGIES} from './meal-strategy.js';
 export const STORAGE_KEY='lemonslice-sleepisle-v1';
 export function initialState() {
   return {schemaVersion:1,revision:0,profiles:[],inventory:{},plans:[],minimum:{},currentTeam:[],islandId:'greengrass',islands:{},week:{key:weekKey(),expertBonus:'berry'},
-    settings:{basePot:DEFAULT_BASE_POT,actualPot:null,skillBonus:0,eventPotBonus:0,sunday:false,goodCamp:false,areaBonus:0,energyMultiplier:1.8,collectionHours:3,threshold:80,recipeLevels:{},teamMode:'balanced',mealHours:[8,12,18]},
+    settings:{basePot:DEFAULT_BASE_POT,actualPot:null,skillBonus:0,eventPotBonus:0,sunday:false,goodCamp:false,areaBonus:0,energyMultiplier:1.8,collectionHours:3,threshold:80,recipeLevels:{},teamMode:'balanced',mealHours:[8,12,18],goPlusEnabled:false,goPlusLevel:1,mealStrategy:'balanced',mealTargetId:null},
     favorites:[],dishType:'curry',appliedImports:[],meals:[],completedMeal:null,mealPlanning:null};
 }
 function mealSlot(value) {
@@ -31,10 +33,11 @@ function validatePlanning(catalog,plan) {
     if(Object.values(used).reduce((a,n)=>a+n,0)>capacity&&plan.status==='cooked')throw new Error('已做料理用料超出容量');
     const slot=mealSlot(plan.slot);if(!slot)throw new Error('已保存餐次无效');
     const forecastAt=mealSlot(plan.forecastAt);
+    if(Object.hasOwn(plan,'selectionMode')&&!['auto','manual'].includes(plan.selectionMode))throw new Error('选菜模式无效');
     if(forecastAt&&(Date.parse(forecastAt)<Date.parse(plan.createdAt)||Date.parse(forecastAt)-Date.parse(plan.createdAt)>168*3600000))throw new Error('备餐时间无效');
     return {kind:'single',id:plan.id,createdAt:plan.createdAt,slot,recipeId:recipe.id,
       currentPlanId:plan.currentPlanId||null,avoidOtherRecipes:plan.avoidOtherRecipes,hours:preparationHours(plan.hours),status:plan.status,used,
-      recipeLevel:integer(plan.recipeLevel,1,70,'菜谱等级'),capacity,strength:integer(plan.strength,0,Number.MAX_SAFE_INTEGER,'料理收益'),...(forecastAt?{forecastAt}:{})};
+      recipeLevel:integer(plan.recipeLevel,1,70,'菜谱等级'),capacity,strength:integer(plan.strength,0,Number.MAX_SAFE_INTEGER,'料理收益'),...(plan.selectionMode?{selectionMode:plan.selectionMode}:{}),...(forecastAt?{forecastAt}:{})};
   }
   if(plan.kind!=null)throw new Error('已保存规划类型无效');
   if(plan.recipeId!=='auto'&&!catalog.recipes.has(plan.recipeId)&&!['mixed-curry','mixed-salad','mixed-dessert'].includes(plan.recipeId))throw new Error('已保存规划的料理无效');
@@ -54,12 +57,13 @@ export function planningContext(s) {
   return JSON.stringify({inventory:s.inventory,minimum:s.minimum,plans:s.plans,settings,dishType:s.dishType,completedMeal:s.completedMeal,
     islandId:s.islandId,week:s.week,favorites:s.favorites,currentTeam:s.currentTeam,profiles:s.currentTeam.map(id=>s.profiles.find(p=>p.id===id))});
 }
-export function invalidateMealPlanning(before,next) {
+export function invalidateMealPlanning(before,next,catalog) {
   if(next.mealPlanning?.kind==='single'){
     const plan=next.mealPlanning;
     if(!sameCounts(before.inventory,next.inventory))rebasePreparation(next);
     if(plan.currentPlanId&&!next.plans.some(p=>p.id===plan.currentPlanId))plan.currentPlanId=null;
     if(plan.status==='planned'&&before.dishType!==next.dishType)next.mealPlanning=null;
+    if(catalog)refreshMealSelection(catalog,before,next);
     return;
   }
   if(JSON.stringify(before.mealPlanning)===JSON.stringify(next.mealPlanning)&&planningContext(before)!==planningContext(next))next.mealPlanning=null;
@@ -97,6 +101,12 @@ export function validateState(catalog,input) {
     sunday:Boolean(s.sunday),goodCamp:Boolean(s.goodCamp),areaBonus:integer(s.areaBonus??0,0,200,'营地加成'),
     energyMultiplier:Number(s.energyMultiplier??1.8),collectionHours:Number(s.collectionHours??3),
     threshold:integer(s.threshold??80,0,100,'留用线'),recipeLevels:{},teamMode:s.teamMode||'balanced'};
+  if(Object.hasOwn(s,'goPlusEnabled')&&typeof s.goPlusEnabled!=='boolean')throw new Error('GO Plus+ 开关无效');
+  if(Object.hasOwn(s,'goPlusLevel')&&typeof s.goPlusLevel!=='number')throw new Error('GO Plus+ 友好度无效');
+  next.settings.goPlusEnabled=s.goPlusEnabled??false;next.settings.goPlusLevel=integer(s.goPlusLevel??1,1,20,'GO Plus+ 友好度');
+  if(Object.hasOwn(s,'mealStrategy')&&(typeof s.mealStrategy!=='string'||!Object.hasOwn(MEAL_STRATEGIES,s.mealStrategy)))throw new Error('料理规划策略无效');
+  if(s.mealTargetId!=null&&!catalog.recipes.has(s.mealTargetId))throw new Error('目标菜谱无效');
+  next.settings.mealStrategy=s.mealStrategy??'balanced';next.settings.mealTargetId=s.mealTargetId??null;
   if(!['balanced','berries','ingredients'].includes(next.settings.teamMode))throw new Error('推荐方向无效');
   if(s.mealHours&&!Array.isArray(s.mealHours))throw new Error('用餐时间格式无效');
   next.settings.mealHours=(s.mealHours||[8,12,18]).map(n=>integer(n,0,23,'用餐时间'));
@@ -153,7 +163,7 @@ export class Store {
       const next=structuredClone(state);
       const changed=action(next);
       if(changed===false)return state;
-      invalidateMealPlanning(state,next);
+      invalidateMealPlanning(state,next,this.catalog);
       const checked=validateState(this.catalog,next);
       checked.meals=next.meals.slice(-20);
       checked.revision=state.revision+1;
@@ -172,13 +182,20 @@ export class Store {
       else s.profiles.push(structuredClone(normalized));
     });
   }
-  applyInventory(expected,items,importId=uuid()) {
+  applyInventory(expected,items,importId=uuid(),{replace=false,keepIds=[]}={}) {
     return this.mutate(expected,s=>{
       if(s.appliedImports.includes(importId))return false;
+      if(replace&&!items.length&&!keepIds.length)throw new Error('请先确认截图里的食材');
+      const inventory=replace?{}:s.inventory;
+      if(replace)for(const id of keepIds){
+        if(!this.catalog.ingredients.has(id))throw new Error('要保留的食材无效');
+        if(Object.hasOwn(s.inventory,id))inventory[id]=s.inventory[id];
+      }
       for(const item of items) {
         if(!this.catalog.ingredients.has(item.id))throw new Error('请先确认所有食材名称');
-        s.inventory[item.id]=integer(item.quantity,0,9999,'食材数量');
+        inventory[item.id]=integer(item.quantity,0,9999,'食材数量');
       }
+      s.inventory=inventory;
       rebasePreparation(s);
       s.appliedImports.push(importId);
     });
@@ -210,7 +227,7 @@ export class Store {
       }
       const slot=single?s.mealPlanning.slot:mealWindow(now).key;
       if(!single&&meal.time?.slot&&meal.time.slot!==slot)throw new Error('方案所属餐次已过，请重新规划');
-      if(!single&&s.completedMeal===slot)throw new Error('本餐已标记做过，请从下一餐规划');
+      if(completedMealSlots(s).has(slot))throw new Error('本餐已标记做过，请从下一餐规划');
       for(const [id,n]of Object.entries(meal.used))if((s.inventory[id]||0)<n)throw new Error('库存已变化，请重新计算');
       for(const [id,n]of Object.entries(meal.used))s.inventory[id]=(s.inventory[id]||0)-n;
       if(meal.currentPlanId) s.plans=s.plans.flatMap(x=>x.id===meal.currentPlanId?(x.servings>1?[{...x,servings:x.servings-1}]:[]):[x]);
@@ -218,7 +235,7 @@ export class Store {
       s.completedMeal=slot;
       if(single)Object.assign(s.mealPlanning,{status:'cooked',recipeLevel:meal.recipeLevel,capacity:meal.capacity.total,strength:meal.strength,
         currentPlanId:s.plans.some(p=>p.id===s.mealPlanning.currentPlanId)?s.mealPlanning.currentPlanId:null});
-      s.meals.push({id:uuid(),time:new Date(now).toISOString(),recipe:meal.recipe.name,used:meal.used});
+      s.meals.push({id:uuid(),slot,time:new Date(now).toISOString(),recipeId:meal.recipe.id,recipe:meal.recipe.name,used:meal.used});
     });
   }
   importBackup(expected,input) {

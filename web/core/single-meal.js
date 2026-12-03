@@ -1,14 +1,16 @@
-import {bestMeal,getRecipe,planMeal} from './food.js';
-import {mealWindow} from './meal-planner.js';
+import {getRecipe,planMeal} from './food.js';
+import {completedMealSlots,firstUncookedWindow} from './meal-planner.js';
 import {preparationState} from './preparation.js';
+import {currentForecast} from './week.js';
+import {selectWeekMeal} from './week-meal.js';
+import {mealStrategy} from './meal-strategy.js';
 
 const sum=counts=>Object.values(counts).reduce((a,n)=>a+n,0);
 export const sameCounts=(a,b)=>[...new Set([...Object.keys(a||{}),...Object.keys(b||{})])].every(id=>(a?.[id]||0)===(b?.[id]||0));
 
 // Timing only labels a cycle. Estimated team production never becomes bag stock.
 export function nextMealSlot(state,now=new Date()) {
-  const current=mealWindow(now);
-  return current.key===state.completedMeal?mealWindow(current.end).key:current.key;
+  return firstUncookedWindow(now,completedMealSlots(state)).key;
 }
 export function needsNewMeal(state,now=new Date()) {
   const saved=state.mealPlanning;
@@ -20,21 +22,27 @@ function args(state,options={}) {
     avoidOtherRecipes:options.avoidOtherRecipes!==false,recipeLevels:state.settings.recipeLevels};
 }
 export function selectSingleMeal(catalog,state,options={},now=new Date()) {
-  state=preparationState(catalog,state,options,now);
-  const config=args(state,options),reserved=state.plans.find(p=>p.id===config.currentPlanId),recipeId=reserved?.recipeId||options.recipeId||'auto';
-  if(recipeId==='auto')return bestMeal(catalog,config,state.dishType).find(m=>m.usedQuantity>0)||null;
-  const recipe=getRecipe(catalog,recipeId);
-  if(!recipe||recipe.type!==state.dishType)throw new Error('请选择本周料理类型中的菜谱');
-  return planMeal(catalog,{...config,recipeId,recipeLevel:state.settings.recipeLevels[recipeId]||1});
+  const prepared=preparationState(catalog,state,options,now),config=args(prepared,options);
+  const reserved=state.plans.find(p=>p.id===config.currentPlanId),recipeId=reserved?.recipeId||options.recipeId||'auto';
+  const type=state.dishType,automatic=recipeId==='auto';
+  if(!automatic&&getRecipe(catalog,recipeId)?.type!==type)throw new Error('请选择本周料理类型中的菜谱');
+  if(reserved||!automatic&&options.selectionMode!=='auto')return planMeal(catalog,{...config,recipeId,recipeLevel:state.settings.recipeLevels[recipeId]||1});
+
+  const forecast=currentForecast(catalog,state);
+  const supply=forecast.available?forecast.ingredients:null;
+  const hours=options.hours||0,at=hours?new Date(options.forecastAt||new Date(now).getTime()+hours*3600000):new Date(now);
+  return selectWeekMeal(catalog,config,type,{now,at,hours,supply,completed:completedMealSlots(state)},mealStrategy(catalog,state,now),automatic?null:recipeId);
 }
 export function saveSingleMeal(catalog,state,result,options={},now=new Date(),id=globalThis.crypto.randomUUID()) {
   if(!result)return null;
   const recipe=result.recipe,recipeLevel=state.settings.recipeLevels[recipe.id]||1;
   const forecastAt=options.hours>0?new Date(options.forecastAt||new Date(now).getTime()+options.hours*3600000).toISOString():null;
-  return {kind:'single',id,createdAt:new Date(now).toISOString(),slot:forecastAt?mealWindow(forecastAt).key:nextMealSlot(state,now),recipeId:recipe.id,
+  const selectionMode=options.selectionMode??(options.recipeId==='auto'?'auto':'manual');
+  if(!['auto','manual'].includes(selectionMode))throw new Error('选菜模式无效');
+  return {kind:'single',id,createdAt:new Date(now).toISOString(),slot:nextMealSlot(state,forecastAt||now),recipeId:recipe.id,
     currentPlanId:options.currentPlanId||null,avoidOtherRecipes:options.avoidOtherRecipes!==false,hours:options.hours||0,
     status:'planned',used:result.ok?{...result.used}:Object.fromEntries(recipe.ingredients.map(x=>[x.id,x.quantity])),
-    recipeLevel,capacity:result.capacity.total,strength:result.ok?result.strength:0,...(forecastAt?{forecastAt}:{})};
+    recipeLevel,capacity:result.capacity.total,strength:result.ok?result.strength:0,selectionMode,...(forecastAt?{forecastAt}:{})};
 }
 export function materializeSingleMeal(catalog,state,saved=state.mealPlanning) {
   if(saved?.kind!=='single')return null;

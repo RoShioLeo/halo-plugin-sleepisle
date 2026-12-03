@@ -7,6 +7,8 @@
 | [计算口径](calculation-model.md) | 评分、产出、队伍与食材规划的公式及边界 |
 | [进化对比](evolution.md) | 进化建议、时机、条件、缎带收益、评分与数据依据 |
 | [单餐规划](meal-planning.md) | 固定方案、做饭与等级衔接、队伍供给参考和计算依据 |
+| [配餐策略复验](meal-holdout-acceptance.md) | 十组独立样本的逐餐回放、全局对照及分策略验收结果 |
+| [GO Plus+](go-plus.md) | 睡帽皮卡丘等级、独立收益、收取近似与数据依据 |
 | [开发说明](development.md) | 构建、源码职责、本地预览与数据更新 |
 | [版本号规则](versioning.md) | 次版本、修订号与 build 的升级范围 |
 | [验收记录](verification.md) | 自动测试、页面检查与未验证项 |

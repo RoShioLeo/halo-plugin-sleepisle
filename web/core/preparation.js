@@ -1,9 +1,11 @@
-import {mealSchedule,mealWindow,validMealHours} from './meal-planner.js';
+import {mealWindow,nextMealTime,validMealHours} from './meal-planner.js';
 import {currentForecast,projectedInventory} from './week.js';
 
-export function nextMealPreparation(now=new Date(),hours=[8,12,18]){
-  const next=mealSchedule(now,0,validMealHours(hours)?hours:[8,12,18])[1];
-  return {at:next.at,hours:roundPreparationHours(next.hours),label:next.label};
+export function nextMealPreparation(now=new Date(),hours=[8,12,18],completed=new Set()){
+  const mealHours=validMealHours(hours)?hours:[8,12,18];
+  let next=nextMealTime(mealWindow(now),mealHours);
+  while(completed.has(mealWindow(next).key))next=nextMealTime(mealWindow(next),mealHours);
+  return {at:next.toISOString(),hours:roundPreparationHours((next-new Date(now))/3600000),label:mealWindow(next).label};
 }
 
 export function roundPreparationHours(hours){

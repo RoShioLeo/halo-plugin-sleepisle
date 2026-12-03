@@ -12,10 +12,18 @@ export function mealWindow(now=new Date()) {
 export function validMealHours(hours) {
   return Array.isArray(hours)&&hours.length===3&&hours.every(Number.isInteger)&&hours[0]>=4&&hours[0]<12&&hours[1]>=12&&hours[1]<18&&(hours[2]>=18&&hours[2]<24||hours[2]>=0&&hours[2]<4);
 }
-function nextMealTime(window,hours) {
+export function nextMealTime(window,hours) {
   const next=mealWindow(window.end),at=new Date(next.start),hour=hours[next.index];
   if(next.index===2&&hour<4)at.setDate(at.getDate()+1);
   at.setHours(hour,0,0,0);return at;
+}
+export function completedMealSlots(state) {
+  return new Set([state.completedMeal,...(state.meals||[]).map(meal=>meal?.slot)].filter(Boolean));
+}
+export function firstUncookedWindow(at,completed){
+  let window=mealWindow(at);
+  while(completed.has(window.key))window=mealWindow(window.end);
+  return window;
 }
 export function mealSchedule(now=new Date(),firstHours=0,hours=[8,12,18],completedMeal=null) {
   if(!Number.isFinite(firstHours)||firstHours<0||firstHours>168)throw new Error('备料时间应为 0–168 小时');

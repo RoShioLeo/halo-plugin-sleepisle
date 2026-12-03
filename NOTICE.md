@@ -7,6 +7,8 @@ SleepIsle Lab / 眠岛研究所 is an unofficial, noncommercial learning project
 - [nitoyon/pokesleep-tool](https://github.com/nitoyon/pokesleep-tool), revision `660dcbdcfe848bde02cd6ee1f7f162cc264401f3`, MIT. Species parameters, multilingual names, natures, berries and main skill tables are adapted into a generated catalog. The efficiency grading approach is informed by `src/util/PokemonRating.ts`; SleepIsle uses its own legal-configuration maximum and makes no claim to reproduce that tool's displayed score. Copyright and license: `licenses/nitoyon-MIT.txt`.
 
 Main skill display descriptions and level bounds use the same pinned source, with resolved translation references and calculator-specific or uncertain notes omitted. `docs/skill-details-source.json` records the input hashes. These display additions do not change the calculation catalog.
+
+GO Plus+ Night Cap Pikachu level parameters and fixed-frequency/no-sneaky-snacking rules reference `src/util/Team/MemberProfile.ts` and `src/util/Team/Help/Help.ts` at the same pinned nitoyon revision. SleepIsle independently estimates average collection losses; see `docs/go-plus.md`.
 - [nerolis-lab/nerolis-lab](https://github.com/nerolis-lab/nerolis-lab), revision `fe88bbbe96a35c8b97d200704e0a68f3f88ed76a`, Apache-2.0. Ingredient and recipe tables, recipe levels, capacity rules and image path references are adapted. Generated files are modified representations, not original source files. License and original NOTICE: `licenses/nerolis-lab-Apache-2.0.txt`, `licenses/nerolis-lab-NOTICE.txt`.
 
 ## Artwork

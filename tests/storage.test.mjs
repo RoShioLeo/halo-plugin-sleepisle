@@ -16,6 +16,19 @@ test('bag confirmation updates seen counts, is idempotent and preserves absent f
   const repeated=await store.applyInventory(s.revision,[{id:'milk',quantity:99}],'second');assert.equal(repeated.revision,s.revision);assert.equal(repeated.inventory.milk,25);
   await assert.rejects(()=>store.applyInventory(s.revision,[{id:'milk',quantity:-1}]));
 });
+test('a confirmed screenshot replaces all bag counts and cannot erase later edits when retried',async()=>{
+  const store=create();
+  const before=await store.mutate(0,s=>{s.inventory={apple:30,tail:8};s.minimum.tail=3;});
+  const items=[{id:'apple',quantity:18},{id:'ginger',quantity:11}];
+  await assert.rejects(()=>store.applyInventory(before.revision,[...items,{id:'milk',quantity:-1}],'bad',{replace:true}));
+  assert.deepEqual(store.load(),before);
+  const imported=await store.applyInventory(before.revision,items,'screenshot',{replace:true});
+  assert.deepEqual(imported.inventory,{apple:18,ginger:11});
+  assert.deepEqual(imported.minimum,before.minimum);
+  const edited=await store.mutate(imported.revision,s=>s.inventory.tail=6);
+  const repeated=await store.applyInventory(edited.revision,items,'screenshot',{replace:true});
+  assert.deepEqual(repeated,edited);
+});
 test('recipe imports change only selected levels and preserve stock, week type and other recipes',async()=>{
   const store=create();let s=await store.mutate(0,s=>{s.inventory={apple:25};s.settings.recipeLevels={WARM_MOOMOO_MILK:5,FANCY_APPLE_JUICE:31};});
   const inventory=structuredClone(s.inventory),type=s.dishType;

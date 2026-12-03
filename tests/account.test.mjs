@@ -4,6 +4,7 @@ import { catalog,example,profile } from './helpers.mjs';
 import { AccountStore,AccountTransport } from '../web/core/account.js';
 import {mealSchedule,mealWindow} from '../web/core/meal-planner.js';
 import {selectSingleMeal,saveSingleMeal,materializeSingleMeal} from '../web/core/single-meal.js';
+import {bagSnapshot} from '../web/core/recognition.js';
 
 class Server {
   records=new Map();active='alice';
@@ -14,6 +15,19 @@ class Server {
   }};}
   read(){const state=this.records.get(this.active)||null;return structuredClone({accountId:this.active,accountName:this.active,revision:state?.revision||0,state});}
 }
+test('automatic planning and GO Plus settings survive retries without replacing another device manual selection',async()=>{
+  const server=new Server(),first=new AccountStore(catalog,server.transport(),server.read());
+  await first.mutate(0,s=>{s.inventory={apple:40,milk:30,sausage:20};const options={recipeId:'auto'};s.mealPlanning=saveSingleMeal(catalog,s,selectSingleMeal(catalog,s,options),options);});
+  const second=new AccountStore(catalog,server.transport(),server.read());
+  await first.mutate(first.load().revision,s=>{s.settings.goPlusEnabled=true;s.settings.goPlusLevel=20;});
+  const merged=await second.applyInventory(second.load().revision,[{id:'apple',quantity:90}]);
+  assert.equal(merged.settings.goPlusLevel,20);assert.equal(merged.settings.goPlusEnabled,true);assert.equal(merged.mealPlanning.selectionMode,'auto');
+  assert.deepEqual(merged.mealPlanning.used,selectSingleMeal(catalog,merged,{recipeId:'auto'}).used);
+  await first.mutate(first.load().revision,s=>{const options={recipeId:'FANCY_APPLE_CURRY'};s.mealPlanning=saveSingleMeal(catalog,s,selectSingleMeal(catalog,s,options),options);});
+  const manual=structuredClone(server.read().state.mealPlanning);
+  const latest=await second.mutate(second.load().revision,s=>s.settings.basePot=40);
+  assert.deepEqual(latest.mealPlanning,manual);assert.equal(latest.settings.goPlusLevel,20);
+});
 test('account documents survive reload and remain isolated across users',async()=>{
   const server=new Server(),alice=new AccountStore(catalog,server.transport(),server.read());
   await alice.saveProfile(0,example);await alice.applyInventory(1,[{id:'tail',quantity:4}]);
@@ -32,6 +46,15 @@ test('changing login identity cannot save the prior account document into a new 
   const server=new Server(),store=new AccountStore(catalog,server.transport(),server.read());server.active='bob';
   await assert.rejects(()=>store.saveProfile(0,example),/账号已变化/);await assert.rejects(()=>store.refresh(),/账号已变化/);
   assert.equal(server.records.size,0);assert.equal(store.load().profiles.length,0);
+});
+test('bag review writes checked zeroes and preserves the latest quantity of unchecked foods',async()=>{
+  const server=new Server(),first=new AccountStore(catalog,server.transport(),server.read());
+  await first.applyInventory(0,[{id:'milk',quantity:15},{id:'apple',quantity:7},{id:'honey',quantity:11}]);
+  const second=new AccountStore(catalog,server.transport(),server.read());
+  const {items,keepIds}=bagSnapshot(catalog,[{id:'apple',quantity:21},{id:'milk',quantity:0},{id:'honey',quantity:0,include:false}]);
+  await second.applyInventory(1,[{id:'honey',quantity:18}]);
+  const updated=await first.applyInventory(1,items,'bag-review',{replace:true,keepIds});
+  assert.deepEqual(updated.inventory,{apple:21,milk:0,honey:18});
 });
 test('failed network write never reports an unpersisted mutation as saved',async()=>{
   const server=new Server(),store=new AccountStore(catalog,{read:async()=>server.read(),write:async()=>{throw new Error('offline');}},server.read());

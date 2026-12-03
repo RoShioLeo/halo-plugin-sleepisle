@@ -94,6 +94,26 @@ class AccountArchivesTest {
         assertThrows(ResponseStatusException.class,()->archives.validate(badRecipe));
         var badSlot=state.deepCopy();badSlot.put("completedMeal","bad");assertThrows(ResponseStatusException.class,()->archives.validate(badSlot));
     }
+    @Test void automaticSelectionAndGoPlusRoundTripWithLegacyCompatibility()throws Exception{
+        var state=initial();var plan=state.putObject("mealPlanning");
+        plan.put("kind","single").put("id","auto-meal").put("createdAt","2026-12-02T00:00:00.000Z").put("slot","2026-12-01T20:00:00.000Z")
+            .put("recipeId","FANCY_APPLE_CURRY").putNull("currentPlanId").put("avoidOtherRecipes",true).put("hours",0).put("status","planned")
+            .put("recipeLevel",1).put("capacity",15).put("strength",1500).put("selectionMode","auto");
+        plan.putObject("used").put("apple",7).put("milk",8);
+        ((ObjectNode)state.path("settings")).put("goPlusEnabled",true).put("goPlusLevel",20);
+        archives.write(alice,request(alice,0,state)).block();var saved=archives.read(alice).block().state();
+        assertEquals(plan,saved.path("mealPlanning"));assertEquals(state.path("settings"),saved.path("settings"));
+        for(String mode:new String[]{"auto","manual"}){var valid=state.deepCopy();((ObjectNode)valid.path("mealPlanning")).put("selectionMode",mode);assertDoesNotThrow(()->archives.validate(valid));}
+        var legacy=state.deepCopy();((ObjectNode)legacy.path("mealPlanning")).remove("selectionMode");((ObjectNode)legacy.path("settings")).remove(java.util.List.of("goPlusEnabled","goPlusLevel"));assertDoesNotThrow(()->archives.validate(legacy));
+        for(int level:new int[]{0,21}){var bad=state.deepCopy();((ObjectNode)bad.path("settings")).put("goPlusLevel",level);assertThrows(ResponseStatusException.class,()->archives.validate(bad));}
+        var badMode=state.deepCopy();((ObjectNode)badMode.path("mealPlanning")).put("selectionMode","bad");assertThrows(ResponseStatusException.class,()->archives.validate(badMode));
+        var badToggle=state.deepCopy();((ObjectNode)badToggle.path("settings")).put("goPlusEnabled","true");assertThrows(ResponseStatusException.class,()->archives.validate(badToggle));
+        var training=state.deepCopy();var settings=(ObjectNode)training.path("settings");
+        settings.put("mealStrategy","target").put("mealTargetId","FANCY_APPLE_CURRY");
+        assertEquals(settings,archives.validate(training).path("settings"));
+        settings.put("mealTargetId","unknown");assertThrows(ResponseStatusException.class,()->archives.validate(training));
+        settings.putNull("mealTargetId").put("mealStrategy","unknown");assertThrows(ResponseStatusException.class,()->archives.validate(training));
+    }
     @Test void fixedSingleMealRoundTripsAndRejectsMalformedAllocations()throws Exception{
         var state=initial();var plan=state.putObject("mealPlanning");
         plan.put("kind","single").put("id","meal-1").put("createdAt","2026-11-30T00:00:00.000Z").put("slot","2026-11-29T20:00:00.000Z")

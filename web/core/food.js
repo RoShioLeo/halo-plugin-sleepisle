@@ -114,9 +114,9 @@ export function planMeal(catalog,{inventory,recipeId,settings={},plans=[],minimu
     used,remaining,usedQuantity:sum(used),emptySlots:capacity.total-sum(used),currentPlanId,
     searchComplete:extra.searchComplete};
 }
-export function bestMeal(catalog,args,type) {
+export function bestMeal(catalog,args,type,compare=(a,b)=>b.strength-a.strength||a.usedQuantity-b.usedQuantity) {
   const candidates=[mixedRecipe(type),...[...catalog.recipes.values()].filter(x=>x.type===type)];
   const solutions=candidates.map(r=>planMeal(catalog,{...args,recipeId:r.id,recipeLevel:args.recipeLevels?.[r.id]||1})).filter(x=>x.ok);
-  solutions.sort((a,b)=>b.strength-a.strength||a.usedQuantity-b.usedQuantity);
+  solutions.sort(compare);
   return solutions.slice(0,5);
 }

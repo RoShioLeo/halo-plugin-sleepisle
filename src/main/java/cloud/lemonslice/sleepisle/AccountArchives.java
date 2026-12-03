@@ -115,6 +115,10 @@ public final class AccountArchives {
         if(!s.path("recipeLevels").isObject())throw VisionClient.bad("菜谱等级无效");
         s.path("recipeLevels").properties().forEach(entry->{if(find("recipes",entry.getKey())==null)throw VisionClient.bad("菜谱无效");whole(entry.getValue(),1,70,"菜谱等级");});
         if(s.has("teamMode")&&!Set.of("balanced","berries","ingredients").contains(s.path("teamMode").asText()))throw VisionClient.bad("推荐方向无效");
+        if(s.has("goPlusEnabled")&&!s.path("goPlusEnabled").isBoolean())throw VisionClient.bad("GO Plus+ 开关无效");
+        if(s.has("goPlusLevel"))whole(s.path("goPlusLevel"),1,20,"GO Plus+ 友好度");
+        if(s.has("mealStrategy")&&!Set.of("balanced","energy","even","target").contains(s.path("mealStrategy").asText()))throw VisionClient.bad("料理规划策略无效");
+        if(s.hasNonNull("mealTargetId")&&find("recipes",text(s.path("mealTargetId"),100,"目标菜谱"))==null)throw VisionClient.bad("目标菜谱无效");
         if(s.has("mealHours")){
             array(s.path("mealHours"),3,"用餐时间");if(s.path("mealHours").size()!=3)throw VisionClient.bad("请设置三个用餐时间");
             var hours=new HashSet<Long>();for(var hour:s.path("mealHours"))if(!hours.add(whole(hour,0,23,"用餐时间")))throw VisionClient.bad("用餐时间不能重复");
@@ -146,7 +150,9 @@ public final class AccountArchives {
     }
     private void validatePlanning(JsonNode plan){
         if(plan.path("kind").asText().equals("single")){
-            if(!plan.isObject()||plan.size()!=(plan.hasNonNull("forecastAt")?14:13))throw VisionClient.bad("已保存单餐格式无效");
+            int fields=13+(plan.hasNonNull("forecastAt")?1:0)+(plan.has("selectionMode")?1:0);
+            if(!plan.isObject()||plan.size()!=fields)throw VisionClient.bad("已保存单餐格式无效");
+            if(plan.has("selectionMode")&&!Set.of("auto","manual").contains(plan.path("selectionMode").asText()))throw VisionClient.bad("选菜模式无效");
             text(plan.path("id"),100,"单餐编号");instant(plan.path("createdAt"),"规划时间");instant(plan.path("slot"),"餐次标记");
             var recipe=plan.path("recipeId").asText();var data=find("recipes",recipe);
             if(!Set.of("mixed-curry","mixed-salad","mixed-dessert").contains(recipe)&&data==null)throw VisionClient.bad("规划料理无效");
