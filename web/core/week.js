@@ -50,12 +50,17 @@ export function projectedInventory(inventory,forecast,hours){
   }
   return {inventory:stock,gain,hours};
 }
-export function waitForIngredients(target,inventory,forecast){
+export function waitForIngredients(target,inventory,forecast,elapsed=0){
   let hours=0,unknown=false;const missing={};
   for(const [id,quantity]of Object.entries(target)){
-    const deficit=Math.max(0,quantity-(inventory[id]||0));if(!deficit)continue;missing[id]=deficit;
+    const deficit=quantity-(inventory[id]||0);
+    if(deficit<=0)continue;
     const daily=forecast.available?forecast.ingredients[id]||0:0;
-    if(!daily){unknown=true;continue;}hours=Math.max(hours,deficit/daily*24);
+    const remaining=deficit-Math.floor(daily*elapsed/24);
+    if(remaining<=0)continue;
+    missing[id]=remaining;
+    if(!daily){unknown=true;continue;}
+    hours=Math.max(hours,deficit/daily*24-elapsed);
   }
   return {ready:!Object.keys(missing).length,hours:unknown?null:Math.ceil(hours),missing};
 }

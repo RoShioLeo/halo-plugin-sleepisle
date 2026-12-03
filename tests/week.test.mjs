@@ -45,6 +45,7 @@ test('forecast uses only complete current members and projections never change t
   assert.deepEqual(actual,snapshot);assert.equal(projected.inventory.apple,9);assert.equal(projected.inventory.tail,5);
   assert.deepEqual(projectedInventory(actual,forecast,0).inventory,actual);
   assert.equal(waitForIngredients({tail:6},actual,{available:true,ingredients:{tail:4}}).hours,12);
+  assert.deepEqual(waitForIngredients({tail:6},actual,{available:true,ingredients:{tail:4}},8.5),{ready:false,hours:4,missing:{tail:1}});
   assert.equal(waitForIngredients({cacao:1},actual,{available:true,ingredients:{tail:4}}).hours,null);assert.deepEqual(waitForIngredients({cacao:1,tail:6},actual,{available:true,ingredients:{tail:4}}).missing,{cacao:1,tail:2});
   state.profiles[0].nature=null;assert.equal(currentForecast(catalog,state).available,false);assert.throws(()=>projectedInventory(actual,currentForecast(catalog,state),6),/补齐/);
 });

@@ -10,13 +10,13 @@ import {refreshMealSelection} from './meal-selection.js';
 import {MEAL_STRATEGIES} from './meal-strategy.js';
 export const STORAGE_KEY='lemonslice-sleepisle-v1';
 export function initialState() {
-  return {schemaVersion:1,revision:0,profiles:[],inventory:{},plans:[],minimum:{},currentTeam:[],islandId:'greengrass',islands:{},week:{key:weekKey(),expertBonus:'berry'},
+  return {schemaVersion:1,revision:0,profiles:[],inventory:{},inventoryRecordedAt:null,plans:[],minimum:{},currentTeam:[],islandId:'greengrass',islands:{},week:{key:weekKey(),expertBonus:'berry'},
     settings:{basePot:DEFAULT_BASE_POT,actualPot:null,skillBonus:0,eventPotBonus:0,sunday:false,goodCamp:false,areaBonus:0,energyMultiplier:1.8,collectionHours:3,threshold:80,recipeLevels:{},teamMode:'balanced',mealHours:[8,12,18],goPlusEnabled:false,goPlusLevel:1,mealStrategy:'balanced',mealTargetId:null},
     favorites:[],dishType:'curry',appliedImports:[],meals:[],completedMeal:null,mealPlanning:null};
 }
-function mealSlot(value) {
+function recordedTime(value,label='餐次标记') {
   if(value==null)return null;
-  if(typeof value!=='string'||!Number.isFinite(Date.parse(value))||new Date(value).toISOString()!==value)throw new Error('餐次标记无效');
+  if(typeof value!=='string'||!Number.isFinite(Date.parse(value))||new Date(value).toISOString()!==value)throw new Error(label+'无效');
   return value;
 }
 function validatePlanning(catalog,plan) {
@@ -31,13 +31,15 @@ function validatePlanning(catalog,plan) {
     if(recipe.ingredients.some(x=>(used[x.id]||0)<x.quantity))throw new Error('已保存用料缺少主料');
     const capacity=integer(plan.capacity,1,5000,'已保存锅容量');
     if(Object.values(used).reduce((a,n)=>a+n,0)>capacity&&plan.status==='cooked')throw new Error('已做料理用料超出容量');
-    const slot=mealSlot(plan.slot);if(!slot)throw new Error('已保存餐次无效');
-    const forecastAt=mealSlot(plan.forecastAt);
+    const slot=recordedTime(plan.slot);if(!slot)throw new Error('已保存餐次无效');
+    const forecastAt=recordedTime(plan.forecastAt,'备餐时间');
     if(Object.hasOwn(plan,'selectionMode')&&!['auto','manual'].includes(plan.selectionMode))throw new Error('选菜模式无效');
+    if(Object.hasOwn(plan,'manualPreparation')&&typeof plan.manualPreparation!=='boolean')throw new Error('备餐方式无效');
     if(forecastAt&&(Date.parse(forecastAt)<Date.parse(plan.createdAt)||Date.parse(forecastAt)-Date.parse(plan.createdAt)>168*3600000))throw new Error('备餐时间无效');
     return {kind:'single',id:plan.id,createdAt:plan.createdAt,slot,recipeId:recipe.id,
       currentPlanId:plan.currentPlanId||null,avoidOtherRecipes:plan.avoidOtherRecipes,hours:preparationHours(plan.hours),status:plan.status,used,
-      recipeLevel:integer(plan.recipeLevel,1,70,'菜谱等级'),capacity,strength:integer(plan.strength,0,Number.MAX_SAFE_INTEGER,'料理收益'),...(plan.selectionMode?{selectionMode:plan.selectionMode}:{}),...(forecastAt?{forecastAt}:{})};
+      recipeLevel:integer(plan.recipeLevel,1,70,'菜谱等级'),capacity,strength:integer(plan.strength,0,Number.MAX_SAFE_INTEGER,'料理收益'),
+      ...(plan.selectionMode?{selectionMode:plan.selectionMode}:{}),...(forecastAt?{forecastAt}:{}),...(plan.manualPreparation?{manualPreparation:true}:{})};
   }
   if(plan.kind!=null)throw new Error('已保存规划类型无效');
   if(plan.recipeId!=='auto'&&!catalog.recipes.has(plan.recipeId)&&!['mixed-curry','mixed-salad','mixed-dessert'].includes(plan.recipeId))throw new Error('已保存规划的料理无效');
@@ -45,7 +47,7 @@ function validatePlanning(catalog,plan) {
   if(typeof plan.avoidOtherRecipes!=='boolean'||!Array.isArray(plan.times)||plan.times.length!==3)throw new Error('已保存规划格式无效');
   const times=plan.times.map((t,i)=>{
     if(!t||typeof t.at!=='string'||!Number.isFinite(Date.parse(t.at))||!Number.isFinite(t.hours)||t.hours<0||t.hours>216||Math.abs((Date.parse(t.at)-Date.parse(plan.createdAt))/3600000-t.hours)>1e-7||(i&&t.hours<=plan.times[i-1].hours))throw new Error('已保存规划的时间无效');
-    const slot=mealSlot(t.slot);if(!slot||Date.parse(t.at)<Date.parse(slot)||Date.parse(t.at)-Date.parse(slot)>=10*3600000||!['早餐','午餐','晚餐'].includes(t.label)||typeof t.sunday!=='boolean'||typeof t.weekChanged!=='boolean')throw new Error('已保存规划的餐次无效');
+    const slot=recordedTime(t.slot);if(!slot||Date.parse(t.at)<Date.parse(slot)||Date.parse(t.at)-Date.parse(slot)>=10*3600000||!['早餐','午餐','晚餐'].includes(t.label)||typeof t.sunday!=='boolean'||typeof t.weekChanged!=='boolean')throw new Error('已保存规划的餐次无效');
     return {hours:t.hours,at:t.at,slot,label:t.label,sunday:t.sunday,weekChanged:t.weekChanged};
   });
   if(new Set(times.map(t=>t.slot)).size!==3)throw new Error('已保存规划的餐次重复');
@@ -60,7 +62,7 @@ export function planningContext(s) {
 export function invalidateMealPlanning(before,next,catalog) {
   if(next.mealPlanning?.kind==='single'){
     const plan=next.mealPlanning;
-    if(!sameCounts(before.inventory,next.inventory))rebasePreparation(next);
+    if(plan.id===before.mealPlanning?.id&&(before.inventoryRecordedAt!==next.inventoryRecordedAt||!sameCounts(before.inventory,next.inventory)))rebasePreparation(next);
     if(plan.currentPlanId&&!next.plans.some(p=>p.id===plan.currentPlanId))plan.currentPlanId=null;
     if(plan.status==='planned'&&before.dishType!==next.dishType)next.mealPlanning=null;
     if(catalog)refreshMealSelection(catalog,before,next);
@@ -83,6 +85,7 @@ export function validateState(catalog,input) {
     if(!catalog.ingredients.has(id))throw new Error('库存包含未知食材');
     next.inventory[id]=integer(n,0,9999,'库存数量');
   }
+  next.inventoryRecordedAt=recordedTime(input.inventoryRecordedAt,'背包记录时间');
   for(const [id,n]of Object.entries(input.minimum||{})) {
     if(!catalog.ingredients.has(id))throw new Error('预留包含未知食材');
     next.minimum[id]=integer(n,0,9999,'预留数量');
@@ -135,7 +138,7 @@ export function validateState(catalog,input) {
   if(active.expert&&next.favorites.length&&active.mainOptions.length&&!active.mainOptions.includes(next.favorites[0]))throw new Error('主树果不符合该 EX 营地');
   rememberIsland(next);
   next.appliedImports=(input.appliedImports||[]).filter(x=>typeof x==='string').slice(-100);
-  next.completedMeal=mealSlot(input.completedMeal);
+  next.completedMeal=recordedTime(input.completedMeal);
   next.mealPlanning=validatePlanning(catalog,input.mealPlanning);
   if(next.mealPlanning?.currentPlanId&&!next.plans.some(p=>p.id===next.mealPlanning.currentPlanId)){
     if(next.mealPlanning.kind==='single')next.mealPlanning.currentPlanId=null;else throw new Error('已保存规划的预留计划不存在');
@@ -182,7 +185,7 @@ export class Store {
       else s.profiles.push(structuredClone(normalized));
     });
   }
-  applyInventory(expected,items,importId=uuid(),{replace=false,keepIds=[]}={}) {
+  applyInventory(expected,items,importId=uuid(),{replace=false,keepIds=[],now=new Date()}={}) {
     return this.mutate(expected,s=>{
       if(s.appliedImports.includes(importId))return false;
       if(replace&&!items.length&&!keepIds.length)throw new Error('请先确认截图里的食材');
@@ -196,7 +199,7 @@ export class Store {
         inventory[item.id]=integer(item.quantity,0,9999,'食材数量');
       }
       s.inventory=inventory;
-      rebasePreparation(s);
+      if(items.length||!replace)s.inventoryRecordedAt=new Date(now).toISOString();
       s.appliedImports.push(importId);
     });
   }
@@ -235,7 +238,8 @@ export class Store {
       s.completedMeal=slot;
       if(single)Object.assign(s.mealPlanning,{status:'cooked',recipeLevel:meal.recipeLevel,capacity:meal.capacity.total,strength:meal.strength,
         currentPlanId:s.plans.some(p=>p.id===s.mealPlanning.currentPlanId)?s.mealPlanning.currentPlanId:null});
-      s.meals.push({id:uuid(),slot,time:new Date(now).toISOString(),recipeId:meal.recipe.id,recipe:meal.recipe.name,used:meal.used});
+      s.inventoryRecordedAt=new Date(now).toISOString();
+      s.meals.push({id:uuid(),slot,time:s.inventoryRecordedAt,recipeId:meal.recipe.id,recipe:meal.recipe.name,used:meal.used});
     });
   }
   importBackup(expected,input) {

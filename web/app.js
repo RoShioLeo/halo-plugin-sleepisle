@@ -10,7 +10,7 @@ import { Store, validateState } from './core/storage.js';
 import { mergeProfileEdits } from './core/profile-edits.js';
 import {saveSingleMeal,selectSingleMeal,materializeSingleMeal,needsNewMeal} from './core/single-meal.js';
 import {mealRecipeChoice} from './core/meal-selection.js';
-import {nextMealPreparation,roundPreparationHours,rebasePreparation} from './core/preparation.js';
+import {inventoryTime,nextMealPreparation,roundPreparationHours,preparationTiming,planningPreparation,savedPreparation} from './core/preparation.js';
 import { AccountStore,AccountTransport } from './core/account.js';
 import { normalizeBag, normalizePokemon, bagSnapshot,normalizeRecipeLevels,confirmedRecipeLevels } from './core/recognition.js';
 import { PicturePicker,ingredientCount } from './picker.js';
@@ -73,7 +73,7 @@ let profileBaseline=null,archiveSync=null,remoteRenderPending=false;
 const formDraft=new FormDraft(()=> $('content'),()=>picturePicker);
 const statusBox=$('status');
 let sourceIndex=0,sourceZoom=1;
-const foodDraft={type:'',mealRecipe:'auto',recipeLevel:1,currentPlanId:'',avoidOtherRecipes:true,hours:0,forecastAt:null};let teamTarget='',teamType='';
+const foodDraft={type:'',mealRecipe:'auto',recipeLevel:1,currentPlanId:'',avoidOtherRecipes:true,hours:null,forecastAt:null};let teamTarget='',teamType='';
 let foodDraftPending=false;
 const dialogSnapshots=new WeakMap();
 const species=()=>[...catalog.pokemon.values()];
@@ -211,14 +211,16 @@ function mealView() {
     return '<div class="game-result-empty"><h2>本餐方案</h2>'+(hasStock?'<p class="muted">暂无方案</p>':'<button type="button" class="primary" data-import="inventory">更新背包</button>')+'</div>';
   }
   const level='<div class="metric meal-level-metric">'+(catalog.recipes.has(meal.recipe.id)?countInput('currentRecipeLevel','当前菜谱等级',state.settings.recipeLevels[meal.recipe.id]||1,1,70,'inputmode="numeric"'):'<strong>—</strong>')+'<span>菜谱等级</span></div>';
-  const plan=state.mealPlanning,at=plan?.forecastAt,time=plan?.slot?mealWindow(plan.slot).label:'';
+  const plan=state.mealPlanning,at=Date.parse(plan.forecastAt)>Date.parse(plan.createdAt)?plan.forecastAt:null,time=mealWindow(plan.slot).label;
   const timing=time?'<span class="meal-time">'+e(time)+(at?' <time datetime="'+e(at)+'">'+e(new Date(at).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false}))+'</time>':'')+'</span>':'';
-  const heading='<div class="result-title"><div><div class="meal-title-line"><h2>'+(meal.cooked?'已做这餐':at?'下一餐方案':'本餐方案')+'</h2>'+timing+'</div><p class="recipe-name">'+e(meal.recipe.name)+'</p></div>'+image(meal.recipe.image,meal.recipe.name)+'</div>';
+  const estimated=meal.ok&&meal.projected?'<span class="meal-time">含预计食材</span>':'';
+  const heading='<div class="result-title"><div><div class="meal-title-line"><h2>'+(meal.cooked?'已做这餐':at?'下一餐方案':'本餐方案')+'</h2>'+timing+estimated+'</div><p class="recipe-name">'+e(meal.recipe.name)+'</p></div>'+image(meal.recipe.image,meal.recipe.name)+'</div>';
   const metrics='<div class="metrics meal-metrics"><div class="metric"><strong>'+fmt(meal.strength)+'</strong><span>'+'预计收益'+(!meal.cooked?help('追加食材基础能量 '+fmt(meal.extraEnergy)+'。','追加食材收益'):'')+'</span></div><div class="metric"><strong>'+meal.usedQuantity+' / '+meal.capacity.total+'</strong><span>使用容量</span></div>'+level+'</div>';
   if(meal.cooked)return heading+metrics+'<h3 class="meal-section-title">已用食材</h3><div class="cooked-ingredients">'+Object.entries(meal.used).filter(([,n])=>n>0).map(([id,n])=>ingredientCount(catalog.ingredients.get(id),n)).join('')+'</div>';
   if(!meal.ok){
-    const wait=waitForIngredients(meal.used,state.inventory,currentForecast(catalog,state));
-    return heading+notice(meal.issues,true)+(Object.keys(wait.missing).length?'<p class="metadata">'+(wait.hours==null?'缺料暂无队伍供给':'按本周队伍约 '+wait.hours+' 小时补齐')+'</p>':'')+'<div class="actions">'+button('adjust-meal','调整用料')+'<button type="button" data-import="inventory">更新背包</button></div>';
+    const elapsed=preparationTiming(state).hours;
+    const wait=waitForIngredients(meal.used,state.inventory,currentForecast(catalog,state),elapsed);
+    return heading+notice(meal.issues,true)+(!wait.ready?'<p class="metadata">'+(wait.hours==null?'缺料暂无队伍供给':'预计还需 '+wait.hours+' 小时备齐')+'</p>':'')+'<div class="actions">'+button('adjust-meal','调整用料')+'<button type="button" data-import="inventory">更新背包</button></div>';
   }
   const rows=ingredients().filter(x=>(meal.used[x.id]||0)>0);
   return heading+
@@ -228,19 +230,20 @@ function mealView() {
     '<div class="actions">'+(meal.projected?'<button type="button" class="primary" data-import="inventory">更新背包</button>':button('confirm-meal','已按此做饭','primary'))+button('adjust-meal','调整用料','quiet')+'</div>';
 }
 function renderFood(){
-  syncMeal();
+  const now=new Date();
+  syncMeal(now);
   foodDraft.type=state.dishType;
   if(foodDraft.mealRecipe!=='auto'&&getRecipe(catalog,foodDraft.mealRecipe)?.type!==state.dishType)foodDraft.mealRecipe='auto';
   if(!state.plans.some(x=>x.id===foodDraft.currentPlanId))foodDraft.currentPlanId='';
   const plan=state.mealPlanning;
   recommendedRecipeId=plan?.status==='planned'&&plan.selectionMode==='auto'?plan.recipeId:null;
-  $('content').innerHTML=gameViews.food(mealView());
+  $('content').innerHTML=gameViews.food(mealView(),preparationTiming(state,foodDraft,now));
   formDraft.remember();
 }
-function syncMeal(){
+function syncMeal(now=new Date()){
   meal=materializeSingleMeal(catalog,state);
   const plan=state.mealPlanning;
-  if(!foodDraftPending&&plan?.kind==='single')Object.assign(foodDraft,{type:state.dishType,mealRecipe:mealRecipeChoice(plan),recipeLevel:state.settings.recipeLevels[plan.recipeId]||1,currentPlanId:plan.currentPlanId||'',avoidOtherRecipes:plan.avoidOtherRecipes,hours:plan.status==='cooked'?0:roundPreparationHours(plan.hours),forecastAt:plan.status==='cooked'?null:plan.forecastAt||null});
+  if(!foodDraftPending&&plan?.kind==='single')Object.assign(foodDraft,{type:state.dishType,mealRecipe:mealRecipeChoice(plan),recipeLevel:state.settings.recipeLevels[plan.recipeId]||1,currentPlanId:plan.currentPlanId||'',avoidOtherRecipes:plan.avoidOtherRecipes,...savedPreparation(plan,now)});
 }
 function editMealDraft(values){
   Object.assign(foodDraft,values);
@@ -259,27 +262,38 @@ function runMealPlanner(options,now){
 }
 async function recommendMeal(recipeId='auto',selectionMode,draft=foodDraft){
   const now=new Date();
-  const hours=roundPreparationHours(draft.forecastAt?Math.max(0,(Date.parse(draft.forecastAt)-now)/3600000):draft.hours);
-  const options={recipeId,currentPlanId:draft.currentPlanId||null,avoidOtherRecipes:draft.avoidOtherRecipes,hours,...(hours&&draft.forecastAt?{forecastAt:draft.forecastAt}:{})};
-  if(selectionMode)options.selectionMode=selectionMode;
-  const inputs=s=>JSON.stringify([s.inventory,s.settings,s.plans,s.minimum,s.dishType,s.currentTeam,s.profiles,s.islandId,s.favorites,s.week,[...completedMealSlots(s)]]),before=inputs(state);
+  const request={hours:draft.hours,forecastAt:draft.forecastAt};
+  const optionsAt=(s,at)=>({recipeId,selectionMode,currentPlanId:draft.currentPlanId||null,avoidOtherRecipes:draft.avoidOtherRecipes,
+    ...planningPreparation(catalog,s,request,at)});
+  const inputs=s=>JSON.stringify([s.inventory,inventoryTime(s),s.settings,s.plans,s.minimum,s.dishType,s.currentTeam,s.profiles,s.islandId,s.favorites,s.week,[...completedMealSlots(s)]]);
+  const before=inputs(state),options=optionsAt(state,now);
   const result=await runMealPlanner(options,now);
-  await mutate(s=>s.mealPlanning=saveSingleMeal(catalog,s,before===inputs(s)?result:selectSingleMeal(catalog,s,options,now),options,now));
+  await mutate(s=>{
+    if(before===inputs(s))s.mealPlanning=saveSingleMeal(catalog,s,result,options,now);
+    else{
+      const updatedAt=new Date(),updatedOptions=optionsAt(s,updatedAt);
+      s.mealPlanning=saveSingleMeal(catalog,s,selectSingleMeal(catalog,s,updatedOptions,updatedAt),updatedOptions,updatedAt);
+    }
+  });
   if(draft===foodDraft)foodDraftPending=false;
   syncMeal();
 }
 async function ensureFoodMeal(){
   if(foodDraftPending||state.mealPlanning||!Object.values(state.inventory).some(n=>n>0))return;
-  Object.assign(foodDraft,{mealRecipe:'auto',currentPlanId:'',hours:0,forecastAt:null});
-  await mutate(s=>{if(s.mealPlanning)return false;const options={recipeId:'auto',avoidOtherRecipes:foodDraft.avoidOtherRecipes};s.mealPlanning=saveSingleMeal(catalog,s,selectSingleMeal(catalog,s,options),options);});syncMeal();
+  Object.assign(foodDraft,{mealRecipe:'auto',currentPlanId:'',hours:null,forecastAt:null});
+  await mutate(s=>{
+    if(s.mealPlanning)return false;
+    const now=new Date(),options={recipeId:'auto',avoidOtherRecipes:foodDraft.avoidOtherRecipes,...planningPreparation(catalog,s,foodDraft,now)};
+    s.mealPlanning=saveSingleMeal(catalog,s,selectSingleMeal(catalog,s,options,now),options,now);
+  });syncMeal();
 }
 async function inventoryUpdated(){
-  if(!foodDraftPending&&needsNewMeal(state)){foodDraft.currentPlanId='';foodDraft.hours=0;foodDraft.forecastAt=null;await recommendMeal();}else syncMeal();
+  if(!foodDraftPending&&needsNewMeal(state)){foodDraft.currentPlanId='';foodDraft.hours=null;foodDraft.forecastAt=null;await recommendMeal();}else syncMeal();
 }
 async function restoreSavedPlanning(){
   const plan=state.mealPlanning;
   if(plan&&plan.kind!=='single'){
-    Object.assign(foodDraft,{currentPlanId:plan.currentPlanId||'',avoidOtherRecipes:plan.avoidOtherRecipes});
+    Object.assign(foodDraft,{currentPlanId:plan.currentPlanId||'',avoidOtherRecipes:plan.avoidOtherRecipes,hours:0,forecastAt:null});
     await recommendMeal(plan.recipeId);
   }
   syncMeal();if(page==='food'){await ensureFoodMeal();renderFood();}
@@ -435,7 +449,11 @@ async function action(name,target) {
     const id=target.dataset.id;await mutate(s=>{s.profiles=s.profiles.filter(x=>x.id!==id);s.currentTeam=s.currentTeam.filter(x=>x!==id);});locked.delete(id);teamResult=null;render();
   }
   else if(name==='save-threshold'){await mutate(s=>s.settings.threshold=nullable('threshold'));render();status('留用线已保存');}
-  else if(name==='save-inventory'){const inventory=countEdits('data-inventory');await mutate(s=>{Object.assign(s.inventory,inventory);rebasePreparation(s);});await inventoryUpdated();renderFood();status('背包已更新');}
+  else if(name==='save-inventory'){
+    const items=Object.entries(countEdits('data-inventory')).map(([id,quantity])=>({id,quantity}));
+    await persist(revision=>store.applyInventory(revision,items));
+    await inventoryUpdated();renderFood();status('背包已更新');
+  }
   else if(name==='save-minimum'){const minimum=countEdits('data-minimum');await mutate(s=>Object.assign(s.minimum,minimum));renderFood();status('自选预留已保存');}
   else if(name==='add-plan'){
     const recipeId=val('reserveRecipe'),servings=nullable('reserveServings');
@@ -446,9 +464,9 @@ async function action(name,target) {
     await mutate(s=>{s.minimum={};s.plans=[];});refreshReservePlans();document.querySelectorAll('[data-minimum]').forEach(field=>field.value='0');
     for(const saved of dialogSnapshots.get($('reserveDialog'))||[])if(saved.el.matches('[data-minimum]'))saved.value='0';
   }
-  else if(name==='prepare-next-meal'){
-    const next=nextMealPreparation(new Date(),state.settings.mealHours,completedMealSlots(state));
-    editMealTime(next.hours,next.at);
+  else if(name==='prepare-next-meal'||name==='prepare-current-meal'){
+    const next=name==='prepare-next-meal'?nextMealPreparation(new Date(),state.settings.mealHours,completedMealSlots(state),state):null;
+    editMealTime(null,next?.at);
     renderFood();
   }
   else if(name==='plan-meal'){
@@ -458,7 +476,7 @@ async function action(name,target) {
   }
   else if(name==='adjust-meal'){
     const plan=state.mealPlanning;
-    await recommendMeal(plan.recipeId,plan.selectionMode,plan);
+    await recommendMeal(plan.recipeId,plan.selectionMode,{...plan,...savedPreparation(plan)});
     renderFood();status('用料已更新');
   }
   else if(name==='save-recipe-levels'){
@@ -771,7 +789,7 @@ async function boot() {
         const changed=page!==target.dataset.page;
         if(page==='judge')draft=readProfile();document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());page=target.dataset.page;
         if(page==='food'){
-          if(changed&&!foodDraftPending){foodDraft.hours=0;foodDraft.forecastAt=null;}
+          if(changed&&!foodDraftPending){foodDraft.hours=null;foodDraft.forecastAt=null;}
           foodDraft.type=state.dishType;
           if(foodDraft.mealRecipe!=='auto'&&getRecipe(catalog,foodDraft.mealRecipe)?.type!==foodDraft.type){foodDraft.mealRecipe='auto';foodDraft.recipeLevel=1;}
           await perform(()=>ensureFoodMeal());
@@ -817,7 +835,7 @@ async function boot() {
         const open=$('evolutionDialog')?.open;renderJudge();if(open)openGameDialog('evolutionDialog');
       } else if(event.target.id==='forecastHours'){
         let hours;
-        try{hours=roundPreparationHours(nullable('forecastHours'));}catch(error){$('forecastHours').value=foodDraft.hours;throw error;}
+        try{hours=roundPreparationHours(nullable('forecastHours'));}catch(error){event.target.value=event.target.defaultValue;throw error;}
         editMealTime(hours);
         renderFood();
       } else if(event.target.id==='mealStrategy'){

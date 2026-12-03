@@ -116,12 +116,22 @@ class AccountArchivesTest {
     }
     @Test void fixedSingleMealRoundTripsAndRejectsMalformedAllocations()throws Exception{
         var state=initial();var plan=state.putObject("mealPlanning");
+        state.put("inventoryRecordedAt","2026-11-29T22:30:00.000Z");
         plan.put("kind","single").put("id","meal-1").put("createdAt","2026-11-30T00:00:00.000Z").put("slot","2026-11-29T20:00:00.000Z")
             .put("recipeId","FANCY_APPLE_CURRY").putNull("currentPlanId").put("avoidOtherRecipes",true).put("hours",0).put("status","planned")
             .put("recipeLevel",23).put("capacity",15).put("strength",1500);
         plan.putObject("used").put("apple",7).put("milk",8);
         plan.put("forecastAt","2026-11-30T00:30:00.000Z").put("hours",0.5);
-        archives.write(alice,request(alice,0,state)).block();assertEquals(plan,archives.read(alice).block().state().path("mealPlanning"));assertNull(archives.read(bob).block().state());
+        archives.write(alice,request(alice,0,state)).block();
+        var saved=archives.read(alice).block().state();
+        assertEquals(plan,saved.path("mealPlanning"));
+        assertEquals(state.path("inventoryRecordedAt"),saved.path("inventoryRecordedAt"));
+        assertNull(archives.read(bob).block().state());
+        var invalidTime=state.deepCopy().put("inventoryRecordedAt","bad");
+        assertThrows(ResponseStatusException.class,()->archives.validate(invalidTime));
+        var manual=state.deepCopy();
+        ((ObjectNode)manual.path("mealPlanning")).put("manualPreparation",true).put("hours",0).remove("forecastAt");
+        assertTrue(archives.validate(manual).path("mealPlanning").path("manualPreparation").asBoolean());
         for(String key:new String[]{"status","slot","recipeId","forecastAt"}){
             var bad=state.deepCopy();((ObjectNode)bad.path("mealPlanning")).put(key,"bad");assertThrows(ResponseStatusException.class,()->archives.validate(bad));
         }

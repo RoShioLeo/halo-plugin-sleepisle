@@ -79,7 +79,7 @@ public final class AccountArchives {
     ObjectNode validate(JsonNode input) {
         if(!input.isObject()||!input.path("schemaVersion").isIntegralNumber()||input.path("schemaVersion").asInt()!=1)throw VisionClient.bad("存档格式不受支持");
         var result=mapper.createObjectNode();
-        for(String key:Set.of("schemaVersion","revision","profiles","inventory","plans","minimum","currentTeam","settings","favorites","dishType","appliedImports","meals","islandId","islands","week","completedMeal","mealPlanning"))
+        for(String key:Set.of("schemaVersion","revision","profiles","inventory","inventoryRecordedAt","plans","minimum","currentTeam","settings","favorites","dishType","appliedImports","meals","islandId","islands","week","completedMeal","mealPlanning"))
             if(input.has(key))result.set(key,input.get(key));
         array(result.path("profiles"),500,"宝可梦");var ids=new HashSet<String>();
         for(var p:result.path("profiles")) {
@@ -98,6 +98,7 @@ public final class AccountArchives {
             if(p.path("nickname").asText().length()>40||p.path("notes").asText().length()>300)throw VisionClient.bad("个体文字过长");
         }
         counts(result.path("inventory"));counts(result.path("minimum"));
+        if(result.hasNonNull("inventoryRecordedAt"))instant(result.path("inventoryRecordedAt"),"背包记录时间");
         array(result.path("plans"),30,"预留计划");var planIds=new HashSet<String>();
         for(var plan:result.path("plans")){
             if(!planIds.add(text(plan.path("id"),100,"计划编号"))||find("recipes",plan.path("recipeId").asText())==null)throw VisionClient.bad("预留计划无效或重复");
@@ -150,9 +151,10 @@ public final class AccountArchives {
     }
     private void validatePlanning(JsonNode plan){
         if(plan.path("kind").asText().equals("single")){
-            int fields=13+(plan.hasNonNull("forecastAt")?1:0)+(plan.has("selectionMode")?1:0);
+            int fields=13+(plan.hasNonNull("forecastAt")?1:0)+(plan.has("selectionMode")?1:0)+(plan.has("manualPreparation")?1:0);
             if(!plan.isObject()||plan.size()!=fields)throw VisionClient.bad("已保存单餐格式无效");
             if(plan.has("selectionMode")&&!Set.of("auto","manual").contains(plan.path("selectionMode").asText()))throw VisionClient.bad("选菜模式无效");
+            if(plan.has("manualPreparation")&&!plan.path("manualPreparation").isBoolean())throw VisionClient.bad("备餐方式无效");
             text(plan.path("id"),100,"单餐编号");instant(plan.path("createdAt"),"规划时间");instant(plan.path("slot"),"餐次标记");
             var recipe=plan.path("recipeId").asText();var data=find("recipes",recipe);
             if(!Set.of("mixed-curry","mixed-salad","mixed-dessert").contains(recipe)&&data==null)throw VisionClient.bad("规划料理无效");
