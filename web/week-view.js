@@ -36,8 +36,11 @@ export function createWeekViews(ctx){
   }
   function supply(hours=0){
     const {catalog,state}=ctx.read(),forecast=currentForecast(catalog,state);
-    if(!forecast.available)return '<div class="team-supply"><div class="section-caption"><h3>食材收益</h3><button type="button" class="quiet" data-page="team">设置队伍</button></div><span class="metadata">'+e(forecast.missing?.[0]||'队伍资料未完整')+'</span></div>';
-    return '<div class="team-supply"><div class="section-caption"><div class="supply-title"><h3>食材收益 '+help('按当前队伍的平均产出估算，实际收取会有波动。')+'</h3><small>个 / 小时</small></div><button type="button" class="supply-recipes" data-dialog="recipeSupplyDialog" aria-haspopup="dialog">队伍料理'+chevronRightIcon+'</button></div><div class="supply-members">'+state.currentTeam.map(id=>state.profiles.find(x=>x.id===id)).filter(Boolean).map(p=>monImage(p,'')).join('')+'</div><div class="supply-foods">'+Object.entries(forecast.ingredients).map(([id,n])=>ingredientCount(catalog.ingredients.get(id),ctx.fmt(n/24,n/24<.1?2:1),{reserveDetail:true,detail:hours>0?'预计 '+(state.inventory[id]||0)+'+'+Math.floor(n*hours/24):'现有 '+(state.inventory[id]||0)})).join('')+'</div></div>';
+    const members=state.currentTeam.map(id=>state.profiles.find(x=>x.id===id)).filter(Boolean).map(p=>monImage(p,''));
+    if(state.settings.goPlusEnabled)members.push(image('img/pokemon/pikachu_nightcap.png','睡帽皮卡丘（GO Plus+）',''));
+    const portraits=members.length?'<div class="supply-members">'+members.join('')+'</div>':'';
+    if(!forecast.available)return '<div class="team-supply"><div class="section-caption"><h3>食材收益</h3><button type="button" class="quiet" data-page="team">设置队伍</button></div>'+portraits+'<span class="metadata">'+e(forecast.missing?.[0]||'队伍资料未完整')+'</span></div>';
+    return '<div class="team-supply"><div class="section-caption"><div class="supply-title"><h3>食材收益 '+help('按当前队伍的平均产出估算，实际收取会有波动。')+'</h3><small>个 / 小时</small></div><button type="button" class="supply-recipes" data-dialog="recipeSupplyDialog" aria-haspopup="dialog">队伍料理'+chevronRightIcon+'</button></div>'+portraits+'<div class="supply-foods">'+Object.entries(forecast.ingredients).map(([id,n])=>ingredientCount(catalog.ingredients.get(id),ctx.fmt(n/24,n/24<.1?2:1),{reserveDetail:true,detail:hours>0?'预计 '+(state.inventory[id]||0)+'+'+Math.floor(n*hours/24):'现有 '+(state.inventory[id]||0)})).join('')+'</div></div>';
   }
   return {summary,dialogs,page,berryFields,primaryFields,supply};
 }

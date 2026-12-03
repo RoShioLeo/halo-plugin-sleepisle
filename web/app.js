@@ -181,11 +181,12 @@ function capacityForm(extra='') {
   const settings=state.settings,levels=potExpansionPresets(catalog,state);
   const expansionHelp='只登记技能已生效的扩容量。快捷档位来自本周队伍，每次点击累加。';
   const presets=levels.length?'<div class="pot-presets">'+levels.map(n=>'<button type="button" data-pot-add="'+n+'">+'+n+'</button>').join('')+'</div>':'';
-  const top='<div class="pot-topline">'+number('basePot','基础锅容量',settings.basePot,1,1000)+'<strong id="potPreview" aria-live="polite">'+potCapacity(settings).total+' 个锅位</strong></div>';
-  const expansion='<div class="pot-expansion"><div class="pot-expansion-heading">'+number('skillBonus','已生效扩锅',settings.skillBonus,0,200,'',expansionHelp)+'<button type="button" class="quiet" data-pot-reset>清零</button></div>'+presets+'</div>';
+  const expansion='<div class="field"><span class="field-caption"><label for="skillBonus">已生效扩锅</label>'+help(expansionHelp)+'<button type="button" class="quiet" data-pot-reset>清零</button></span>'+countInput('skillBonus','已生效扩锅',settings.skillBonus,0,200)+'</div>';
+  const inputs='<div class="pot-inputs">'+number('basePot','基础锅容量',settings.basePot,1,1000)+expansion+'</div>';
   const flags='<div class="pot-flags"><label class="icon-toggle" title="周日"><input type="checkbox" id="sunday"'+(settings.sunday?' checked':'')+'>'+image('img/sunday.svg','','')+'<span>周日</span></label>'+(settings.goodCamp?'<span class="camp-inherited" title="来自本周条件">'+image('img/misc/camp.png','','')+'<span>本周好露营券</span></span>':'')+'</div>';
   const advanced='<details class="plain"><summary>额外设置</summary><div class="field-grid">'+number('actualPot','游戏显示总容量',settings.actualPot,1,2000,'','填写游戏显示的总容量后，以该数值为准。修改基础容量、扩锅或图标开关会切回自动计算。')+number('eventPotBonus','活动额外容量',settings.eventPotBonus,0,1000)+'</div>'+extra+'</details>';
-  return '<div class="pot-controls">'+top+expansion+flags+advanced+'</div>';
+  const summary='<div class="pot-capacity-summary">'+flags+'<strong id="potPreview" aria-live="polite">'+potCapacity(settings).total+' 个锅位</strong></div>';
+  return '<div class="pot-controls">'+inputs+presets+summary+advanced+'</div>';
 }
 function recipeChoices(type,withMixed=true) {
   const list=[...catalog.recipes.values()].filter(r=>r.type===type).sort((a,b)=>(a.order||0)-(b.order||0));

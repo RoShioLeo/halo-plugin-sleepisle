@@ -128,9 +128,14 @@
 .archive-bar>.icon-button{width:32px;min-width:32px;min-height:32px;padding:0}
 .section-caption>h2{margin:0;line-height:1.4}
 .saved-plan-caption{margin:0 0 8px;color:var(--muted);font-size:12px}
-#foodConditions{width:min(560px,calc(100% - 24px))}#foodConditions .pot-controls{display:flex;flex-direction:column;gap:16px}#foodConditions .pot-topline{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:16px;border-radius:16px;background:var(--sleep-honey)}#foodConditions .pot-topline>strong{font-size:22px;white-space:nowrap}#foodConditions .pot-expansion{margin:0}#foodConditions .pot-expansion-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}#foodConditions .pot-expansion-heading>button{padding:4px 12px;min-height:46px}#foodConditions .pot-presets{margin-top:12px}#foodConditions .pot-flags{margin:0;align-items:center}#foodConditions .icon-toggle{min-height:48px;padding:6px 12px}#foodConditions .icon-toggle>img{width:32px;height:32px}#foodConditions details.plain{margin:0;padding-top:8px;border-top:1px solid var(--line)}#foodConditions details.plain>.field-grid{margin-top:12px}#foodConditions .meal-options{display:flex;flex-direction:column;gap:16px;margin-top:16px;padding-top:16px}
-@media(max-width:380px){#foodConditions .pot-topline{padding:12px;gap:8px}#foodConditions .pot-topline>strong{font-size:18px}#foodConditions .pot-topline .number-stepper{grid-template-columns:44px minmax(28px,36px) 44px}}
-#foodConditions .pot-expansion-heading{justify-content:flex-start}
+#foodConditions{width:min(560px,calc(100% - 24px))}
+#foodConditions .pot-controls{display:flex;flex-direction:column;gap:16px}
+#foodConditions .pot-flags{margin:0;align-items:center}
+#foodConditions .icon-toggle{min-height:48px;padding:6px 12px}
+#foodConditions .icon-toggle>img{width:32px;height:32px}
+#foodConditions details.plain{margin:0;padding-top:8px;border-top:1px solid var(--line)}
+#foodConditions details.plain>.field-grid{margin-top:12px}
+#foodConditions .meal-options{display:flex;flex-direction:column;gap:16px;margin-top:16px;padding-top:16px}
 #profileDetails{width:min(480px,calc(100% - 24px))}#profileDetails .field-grid>.checkbox{align-self:end;min-height:46px}
 .meal-title-line{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px}.meal-title-line>h2{margin:0}.meal-time{display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:999px;background:var(--sleep-honey);color:var(--accent);font-size:12px;line-height:1.5;white-space:nowrap;font-variant-numeric:tabular-nums}
 .supply-title{display:flex;flex-direction:column;gap:2px}.supply-title>small{font-size:12px;color:var(--muted)}.supply-recipes{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:6px 10px;border:1px solid var(--sleep-outline);border-radius:12px;background:var(--surface);font-size:14px;white-space:nowrap;flex-shrink:0}.supply-recipes>.ui-icon{width:16px;height:16px}
@@ -370,15 +375,36 @@ button,.file-button{border-color:transparent;background:var(--surface)}
 .go-plus-level>label{font-size:12px;color:var(--muted)}
 .go-plus-level .number-stepper{width:132px;grid-template-columns:44px minmax(0,1fr) 44px}
 .meal-plan-action{width:100%;margin-top:16px}
+.supply-members>img{min-width:0;flex:0 1 40px}
 @media(max-width:480px){
   #mealResult :is(th,td):not(:first-child){padding-inline:3px;text-align:center}
   #mealResult .ingredient-name{gap:5px;white-space:normal}
   #mealResult .ingredient-name img{width:24px;height:24px;flex:none}
 }
-.meal-strategy-settings{display:flex;align-items:start;flex-wrap:wrap;gap:12px;margin-bottom:16px}
-.meal-strategy-settings>.field{flex:1 1 120px;margin:0}
-#mealTargetField{flex:2 1 200px;min-width:0}
-#mealTargetField>.field{margin:0}
+#foodConditions :is(.meal-strategy-settings,.pot-inputs){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:12px 16px}
+.meal-strategy-settings{margin-bottom:16px}
+#foodConditions .meal-strategy-settings:has(#mealTargetField[hidden]){grid-template-columns:1fr}
+#foodConditions :is(.meal-strategy-settings,.pot-inputs) .field{display:grid;grid-template-rows:24px 46px;gap:6px;min-width:0;margin:0}
+#foodConditions :is(.meal-strategy-settings,.pot-inputs) :is(.field-caption,.field-label){display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13px;line-height:20px}
+#foodConditions .meal-strategy-settings :is(select,.picture-choice),#foodConditions .pot-inputs .number-stepper{width:100%;height:46px;min-height:46px;border:1px solid var(--input-border);border-radius:12px;background-color:var(--paper);box-sizing:border-box}
+#foodConditions .meal-strategy-settings :is(select,.picture-choice){padding-inline-start:12px}
+#mealTargetField{min-width:0}
+#mealTargetField .picture-choice{gap:8px;padding-block:0}
+#mealTargetField .picture-choice>img{width:28px;height:28px}
+#mealTargetField .choice-placeholder,#mealTargetField .choice-copy small{display:none}
+#mealTargetField .choice-copy strong{font-size:14px;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#foodConditions .pot-inputs .number-stepper{grid-template-columns:44px minmax(0,1fr) 44px}
+#foodConditions [data-pot-reset]{min-height:24px;margin-inline-start:auto;padding:0 4px;font-size:12px}
+#foodConditions .pot-capacity-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:14px;background:var(--sleep-honey)}
+#foodConditions .pot-capacity-summary .pot-flags{flex-wrap:wrap;min-width:0}
+#foodConditions .pot-capacity-summary .icon-toggle{flex:none}
+#potPreview{flex:none;color:var(--accent);font-size:20px}
+@media(max-width:480px){
+  #foodConditions .meal-strategy-settings{grid-template-columns:1fr}
+}
+@media(max-width:360px){
+  #foodConditions .pot-inputs{grid-template-columns:1fr}
+}
 
 /* All read-only ingredient amounts share the same icon, typography and chip. */
 .ingredient-count{display:inline-flex;align-items:center;gap:6px;min-height:40px;max-width:100%;padding:6px 8px;border-radius:12px;background:var(--surface);color:var(--ink);font-size:14px;line-height:20px;font-variant-numeric:tabular-nums;white-space:nowrap;vertical-align:middle}
