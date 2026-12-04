@@ -19,7 +19,7 @@ class PublicRoutesTest {
             http.get().uri("/tools/sleepisle/"+module).exchange().expectStatus().isOk().expectHeader().contentType("text/javascript;charset=UTF-8");
         http.get().uri("/tools/sleepisle/planning-worker.js").exchange().expectStatus().isOk().expectHeader().contentType("text/javascript;charset=UTF-8");
         http.get().uri("/tools/sleepisle/manifest.webmanifest").exchange().expectStatus().isOk().expectHeader().contentType("application/manifest+json;charset=UTF-8").expectBody().jsonPath("$.share_target.method").isEqualTo("POST");
-        for(String module:new String[]{"pwa.js","share-worker.js","core/share-import.js","core/share-inbox.js"})
+        for(String module:new String[]{"pwa.js","share-worker.js","core/share-import.js","core/share-inbox.js","pokemon-batch-view.js","core/capture-recognition.js"})
             http.get().uri("/tools/sleepisle/"+module).exchange().expectStatus().isOk().expectHeader().contentType("text/javascript;charset=UTF-8");
         for(String icon:new String[]{"app-192.png","app-512.png","app-maskable.png"})
             http.get().uri("/tools/sleepisle/img/misc/"+icon).exchange().expectStatus().isOk().expectHeader().contentType("image/png");
