@@ -185,6 +185,15 @@ export class Store {
       else s.profiles.push(structuredClone(normalized));
     });
   }
+  applyPokemonBatch(expected,profiles,importId=uuid()) {
+    if(!Array.isArray(profiles)||!profiles.length)throw new Error('请至少勾选一只已核对的宝可梦');
+    const additions=profiles.map(profile=>this.catalog.profile({...profile,id:uuid()}));
+    return this.mutate(expected,s=>{
+      if(s.appliedImports.includes(importId))return false;
+      s.profiles.push(...additions);
+      s.appliedImports.push(importId);
+    });
+  }
   applyInventory(expected,items,importId=uuid(),{replace=false,keepIds=[],now=new Date()}={}) {
     return this.mutate(expected,s=>{
       if(s.appliedImports.includes(importId))return false;
@@ -224,7 +233,7 @@ export class Store {
       if(meal.planId&&(!single||meal.planId!==s.mealPlanning.id))throw archiveChanged();
       if(single){
         if(s.mealPlanning.status==='cooked')return false;
-        const current=materializeSingleMeal(this.catalog,s);
+        const current=materializeSingleMeal(this.catalog,s,s.mealPlanning,now);
         if(!current?.ok||meal.planId!==current.planId||meal.recipe.id!==current.recipe.id||!sameCounts(meal.used,current.used))throw archiveChanged('背包或方案已同步，请核对用量');
         meal=current;
       }

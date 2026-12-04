@@ -81,7 +81,7 @@ export function normalizePokemon(catalog,input) {
   const nature=catalog.single('natures',raw.nature?.name||raw.nature);
   if(!nature)warnings.push('性格未能匹配，请核对');
   const subskills=Array(5).fill(null),ingredients=Array(3).fill(null),subConflicts=new Set(),ingredientConflicts=new Set();
-  for(const item of raw.subskills||[]) {
+  for(const item of Array.isArray(raw.subskills)?raw.subskills.filter(Boolean):[]) {
     let index=Number(item.slot)-1;
     if(!(index>=0&&index<5))index=UNLOCKS.indexOf(Number(item.unlockLevel));
     const sub=catalog.single('subskills',item.name||item.id);
@@ -90,7 +90,7 @@ export function normalizePokemon(catalog,input) {
     if(subskills[index]&&subskills[index]!==sub.id){warnings.push('第 '+(index+1)+' 副技能槽存在冲突');subskills[index]=null;subConflicts.add(index);continue;}
     subskills[index]=sub.id;
   }
-  for(const item of raw.ingredients||[]) {
+  for(const item of Array.isArray(raw.ingredients)?raw.ingredients.filter(Boolean):[]) {
     let index=Number(item.slot)-1;
     if(!(index>=0&&index<3))index=INGREDIENT_UNLOCKS.indexOf(Number(item.unlockLevel));
     const ing=catalog.single('ingredients',item.name||item.id);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {SHARE_LIMITS,sharedImages,isShareRequest,receiveShare,validShareId} from '../web/core/share-import.js';
+import {SHARE_LIMITS,validateCaptureFiles,sharedImages,isShareRequest,receiveShare,validShareId} from '../web/core/share-import.js';
 const scope='https://example.com/tools/sleepisle/',id='785d5caa-2e22-4d77-8a2a-75cda402ba75';
 const png=fs.readFileSync(new URL('../web/img/misc/box.png',import.meta.url));
 const file=(bytes=png,type='image/png',name='截图.png')=>new File([bytes],name,{type});
@@ -27,12 +27,13 @@ test('image bytes determine the type, including Android images without MIME; fil
 test('empty, over-count, oversized, excessive total and non-image shares never persist a batch',async()=>{
   let saved=0;const save=()=>{saved++;return id;};
   const tooLarge=file(new Uint8Array(SHARE_LIMITS.singleBytes+1));
-  const medium=()=>file(new Uint8Array(4*1024*1024));
-  for(const files of [[],Array(7).fill(file()),[tooLarge],[medium(),medium(),medium()],[file('html')]]){
+  for(const files of [[],Array(SHARE_LIMITS.images+1).fill(file()),[tooLarge],[file('html')]]){
     const response=await receiveShare(request(files),scope,save);
     assert.equal(response.status,303);assert.ok(new URL(response.headers.get('location')).searchParams.has('share_error'));
   }
   assert.equal(saved,0);
+  assert.throws(()=>validateCaptureFiles(Array(11).fill({size:SHARE_LIMITS.singleBytes}),SHARE_LIMITS),/合计 50 MiB/);
+  assert.equal((await sharedImages(Array(8).fill(file()))).length,8);
 });
 
 test('sharing saves one isolated batch and redirects to the preview without any recognize or archive request',async()=>{

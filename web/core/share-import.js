@@ -1,12 +1,14 @@
-export const SHARE_LIMITS=Object.freeze({images:6,singleBytes:5*1024*1024,totalBytes:10*1024*1024,ttl:20*60*1000,batches:3});
-export const SHARE_KINDS=['pokemon','inventory','recipes'];
+const MiB=1024*1024;
+export const CAPTURE_LIMITS=Object.freeze({images:6,singleBytes:5*MiB,totalBytes:10*MiB});
+export const SHARE_LIMITS=Object.freeze({...CAPTURE_LIMITS,images:30,totalBytes:50*MiB,ttl:20*60*1000,batches:3});
+export const SHARE_KINDS=['auto','pokemon','pokemon-batch','inventory','recipes'];
 export const validShareId=id=>typeof id==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(id);
-export function validateCaptureFiles(files){
-  if(!files.length||files.length>SHARE_LIMITS.images||files.some(f=>!f||!Number.isFinite(f.size)||f.size<=0||f.size>SHARE_LIMITS.singleBytes)||files.reduce((sum,f)=>sum+f.size,0)>SHARE_LIMITS.totalBytes)
-    throw new Error('支持最多 6 张 PNG / JPEG，单张 5 MiB，合计 10 MiB');
+export function validateCaptureFiles(files,limits=CAPTURE_LIMITS){
+  if(!files.length||files.length>limits.images||files.some(f=>!f||!Number.isFinite(f.size)||f.size<=0||f.size>limits.singleBytes)||files.reduce((sum,f)=>sum+f.size,0)>limits.totalBytes)
+    throw new Error(`支持最多 ${limits.images} 张 PNG / JPEG，单张 ${limits.singleBytes/MiB} MiB，合计 ${limits.totalBytes/MiB} MiB`);
 }
 export async function sharedImages(files){
-  validateCaptureFiles(files);
+  validateCaptureFiles(files,SHARE_LIMITS);
   return Promise.all(files.map(async(file,index)=>{
     if(typeof file.slice!=='function')throw new Error('请选择 PNG / JPEG 图片');
     const head=new Uint8Array(await file.slice(0,8).arrayBuffer());
@@ -25,7 +27,7 @@ export async function receiveShare(request,scope,save){
   const redirect=new URL(scope);
   try{
     const length=Number(request.headers.get('content-length'));
-    if(length>SHARE_LIMITS.totalBytes+65536)throw new Error('too-large');
+    if(length>SHARE_LIMITS.totalBytes+SHARE_LIMITS.images*4096)throw new Error('too-large');
     const form=await request.formData(),files=await sharedImages(form.getAll('images'));
     const id=await save(files);if(!validShareId(id))throw new Error('save-failed');
     redirect.searchParams.set('share',id);

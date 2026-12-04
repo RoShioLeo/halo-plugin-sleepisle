@@ -59,6 +59,29 @@ class VisionClientTest {
         var huge=mapper.createObjectNode();var rows=huge.putArray("recipes");for(int i=0;i<101;i++)rows.addObject().put("name","milk").put("level",1);
         assertThrows(ResponseStatusException.class,()->client.parseResponse(200,completion(huge.toString()),"recipes"));
     }
+    @Test void batchRequestsIdentifyGroupedSourceImagesAndRejectDuplicateAssignments()throws Exception{
+        var request=(com.fasterxml.jackson.databind.node.ObjectNode)input();
+        request.put("kind","pokemon-batch");
+        var images=(com.fasterxml.jackson.databind.node.ArrayNode)request.path("images");
+        images.add(images.get(0));
+        var content=client.payload(config("https://vision.example/v1",10),request).path("messages").path(1).path("content");
+        assertTrue(content.path(1).path("text").asText().contains("第 1 张"));
+        assertTrue(content.path(3).path("text").asText().contains("第 2 张"));
+        String grouped="""
+            {"kind":"pokemon-batch","entries":[{"imageIndices":[1,2],"pokemon":{"speciesName":"水箭龟"}}]}
+            """;
+        assertEquals(2,client.parseResponse(200,completion(grouped),"pokemon-batch",2).path("entries").path(0).path("imageIndices").size());
+        for(String indices:new String[]{"[1,1]","[1,3]","[]","[1.5]"}){
+            var invalid=grouped.replace("[1,2]",indices);
+            assertThrows(ResponseStatusException.class,()->client.parseResponse(200,completion(invalid),"pokemon-batch",2));
+        }
+    }
+    @Test void autoRecognitionValidatesDetectedSchemasAndPreservesAnUnknownType()throws Exception{
+        assertEquals("unknown",client.parseResponse(200,completion("{\"kind\":\"unknown\"}"),"auto").path("kind").asText());
+        assertEquals("recipes",client.parseResponse(200,completion("{\"kind\":\"recipes\",\"recipes\":[]}"),"auto").path("kind").asText());
+        assertThrows(ResponseStatusException.class,()->client.parseResponse(200,completion("{\"kind\":\"recipes\",\"items\":[]}"),"auto"));
+        assertThrows(ResponseStatusException.class,()->client.parseResponse(200,completion("{\"kind\":\"other\"}"),"auto"));
+    }
     @Test void realHttpAdapterUsesServerCredentialsAndEnforcesPerUserQuota()throws Exception{
         var observed=new AtomicReference<String>();var auth=new AtomicReference<String>();
         var server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);

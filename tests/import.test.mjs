@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { catalog,example } from './helpers.mjs';
 import { normalizeBag,normalizePokemon,confirmedBagItems,normalizeRecipeLevels,confirmedRecipeLevels } from '../web/core/recognition.js';
+import { recognizeCapture,recognizePokemonGroup,regroupPokemonBatch } from '../web/core/capture-recognition.js';
 
 test('an explicitly empty screenshot can be reviewed, an inconclusive recognition cannot',()=>{
   assert.deepEqual(normalizeBag(catalog,{items:[],reportedUsed:0}).items,[]);
@@ -76,4 +77,65 @@ test('unreadable names and mismatched icon quantities produce review warnings; m
   assert.throws(()=>normalizePokemon(catalog,{pokemon:[raw.pokemon,raw.pokemon]}));
   assert.throws(()=>normalizePokemon(catalog,{pokemon:{speciesName:'unknown'}}));
   const bag=normalizeBag(catalog,{items:[{name:'unknown',quantity:10}],reportedUsed:20});assert.equal(bag.items[0].id,null);assert.ok(bag.warnings.length>=2);
+});
+const pictures=(count,size=1024)=>Array.from({length:count},(_,index)=>({index,file:{name:'photo-'+index,size}}));
+const waterBlastoise=JSON.parse(fs.readFileSync(new URL('./vision-pokemon.json',import.meta.url))).pokemon;
+test('batch recognition groups upper and lower screenshots by individual and keeps other same-species Pokemon separate',async()=>{
+  const result=await recognizeCapture(catalog,'pokemon-batch',pictures(4),{request:async(kind,files)=>{
+    assert.equal(kind,'pokemon-batch');assert.equal(files.length,4);
+    return {kind,entries:[
+      {imageIndices:[3],pokemon:{...waterBlastoise,level:32}},
+      {imageIndices:[2,1],pokemon:waterBlastoise},
+      {imageIndices:[4],pokemon:null,warnings:['需要核对归属']}
+    ]};
+  }});
+  assert.deepEqual(result.items.map(row=>row.indices),[[0,1],[2],[3]]);
+  assert.deepEqual(result.items[0].profile,example);
+  assert.equal(result.items[1].profile.level,32);
+  assert.equal(result.items[2].include,false);
+  assert.equal(result.items[2].error,'需要核对归属');
+});
+test('manual regrouping can join apart screenshots or split a group without replacing other edits',async()=>{
+  const untouched={indices:[2],profile:{...example,nickname:'已修改'}};
+  const selected=[0,3];
+  const {unchanged,changed}=regroupPokemonBatch([{indices:[0,1]},untouched,{indices:[3]}],selected);
+  assert.deepEqual(changed,[[0,3],[1]]);
+  assert.equal(unchanged[0],untouched);
+  const source=pictures(4);
+  const row=await recognizePokemonGroup(catalog,selected.map(index=>source[index]),async(kind,files)=>{
+    assert.equal(kind,'pokemon');
+    assert.deepEqual(files.map(x=>x.name),['photo-0','photo-3']);
+    return {pokemon:waterBlastoise};
+  });
+  assert.deepEqual(row.indices,selected);assert.equal(row.manual,true);assert.deepEqual(row.profile,example);
+});
+test('large batches respect both request bounds and preserve successful groups if the quota is reached',async()=>{
+  const progress=[];let attempts=0;
+  const result=await recognizeCapture(catalog,'pokemon-batch',pictures(8,4*1024*1024),{
+    request:async(kind,files)=>{
+      attempts++;
+      assert.equal(files.length,2);
+      if(attempts>1)throw Object.assign(new Error('限额已用完'),{status:429});
+      return {kind,entries:[{imageIndices:[1,2],pokemon:waterBlastoise}]};
+    },
+    progress:done=>progress.push(done)
+  });
+  assert.equal(attempts,2);
+  assert.deepEqual(progress,[2,4,6,8]);assert.equal(result.items.length,7);
+  assert.ok(result.items[0].include);
+  assert.ok(result.items.slice(1).every(row=>!row.include&&row.error==='限额已用完'));
+});
+test('share recognition chooses a type, combines bag pages and requires an explicit choice for mixed images',async()=>{
+  let count=0;
+  const result=await recognizeCapture(catalog,'auto',pictures(7),{request:async(kind,files)=>{
+    assert.equal(kind,'auto');assert.ok(files.length<=6);
+    return {kind:'inventory',reportedUsed:6,items:[count++?{name:'apple',quantity:2}:{name:'milk',quantity:4}]};
+  }});
+  assert.equal(result.kind,'inventory');assert.equal(result.sum,6);assert.deepEqual(result.warnings,[]);
+  const recipes=await recognizeCapture(recipeCatalog,'auto',pictures(1),{
+    request:async()=>({kind:'recipes',recipes:[{name:'哞哞熱鮮奶',level:23}]})
+  });
+  assert.equal(recipes.items[0].id,'WARM_MOOMOO_MILK');
+  await assert.rejects(()=>recognizeCapture(catalog,'auto',pictures(7),{request:async(kind,files)=>
+    files.length===6?{kind:'inventory',items:[],reportedUsed:0}:{kind:'unknown'}}),{code:'capture-kind'});
 });

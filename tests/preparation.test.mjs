@@ -2,15 +2,39 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {catalog,profile,MemoryStorage} from './helpers.mjs';
 import {Store,initialState,validateState} from '../web/core/storage.js';
-import {inventoryTime,nextMealPreparation,preparationState,preparationTiming,planningPreparation,rebasePreparation,savedPreparation} from '../web/core/preparation.js';
+import {cookingTimeAt,inventoryTime,nextMealPreparation,preparationState,preparationTiming,planningPreparation,rebasePreparation,savedPreparation} from '../web/core/preparation.js';
 import {selectSingleMeal,saveSingleMeal,materializeSingleMeal,needsNewMeal} from '../web/core/single-meal.js';
 import {currentForecast,projectedInventory} from '../web/core/week.js';
+import {mealWindow} from '../web/core/meal-planner.js';
 
 function setup(){
   const state=initialState(),member=profile('9');state.profiles=[member];state.currentTeam=[member.id];
   state.dishType='dessert';state.settings.basePot=15;return state;
 }
 const now=()=>new Date(2026,10,30,7,30);
+
+test('the selected cooking minute uses the recorded bag, including time already elapsed',()=>{
+  const state=setup(),at=new Date(2026,10,30,11,0,45);
+  state.inventoryRecordedAt=new Date(2026,10,30,8).toISOString();
+  const forecastAt=cookingTimeAt('11:35',at);
+  assert.equal(forecastAt,new Date(2026,10,30,11,35).toISOString());
+  const timing=preparationTiming(state,{forecastAt},at);
+  assert.equal(timing.hours,215/60);
+  assert.equal(timing.laterMeal,false);
+  assert.equal(cookingTimeAt('11:00',at),at.toISOString());
+  assert.throws(()=>cookingTimeAt('24:00',at),/料理时间/);
+  assert.throws(()=>cookingTimeAt('',at),/料理时间/);
+});
+test('a cooking clock can cross midnight and still belong to the ongoing dinner',()=>{
+  const at=new Date(2026,10,30,23,45),state=setup();
+  state.inventoryRecordedAt=new Date(2026,10,30,23,30).toISOString();
+  const forecastAt=cookingTimeAt('00:15',at);
+  assert.equal(forecastAt,new Date(2026,11,1,0,15).toISOString());
+  const timing=preparationTiming(state,{forecastAt},at);
+  assert.equal(timing.hours,.75);
+  assert.equal(timing.laterMeal,false);
+  assert.equal(mealWindow(timing.at).label,'晚餐');
+});
 
 test('prepare next meal skips the current meal and uses the saved meal hours',()=>{
   const next=nextMealPreparation(now());assert.equal(next.hours,4.5);assert.equal(next.label,'午餐');assert.equal(new Date(next.at).getHours(),12);
@@ -47,6 +71,44 @@ test('current and next meals use the same recorded bag as the start of their sup
   state.mealPlanning=saveSingleMeal(catalog,state,result,actual,planningAt,'actual');
   assert.equal(savedPreparation(validateState(catalog,state).mealPlanning,planningAt).hours,0);
   assert.deepEqual(state.inventory,{milk:1});
+});
+test('positive manual preparation stays on the current meal until the target crosses a meal boundary',()=>{
+  const state=setup(),planningAt=new Date(2026,10,30,11),recipeId='WARM_MOOMOO_MILK';
+  state.inventory={milk:1};
+  state.inventoryRecordedAt=new Date(2026,10,30,8).toISOString();
+  state.settings.skillBonus=7;
+  for(const [hours,hour,minute,laterMeal] of [[0,11,0,false],[3.5,11,30,false],[4,12,0,true]]){
+    const target=new Date(2026,10,30,hour,minute);
+    const timing=preparationTiming(state,{hours},planningAt);
+    assert.equal(timing.laterMeal,laterMeal);
+    assert.equal(timing.at.toISOString(),target.toISOString());
+    assert.equal(timing.hours,hours);
+    const options={recipeId,...planningPreparation(catalog,state,{hours},planningAt)};
+    const result=selectSingleMeal(catalog,state,options,planningAt);
+    assert.equal(result.ok,hours>0);
+    assert.equal(result.capacity.total,15+(laterMeal?0:7));
+    const saved=saveSingleMeal(catalog,state,result,options,planningAt,'test');
+    assert.equal(saved.slot,mealWindow(target).key);
+    assert.equal(preparationTiming(state,savedPreparation(saved,planningAt),planningAt).laterMeal,laterMeal);
+  }
+});
+test('a completed meal advances the forecast to the next scheduled uncooked meal',()=>{
+  const state=setup(),planningAt=new Date(2026,10,30,11),next=new Date(2026,10,30,13);
+  state.completedMeal=mealWindow(planningAt).key;
+  state.inventoryRecordedAt=new Date(2026,10,30,10,30).toISOString();
+  state.inventory={milk:8};
+  state.settings.mealHours=[8,13,18];
+  const timing=preparationTiming(state,{},planningAt);
+  assert.equal(timing.currentMealDone,true);
+  assert.equal(timing.laterMeal,true);
+  assert.equal(timing.hours,2.5);
+  assert.equal(timing.at.toISOString(),next.toISOString());
+  const recipeId='WARM_MOOMOO_MILK',options={recipeId,...planningPreparation(catalog,state,{hours:0},planningAt)};
+  const saved=saveSingleMeal(catalog,state,selectSingleMeal(catalog,state,options,planningAt),options,planningAt,'next');
+  assert.equal(saved.slot,mealWindow(next).key);
+  assert.equal(saved.forecastAt,next.toISOString());
+  assert.equal(saved.hours,0);
+  assert.deepEqual(savedPreparation(saved,planningAt),{hours:0,forecastAt:next.toISOString()});
 });
 test('legacy cooking receipts give an estimate only until a recorded bag time is available',()=>{
   const state=setup(),planningAt=new Date(2026,10,30,11);
@@ -106,6 +168,18 @@ test('next meal does not inherit the current one-time pot expansion or Sunday mu
   const future=preparationState(catalog,state,{hours:next.hours,forecastAt:next.at},sunday);
   assert.equal(future.settings.actualPot,null);assert.equal(future.settings.skillBonus,0);assert.equal(future.settings.sunday,false);
   assert.equal(state.settings.actualPot,100);assert.equal(state.settings.skillBonus,27);
+});
+test('a saved next meal displays the planned pot capacity even when the bag already covers its use',()=>{
+  const state=setup(),planningAt=new Date(2026,10,30,11),lunch=new Date(2026,10,30,12);
+  state.inventory={milk:99};state.settings.skillBonus=7;
+  const options={recipeId:'WARM_MOOMOO_MILK',hours:0,forecastAt:lunch.toISOString()};
+  const result=selectSingleMeal(catalog,state,options,planningAt);
+  state.mealPlanning=saveSingleMeal(catalog,state,result,options,planningAt,'lunch');
+  const displayed=materializeSingleMeal(catalog,state,state.mealPlanning,planningAt);
+  assert.equal(displayed.ok,true);
+  assert.equal(displayed.capacity.total,result.capacity.total);
+  assert.equal(displayed.capacity.total,15);
+  assert.deepEqual(displayed.used,result.used);
 });
 test('invalid preparation duration or forecast timestamps cannot enter an archive',()=>{
   const state=setup(),options={hours:4.5},result=selectSingleMeal(catalog,state,options,now());state.mealPlanning=saveSingleMeal(catalog,state,result,options,now(),'future');

@@ -22,11 +22,11 @@ async function update(work){
   });}finally{db.close();}
 }
 export function saveSharedBatch(files){
-  validateCaptureFiles(files);
+  validateCaptureFiles(files,SHARE_LIMITS);
   return update((store,rows,now)=>{
     const sorted=rows.sort((a,b)=>a.createdAt-b.createdAt);
     while(sorted.length>=SHARE_LIMITS.batches)store.delete(sorted.shift().id);
-    const id=crypto.randomUUID();store.put({id,createdAt:now,kind:'pokemon',files});return id;
+    const id=crypto.randomUUID();store.put({id,createdAt:now,kind:'auto',files});return id;
   });
 }
 export function readSharedBatch(id){

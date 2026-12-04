@@ -34,8 +34,9 @@ export function createWeekViews(ctx){
     }).join('');
     return '<div class="game-topline"><h2>岛屿管理</h2></div><div class="island-grid">'+cards+'</div>';
   }
-  function supply(hours=0){
-    const {catalog,state}=ctx.read(),forecast=currentForecast(catalog,state);
+  function supply(hours=0,forecast){
+    const {catalog,state}=ctx.read();
+    forecast??=currentForecast(catalog,state);
     const members=state.currentTeam.map(id=>state.profiles.find(x=>x.id===id)).filter(Boolean).map(p=>monImage(p,''));
     if(state.settings.goPlusEnabled)members.push(image('img/pokemon/pikachu_nightcap.png','睡帽皮卡丘（GO Plus+）',''));
     const portraits=members.length?'<div class="supply-members">'+members.join('')+'</div>':'';

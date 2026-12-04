@@ -10,6 +10,17 @@ test('temporary grading does not save; saving creates distinct individuals and s
   s=await store.saveProfile(s.revision,example);assert.equal(s.profiles.length,2);assert.notEqual(first,s.profiles[1].id);
   s=await store.saveProfile(s.revision,{...s.profiles[0],nickname:'甲'});assert.equal(s.profiles.length,2);assert.equal(store.load().profiles[0].nickname,'甲');
 });
+test('batch import appends distinct Pokemon in one revision and retries do not create duplicates',async()=>{
+  const store=create();
+  const before=await store.saveProfile(0,example);
+  assert.throws(()=>store.applyPokemonBatch(before.revision,[example,{speciesId:'unknown'}]));
+  assert.deepEqual(store.load(),before);
+  const saved=await store.applyPokemonBatch(before.revision,[example,example],'box-import');
+  assert.equal(saved.revision,before.revision+1);
+  assert.equal(new Set(saved.profiles.map(p=>p.id)).size,3);
+  assert.deepEqual(saved.profiles[0],before.profiles[0]);
+  assert.deepEqual(await store.applyPokemonBatch(saved.revision,[example],'box-import'),saved);
+});
 test('bag confirmation updates seen counts, is idempotent and preserves absent foods',async()=>{
   const store=create();let s=await store.applyInventory(0,[{id:'tail',quantity:4},{id:'milk',quantity:30}],'first');
   s=await store.applyInventory(s.revision,[{id:'milk',quantity:25}],'second');assert.equal(s.inventory.tail,4);assert.equal(s.inventory.milk,25);
