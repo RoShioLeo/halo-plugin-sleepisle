@@ -29,8 +29,6 @@ export function selectSingleMeal(catalog,state,options={},now=new Date()) {
   const reserved=state.plans.find(p=>p.id===config.currentPlanId),recipeId=reserved?.recipeId||options.recipeId||'auto';
   const type=state.dishType,automatic=recipeId==='auto';
   if(!automatic&&getRecipe(catalog,recipeId)?.type!==type)throw new Error('请选择本周料理类型中的菜谱');
-  if(reserved||!automatic&&options.selectionMode!=='auto')return planMeal(catalog,{...config,recipeId,recipeLevel:state.settings.recipeLevels[recipeId]||1});
-
   const supply=forecast.available?forecast.ingredients:null;
   const hours=options.hours||0,at=preparationDate(options,now);
   return selectWeekMeal(catalog,config,type,{now,at,hours,supply,completed:completedMealSlots(state)},mealStrategy(catalog,state,now),automatic?null:recipeId);
