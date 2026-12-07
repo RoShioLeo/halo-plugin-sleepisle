@@ -20,6 +20,15 @@ tasks.register('coreTest', Exec) {
 }
 tasks.register('designCheck', Exec) { commandLine 'node', 'design/generate.mjs', '--check' }
 check { dependsOn coreTest, designCheck }
+tasks.register('mealBufferHotfix', Exec) {
+    description = 'Build the v0.3.6 meal patch from the verified v0.3.5 production JAR.'
+    def base = providers.gradleProperty('hotfixBase')
+    def archive = layout.buildDirectory.file('libs/SleepIsle-0.3.6-build.27.jar')
+    doFirst {
+        if (!base.isPresent()) throw new GradleException('Set -PhotfixBase to the original build 26 JAR.')
+        commandLine 'python', 'scripts/build-meal-buffer-hotfix.py', base.get(), archive.get().asFile
+    }
+}
 processResources {
     from('web') { into 'web' }
     from('LICENSE') { into 'web' }

@@ -1,0 +1,277 @@
+--- a/web/core/food.js
++++ b/web/core/food.js
+@@ -96,7 +96,7 @@
+   }
+   return {fill:best.fill,value:best.value,searchComplete:queue.length===0};
+ }
+-export function planMeal(catalog,{inventory,recipeId,settings={},plans=[],minimum={},currentPlanId=null,recipeLevels=settings.recipeLevels||{},recipeLevel=recipeLevels[recipeId]||1,avoidOtherRecipes=true,ingredientMultipliers={},extraCaps={},extraLimit=null}) {
++export function planMeal(catalog,{inventory,recipeId,settings={},plans=[],minimum={},currentPlanId=null,recipeLevels=settings.recipeLevels||{},recipeLevel=recipeLevels[recipeId]||1,avoidOtherRecipes=true,ingredientMultipliers={},extraCaps={},extraReserve={},extraLimit=null}) {
+   const recipe=getRecipe(catalog,recipeId);
+   if(!recipe)throw new Error('请选择本餐菜谱');
+   for(const [id,n]of Object.entries(inventory)) {
+@@ -121,7 +121,11 @@
+     if(competing)issues.push('按当前菜谱等级，这份主料会优先做成「'+competing.name+'」');
+   }
+   if(issues.length)return {ok:false,issues,recipe,capacity,reserve};
+-  const caps=Object.fromEntries([...catalog.ingredients.keys()].map(id=>[id,Math.max(0,Math.min(extraCaps[id]??Infinity,(inventory[id]||0)-(base[id]||0)-(reserve.protected[id]||0)))]));
++  const caps=Object.fromEntries([...catalog.ingredients.keys()].map(id=>{
++    const kept=Math.max(reserve.protected[id]||0,extraReserve[id]||0);
++    const available=(inventory[id]||0)-(base[id]||0)-kept;
++    return [id,Math.max(0,Math.min(extraCaps[id]??Infinity,available))];
++  }));
+   const mainEnergy=recipeEnergy(catalog,recipe,recipeLevel),limit=Math.min(extraLimit??Infinity,capacity.total-recipe.quantity);
+   const constraints=avoidOtherRecipes&&limit>0?[...catalog.recipes.values()].filter(other=>
+     other.type===recipe.type&&!satisfies(base,other)&&recipeEnergy(catalog,other,recipeLevels[other.id]||1)>=mainEnergy):[];
+--- a/web/core/single-meal.js
++++ b/web/core/single-meal.js
+@@ -29,8 +29,6 @@
+   const reserved=config.plans.find(p=>p.id===config.currentPlanId),recipeId=reserved?.recipeId||options.recipeId||'auto';
+   const type=state.dishType,automatic=recipeId==='auto';
+   if(!automatic&&getRecipe(catalog,recipeId)?.type!==type)throw new Error('请选择本周料理类型中的菜谱');
+-  if(reserved||!automatic&&options.selectionMode!=='auto')return planMeal(catalog,{...config,recipeId,recipeLevel:state.settings.recipeLevels[recipeId]||1});
+-
+   const supply=forecast.available?forecast.ingredients:null;
+   const hours=options.hours||0,at=preparationDate(options,now);
+   return selectWeekMeal(catalog,config,type,{now,at,hours,supply,completed:completedMealSlots(state)},mealStrategy(catalog,state,now),automatic?null:recipeId);
+--- a/web/core/week-meal.js
++++ b/web/core/week-meal.js
+@@ -1,8 +1,8 @@
+-import {bestMeal,planMeal,potCapacity,reserveInventory} from './food.js';
++import {bestMeal,consumeReservation,mixedRecipe,planMeal,potCapacity,reserveInventory} from './food.js';
+ import {firstUncookedWindow,mealWindow,nextMealTime,validMealHours} from './meal-planner.js';
+ import {weekKey} from './week.js';
+ import {bestMealScenario,mealOrder,scoreMeal} from './meal-strategy.js';
+-import {weekMenus} from './week-menu.js';
++import {evaluateWeekMenu,weekMenus} from './week-menu.js';
+
+ function remainingSlots(settings,{now,at,hours,supply,completed},first) {
+   const week=weekKey(now),mealHours=validMealHours(settings.mealHours)?settings.mealHours:[8,12,18];
+@@ -34,38 +34,41 @@
+   return minimum;
+ }
+
+-function pick(catalog,type,config,inventory,settings,minimum,recipeId,compare) {
+-  const args={...config,inventory,settings,minimum};
++function pick(catalog,type,config,inventory,slot,minimum,recipeId,compare) {
++  const args={...config,inventory,settings:slot.settings,plans:slot.plans,currentPlanId:slot.currentPlanId,minimum};
+   if(recipeId)return planMeal(catalog,{...args,recipeId,recipeLevel:config.recipeLevels[recipeId]||1});
+   return bestMeal(catalog,args,type,compare).find(meal=>meal.usedQuantity>0);
+ }
+
+-function estimateWeek(catalog,type,config,slots,first,protectedTargets,strategy,firstSunday,target=null) {
++function estimateWeek(catalog,type,config,slots,first,protectedTargets,strategy,target=null) {
+   const score={first,energy:0,sundayEnergy:0,practice:0,targetExperience:0},counts={...strategy.counts};
+   const compare=mealOrder(strategy.policy,strategy.targetId,counts);
+-  scoreMeal(score,first,firstSunday,counts,strategy.targetId);
++  scoreMeal(score,first,slots[0].sunday,counts,strategy.targetId);
++  if(slots.length===1)return score;
++  const menu=[first.recipe],mixed=mixedRecipe(type);
+   let inventory={...first.remaining};
+-  for(const slot of slots){
++  for(const slot of slots.slice(1)){
+     for(const [id,quantity] of Object.entries(slot.additions))inventory[id]=Math.min(9999,(inventory[id]||0)+quantity);
+     const isTarget=slot===target?.slot;
+     const minimum=target&&!isTarget?reserveForTarget(config,protectedTargets,target,slot.arrivals):config.minimum;
+-    const meal=pick(catalog,type,config,inventory,slot.settings,minimum,isTarget?target.recipe.id:null,compare);
++    const meal=pick(catalog,type,config,inventory,slot,minimum,isTarget?target.recipe.id:null,compare);
+     if(isTarget){
+       if(!meal?.ok)return null;
+       target=null;
+     }
++    menu.push(meal?.ok?meal.recipe:mixed);
+     if(!meal?.ok)continue;
+     inventory=meal.remaining;
+     scoreMeal(score,meal,slot.settings.sunday,counts,strategy.targetId);
+   }
+-  return score;
++  return evaluateWeekMenu(catalog,config,slots,menu,protectedTargets,strategy);
+ }
+
+ function* candidateHolds(catalog,type,config,slots,protectedTargets,immediate,recipeId,compare){
+   for(const recipe of catalog.recipes.values()){
+     if(recipe.type!==type)continue;
+     const tested=new Set();
+-    for(const slot of slots){
++    for(const slot of slots.slice(1)){
+       if(recipe.quantity>slot.capacity||recipe.ingredients.some(({id,quantity})=>
+         Math.min(9999,(config.inventory[id]||0)+(slot.arrivals[id]||0))<quantity+(protectedTargets[id]||0)))continue;
+
+@@ -74,52 +77,39 @@
+       const signature=JSON.stringify(minimum);
+       if(tested.has(signature))continue;
+       tested.add(signature);
+-      const first=pick(catalog,type,config,config.inventory,config.settings,minimum,recipeId,compare);
++      const first=pick(catalog,type,config,config.inventory,slots[0],minimum,recipeId,compare);
+       if(first?.ok&&first.usedQuantity)yield {first,target};
+       if(tested.size>=2)break;
+     }
+   }
+ }
+
+-function protectNextServing(catalog,config,slots,hard,strategy,meal){
+-  const target=catalog.recipes.get(strategy.targetId),next=slots[0];
+-  if(!next||!target||!['balanced','target'].includes(strategy.mode)||target.quantity>next.capacity||
+-      (config.recipeLevels[target.id]||1)>=70)return meal;
+-  const caps={};
+-  for(const {id,quantity} of target.ingredients){
+-    const arrivals=next.additions[id]||0;
+-    const free=(config.inventory[id]||0)-(hard[id]||0)-(meal.base[id]||0);
+-    if(free+arrivals<quantity)return meal;
+-    // Keep the next serving within reach if a forecast delivery is one unit short.
+-    caps[id]=Math.max(0,free-Math.max(0,quantity-Math.max(0,arrivals-1)));
+-  }
+-  if(!Object.entries(caps).some(([id,limit])=>(meal.extra[id]||0)>limit))return meal;
+-  const safe=planMeal(catalog,{...config,recipeId:meal.recipe.id,recipeLevel:meal.recipeLevel,
+-    minimum:meal.reserve.target,extraLimit:meal.usedQuantity-meal.recipe.quantity,extraCaps:caps});
+-  return safe.ok&&safe.usedQuantity===meal.usedQuantity?safe:meal;
+-}
+-
+ // Try ordinary cooking and deliberate holds through the remaining meal slots.
+ // The estimate is discarded after selecting the first meal.
+ export function selectWeekMeal(catalog,config,type,timing,strategy,recipeId=null) {
+   const firstWindow=firstUncookedWindow(timing.at,timing.completed);
+-  const slots=remainingSlots(config.settings,timing,firstWindow);
+   const firstSunday=firstWindow.sunday;
+-  const protectedTargets=reserveInventory(catalog,config.inventory,config.plans,config.minimum).target;
++  const futurePlans=config.currentPlanId?consumeReservation(config.plans,config.currentPlanId):config.plans;
++  const first={additions:{},settings:config.settings,capacity:potCapacity(config.settings).total,sunday:firstSunday,
++    plans:config.plans,currentPlanId:config.currentPlanId};
++  const future=remainingSlots(config.settings,timing,firstWindow).map(slot=>({...slot,sunday:slot.settings.sunday,plans:futurePlans,currentPlanId:null}));
++  const slots=[first,...future];
++  const protectedTargets=reserveInventory(catalog,config.inventory,futurePlans,config.minimum).target;
+   const training=strategy.mode==='balanced'?(strategy.targetId?'target':'even'):strategy.mode;
+   const policies=new Set(strategy.mode==='balanced'?['energy',training,'even']:['energy',training]),scenarios=[];
+   for(const policy of policies){
+     const compare=mealOrder(policy,strategy.targetId,strategy.counts);
+-    const immediate=pick(catalog,type,config,config.inventory,config.settings,config.minimum,recipeId,compare);
++    const immediate=pick(catalog,type,config,config.inventory,first,config.minimum,recipeId,compare);
+     if(!immediate?.ok||!immediate.usedQuantity)return immediate||null;
+     const objective={...strategy,policy};
+-    const evaluate=(first,target)=>estimateWeek(catalog,type,config,slots,first,protectedTargets,objective,firstSunday,target);
+-    scenarios.push(evaluate(immediate));
++    const evaluate=(firstMeal,target)=>estimateWeek(catalog,type,config,slots,firstMeal,protectedTargets,objective,target);
++    const baseline=evaluate(immediate);
++    if(baseline)scenarios.push(baseline);
+     for(const {first,target} of candidateHolds(catalog,type,config,slots,protectedTargets,immediate,recipeId,compare)){
+       const scenario=evaluate(first,target);
+       if(scenario)scenarios.push(scenario);
+     }
+   }
+-  scenarios.push(...weekMenus(catalog,config,type,slots,protectedTargets,strategy,firstSunday,recipeId));
+-  return protectNextServing(catalog,config,slots,protectedTargets,strategy,bestMealScenario(scenarios,strategy).first);
++  scenarios.push(...weekMenus(catalog,config,type,slots,protectedTargets,strategy,recipeId));
++  return scenarios.length?bestMealScenario(scenarios,strategy).first:null;
+ }
+--- a/web/core/week-menu.js
++++ b/web/core/week-menu.js
+@@ -1,4 +1,4 @@
+-import {bestMeal,mixedRecipe,planMeal,potCapacity,recipeEnergy} from './food.js';
++import {bestMeal,mixedRecipe,planMeal,recipeEnergy} from './food.js';
+ import {mealOrder,scoreMeal} from './meal-strategy.js';
+ import {rotationChoices} from './menu-rotation.js';
+
+@@ -6,15 +6,21 @@
+   for(const [id,q] of Object.entries(additions))stock[id]=Math.min(9999,(stock[id]||0)+q);
+ }
+
++const FUTURE_MEAL_MARGIN=.2;
++
+ // Required stock immediately after each meal. A later delivery can cover a
+ // later course, but never a course cooked before that delivery.
+-function reserveUpcoming(slots,menu,hard){
++function reserveUpcoming(slots,menu,hard,margin=0){
+   let needed={...hard};
+   const after=Array(menu.length);
+   for(let i=menu.length-1;i>=0;i--){
+     after[i]=needed;
+     needed={...needed};
+-    for(const item of menu[i]?.ingredients||[])needed[item.id]=(needed[item.id]||0)+item.quantity;
++    for(const {id,quantity} of menu[i]?.ingredients||[]){
++      // Keep the larger of this serving's cushion and the stock needed after it.
++      const cushion=(hard[id]||0)+Math.ceil(quantity*margin);
++      needed[id]=quantity+Math.max(needed[id]||0,cushion);
++    }
+     for(const [id,q] of Object.entries(slots[i].additions))needed[id]=Math.max(hard[id]||0,(needed[id]||0)-q);
+   }
+   return after;
+@@ -34,7 +40,7 @@
+   let available={...config.inventory};
+   for(const [i,slot] of slots.entries()){
+     collect(available,slot.additions);
+-    const args={...config,inventory:available,settings:slot.settings,extraLimit:0,minimum:after[i]};
++    const args={...config,inventory:available,settings:slot.settings,plans:slot.plans,currentPlanId:slot.currentPlanId,extraLimit:0,minimum:after[i]};
+     if(!menu[i]&&i===0&&firstRecipe)menu[i]=catalog.recipes.get(firstRecipe)||mixedRecipe(type);
+     if(!menu[i])menu[i]=bestMeal(catalog,args,type,mealOrder(strategy.mode,strategy.targetId,counts))[0]?.recipe||mixedRecipe(type);
+     const meal=planMeal(catalog,{...args,recipeId:menu[i].id,recipeLevel:config.recipeLevels[menu[i].id]||1});
+@@ -57,21 +63,22 @@
+   return Object.fromEntries(Object.keys(inventory).map(id=>[id,Number(best?.id===id)]));
+ }
+
+-function fillMenu(catalog,config,slots,menu,after,hard,strategy,saveExtras){
++export function evaluateWeekMenu(catalog,config,slots,menu,hard,strategy,saveExtras=false){
++  const after=reserveUpcoming(slots,menu,hard,FUTURE_MEAL_MARGIN);
+   const score={first:null,energy:0,sundayEnergy:0,practice:0,targetExperience:0},counts={...strategy.counts};
+   const target=catalog.recipes.get(strategy.targetId);
+   let inventory={...config.inventory};
+   for(const [i,slot] of slots.entries()){
+     collect(inventory,slot.additions);
+-    const recipe=menu[i],minimum=after[i];
++    const recipe=menu[i],extraReserve=after[i];
+     const extraLimit=saveExtras&&recipe.id!==strategy.targetId?(recipe.mixed?1:0):null;
+-    const extraCaps=extraLimit===1?spareIngredient(catalog,inventory,minimum,target):undefined;
+-    const meal=planMeal(catalog,{...config,inventory,settings:slot.settings,minimum,recipeId:recipe.id,
+-      recipeLevel:config.recipeLevels[recipe.id]||1,extraLimit,extraCaps});
++    const extraCaps=extraLimit===1?spareIngredient(catalog,inventory,extraReserve,target):undefined;
++    const meal=planMeal(catalog,{...config,inventory,settings:slot.settings,plans:slot.plans,currentPlanId:slot.currentPlanId,recipeId:recipe.id,
++      recipeLevel:config.recipeLevels[recipe.id]||1,extraLimit,extraCaps,extraReserve});
+     if(!meal.ok)return null;
+     // A forecast must not silently skip a meal to save all spendable food for later.
+-    if(!meal.usedQuantity&&(i===0||Object.entries(inventory).some(([id,n])=>n>(hard[id]||0))))return null;
+-    inventory=meal.remaining;
++    if(!meal.usedQuantity&&(i===0||Object.entries(inventory).some(([id,n])=>n>(extraReserve[id]||0))))return null;
++    inventory={...meal.remaining};
+     if(!i)score.first=meal;
+     if(meal.usedQuantity)scoreMeal(score,meal,slot.sunday,counts,strategy.targetId);
+   }
+@@ -85,7 +92,7 @@
+     let next=null;
+     for(const {index,recipe} of choices){
+       const changed=menu.slice();changed[index]=recipe;
+-      const score=fillMenu(catalog,config,slots,changed,reserveUpcoming(slots,changed,hard),hard,strategy,false);
++      const score=evaluateWeekMenu(catalog,config,slots,changed,hard,strategy);
+       if(!score)continue;
+       yield score;
+       // Follow the most economical swap; keep all alternatives for final scoring.
+@@ -99,7 +106,7 @@
+ function* targetMenus(catalog,config,slots,seed,hard,focus,strategy,firstRecipe){
+   const mixed=mixedRecipe(focus.type);
+   const menu=seed.map((r,i)=>r.id===focus.id||i===0&&firstRecipe?r:mixed);
+-  const evaluate=()=>fillMenu(catalog,config,slots,menu,reserveUpcoming(slots,menu,hard),hard,strategy,true);
++  const evaluate=()=>evaluateWeekMenu(catalog,config,slots,menu,hard,strategy,true);
+   let score=evaluate();
+   if(score)yield score;
+   // Moving a booked dish later preserves main availability. Try a larger pot
+@@ -114,10 +121,8 @@
+   }
+ }
+
+-export function* weekMenus(catalog,config,type,future,hard,strategy,firstSunday,firstRecipe){
+-  if(!future.length)return;
+-  const first={additions:{},settings:config.settings,capacity:potCapacity(config.settings).total,sunday:firstSunday};
+-  const slots=[first,...future.map(s=>({...s,sunday:s.settings.sunday}))];
++export function* weekMenus(catalog,config,type,slots,hard,strategy,firstRecipe){
++  if(slots.length<2)return;
+   const candidates=[...catalog.recipes.values()].filter(r=>r.type===type);
+   const premium=r=>recipeEnergy(catalog,r,config.recipeLevels[r.id]||1)-r.ingredients.reduce((s,i)=>s+i.quantity*catalog.ingredients.get(i.id).energy,0);
+   candidates.sort((a,b)=>Number(b.id===strategy.targetId)-Number(a.id===strategy.targetId)||premium(b)-premium(a));
+@@ -125,9 +130,8 @@
+   for(const focus of candidates){
+     const menu=bookMainCourses(catalog,type,config,slots,hard,focus,strategy,firstRecipe);
+     if(!menu)continue;
+-    const after=reserveUpcoming(slots,menu,hard);
+     for(const saveExtras of strategy.targetId===focus.id?[false,true]:[false]){
+-      const score=fillMenu(catalog,config,slots,menu,after,hard,strategy,saveExtras);
++      const score=evaluateWeekMenu(catalog,config,slots,menu,hard,strategy,saveExtras);
+       if(score)yield score;
+     }
+     if(focus.id===strategy.targetId&&strategy.mode==='target'&&(config.recipeLevels[focus.id]||1)<70)
