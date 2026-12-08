@@ -96,7 +96,7 @@ function safeFiller(catalog,base,caps,limit,constraints,multipliers={}) {
   }
   return {fill:best.fill,value:best.value,searchComplete:queue.length===0};
 }
-export function planMeal(catalog,{inventory,recipeId,settings={},plans=[],minimum={},currentPlanId=null,recipeLevels=settings.recipeLevels||{},recipeLevel=recipeLevels[recipeId]||1,avoidOtherRecipes=true,ingredientMultipliers={},extraCaps={},extraLimit=null}) {
+export function planMeal(catalog,{inventory,recipeId,settings={},plans=[],minimum={},currentPlanId=null,recipeLevels=settings.recipeLevels||{},recipeLevel=recipeLevels[recipeId]||1,avoidOtherRecipes=true,ingredientMultipliers={},extraCaps={},extraReserve={},extraLimit=null}) {
   const recipe=getRecipe(catalog,recipeId);
   if(!recipe)throw new Error('请选择本餐菜谱');
   for(const [id,n]of Object.entries(inventory)) {
@@ -121,7 +121,11 @@ export function planMeal(catalog,{inventory,recipeId,settings={},plans=[],minimu
     if(competing)issues.push('按当前菜谱等级，这份主料会优先做成「'+competing.name+'」');
   }
   if(issues.length)return {ok:false,issues,recipe,capacity,reserve};
-  const caps=Object.fromEntries([...catalog.ingredients.keys()].map(id=>[id,Math.max(0,Math.min(extraCaps[id]??Infinity,(inventory[id]||0)-(base[id]||0)-(reserve.protected[id]||0)))]));
+  const caps=Object.fromEntries([...catalog.ingredients.keys()].map(id=>{
+    const kept=Math.max(reserve.protected[id]||0,extraReserve[id]||0);
+    const available=(inventory[id]||0)-(base[id]||0)-kept;
+    return [id,Math.max(0,Math.min(extraCaps[id]??Infinity,available))];
+  }));
   const mainEnergy=recipeEnergy(catalog,recipe,recipeLevel),limit=Math.min(extraLimit??Infinity,capacity.total-recipe.quantity);
   const constraints=avoidOtherRecipes&&limit>0?[...catalog.recipes.values()].filter(other=>
     other.type===recipe.type&&!satisfies(base,other)&&recipeEnergy(catalog,other,recipeLevels[other.id]||1)>=mainEnergy):[];

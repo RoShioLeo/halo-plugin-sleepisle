@@ -1,12 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {catalog,profile,MemoryStorage} from './helpers.mjs';
+import {Catalog} from '../web/core/catalog.js';
 import {initialState,Store,validateState} from '../web/core/storage.js';
 import {selectSingleMeal,saveSingleMeal,materializeSingleMeal} from '../web/core/single-meal.js';
 import {mealRecipeChoice} from '../web/core/meal-selection.js';
 import {completedMealSlots,mealWindow} from '../web/core/meal-planner.js';
 import {bestMeal,planMeal} from '../web/core/food.js';
 import {selectWeekMeal} from '../web/core/week-meal.js';
+import {evaluateWeekMenu} from '../web/core/week-menu.js';
 import {bestMealScenario} from '../web/core/meal-strategy.js';
 
 function setup(recipeId='auto'){
@@ -122,4 +124,62 @@ test('target training can save the main ingredients and valuable filler for a la
   assert.equal(result.remaining.milk,2);
   const next=planMeal(catalog,{...config,settings:{basePot:16,sunday:true},inventory:result.remaining,recipeId:tea,recipeLevel:18});
   assert.ok(next.ok&&next.usedQuantity===32);
+});
+
+function marginRecipe(id,ingredients,bonus=0){
+  const mainIngredients=Object.entries(ingredients).map(([id,quantity])=>({id,quantity}));
+  return {id,name:id,type:'curry',bonus,quantity:mainIngredients.reduce((total,item)=>total+item.quantity,0),ingredients:mainIngredients};
+}
+
+test('every strategy saves a rounded-up 20% margin on each future ingredient before using filler',()=>{
+  const current=marginRecipe('FIRST',{apple:1,herb:1},20);
+  const future=marginRecipe('FUTURE',{herb:8,tomato:7},250);
+  const fixture=new Catalog({...catalog.data,recipes:[current,future]});
+  const at=new Date(2026,11,6,12);
+  const config={inventory:{apple:1,herb:4,tomato:4,soy:25},settings:{basePot:16,actualPot:8},plans:[],minimum:{},recipeLevels:{}};
+  // The last meal of the week is six hours away, bringing exactly eight herbs and seven tomatoes.
+  const timing={now:at,at,hours:0,supply:{herb:32,tomato:28},completed:new Set()};
+  const result=selectWeekMeal(fixture,config,'curry',timing,{mode:'energy',targetId:null,counts:{}},current.id);
+  assert.deepEqual(result.base,{apple:1,herb:1});
+  assert.deepEqual(result.extra,{herb:1,tomato:2,soy:3});
+  assert.deepEqual(result.remaining,{apple:0,herb:2,tomato:2,soy:22});
+  for(const mode of ['balanced','even','target']){
+    const meal=selectWeekMeal(fixture,config,'curry',timing,{mode,targetId:mode==='target'?future.id:null,counts:{}});
+    assert.ok(meal.ok);
+    assert.ok(meal.remaining.herb>=2&&meal.remaining.tomato>=2);
+  }
+  assert.deepEqual(config.inventory,{apple:1,herb:4,tomato:4,soy:25});
+});
+
+test('filler leaves enough for a later meal even when the intervening recipe does not use its ingredient',()=>{
+  const current=marginRecipe('FIRST',{apple:1});
+  const intervening=marginRecipe('MID',{milk:1});
+  const future=marginRecipe('FUTURE',{ginger:9});
+  const fixture=new Catalog({...catalog.data,recipes:[current,intervening,future]});
+  const config={inventory:{apple:1,ginger:8,soy:24},settings:{basePot:12},plans:[],minimum:{ginger:2},recipeLevels:{}};
+  const slots=[{}, {ginger:4,milk:1}, {ginger:3}].map(additions=>({
+    settings:config.settings,plans:config.plans,currentPlanId:null,sunday:false,additions
+  }));
+  const result=evaluateWeekMenu(fixture,config,slots,[current,intervening,future],{ginger:2},{mode:'energy',targetId:null,counts:{}});
+  // 9 for the future dish + 2 as its margin + 2 manually reserved − 7 incoming.
+  assert.equal(result.first.remaining.ginger,6);
+  assert.equal(result.first.extra.ginger,2);
+  assert.equal(result.first.usedQuantity,12);
+});
+
+test('the current dish can use its main ingredients even when a future margin cannot be met',()=>{
+  const current=marginRecipe('FIRST',{herb:1,apple:1});
+  const future=marginRecipe('FUTURE',{herb:8,tomato:7},250);
+  const fixture=new Catalog({...catalog.data,recipes:[current,future]});
+  const at=new Date(2026,11,6,12);
+  const config={inventory:{apple:2,herb:2,tomato:4,soy:25},settings:{basePot:16,actualPot:8},plans:[{id:'current',recipeId:current.id,servings:2}],currentPlanId:'current',minimum:{},recipeLevels:{}};
+  const timing={now:at,at,hours:0,supply:{herb:32,tomato:28},completed:new Set()};
+  const meal=selectWeekMeal(fixture,config,'curry',timing,{mode:'energy',targetId:null,counts:{}},current.id);
+  assert.ok(meal.ok);
+  assert.deepEqual(meal.base,{herb:1,apple:1});
+  assert.equal(meal.currentPlanId,'current');
+  assert.equal(meal.reserve.target.herb,1,'only the selected serving is released');
+  assert.equal(meal.extra.herb,undefined);
+  assert.equal(meal.remaining.herb,1);
+  assert.equal(config.plans[0].servings,2,'a preview never consumes a reservation');
 });
