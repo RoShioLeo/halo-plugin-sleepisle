@@ -149,7 +149,6 @@ function readProfile(overrideSpecies=null) {
     subskills:UNLOCKS.map((_,i)=>val('sub'+i)||null),ingredients:INGREDIENT_UNLOCKS.map((_,i)=>val('ing'+i)||null),
     eligible:draft?.eligible!==false,gender:val('gender')||null,sleepHours:nullable('sleepHours'),notes:draft?.notes||''});
 }
-function profileForm(){return gameViews.profile();}
 function productionView(p,level) {
   const projected=profileAtLevel(catalog,p,level),r=production(catalog,projected,forecastSettings(state));
   if(!r.available)return notice(['Lv.'+level+' 日均预估待补齐：'+r.missing.join('、')]);
@@ -193,7 +192,8 @@ function gradeView(detailsOpen) {
 }
 function renderJudge(slide=false){
   const detailsOpen=$('gradeDetails')?.open;
-  $('content').innerHTML='<div class="split game-split">'+profileForm()+'<section class="game-panel result-panel">'+gradeView(detailsOpen)+'</section></div>';
+  $('content').innerHTML=gameViews.profileActions()+'<div class="split game-split">'+gameViews.profile()+
+    '<section class="game-panel result-panel">'+gradeView(detailsOpen)+'</section></div>';
   syncSegment('.grade-list',slide);formDraft.remember();
 }
 function capacityForm(extra='',now=new Date()) {
