@@ -248,7 +248,7 @@ export function createGameViews(ctx) {
       const filterCount=specialties.length+berries.length+ingredients.length+Number(shiny)+Number(minScore!==null);
       const toolbar='<div class="box-toolbar"><input id="boxSearch" type="search" data-filter="pokemonBox" value="'+e(boxSearch)+'" placeholder="搜索名字 / 昵称" aria-label="搜索盒子伙伴">'+
         '<div class="box-toolbar-actions"><button type="button" class="box-filter-trigger" data-dialog="boxFilterDialog" aria-haspopup="dialog"'+(filterCount?' data-active':'')+'>筛选'+(filterCount?' · '+filterCount:'')+'</button>'+
-        opener('boxSettings','留用线 '+state.settings.threshold,icon('helps'))+'</div></div>';
+        '<button type="button" data-dialog="boxSettings" aria-haspopup="dialog">'+icon('helps')+'<span>留用线 '+state.settings.threshold+'</span></button></div></div>';
       const grid=state.profiles.length?cards+filterEmpty(Boolean(cards)):'<div class="box-empty">'+image('img/misc/box.png','','')+button('new-profile','添加伙伴')+'</div>';
       return '<div class="game-topline"><div><p class="game-kicker">POKÉMON BOX</p><h2>我的伙伴 <span class="count-bubble">'+state.profiles.length+'</span></h2></div><div class="game-top-actions"><button type="button" data-import="pokemon-batch">批量导入</button>'+button('new-profile','添加伙伴','primary')+'</div></div>'+
         toolbar+'<div id="pokemonBox" class="partner-card-grid">'+grid+'</div>'+boxFilterDialog(catalog,boxFilters)+
