@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {catalog,profile,MemoryStorage} from './helpers.mjs';
 import {Store,initialState,validateState} from '../web/core/storage.js';
 import {cookingTimeAt,inventoryTime,nextMealPreparation,preparationState,preparationTiming,planningPreparation,rebasePreparation,savedPreparation} from '../web/core/preparation.js';
-import {selectSingleMeal,saveSingleMeal,materializeSingleMeal,needsNewMeal} from '../web/core/single-meal.js';
+import {selectSingleMeal,saveSingleMeal,replaceSingleMeal,materializeSingleMeal,needsNewMeal} from '../web/core/single-meal.js';
 import {currentForecast,projectedInventory} from '../web/core/week.js';
 import {mealWindow} from '../web/core/meal-planner.js';
 
@@ -86,7 +86,7 @@ test('positive manual preparation stays on the current meal until the target cro
     const options={recipeId,...planningPreparation(catalog,state,{hours},planningAt)};
     const result=selectSingleMeal(catalog,state,options,planningAt);
     assert.equal(result.ok,hours>0);
-    assert.equal(result.capacity.total,15+(laterMeal?0:7));
+    assert.equal(result.capacity.total,22);
     const saved=saveSingleMeal(catalog,state,result,options,planningAt,'test');
     assert.equal(saved.slot,mealWindow(target).key);
     assert.equal(preparationTiming(state,savedPreparation(saved,planningAt),planningAt).laterMeal,laterMeal);
@@ -125,17 +125,19 @@ test('legacy cooking receipts give an estimate only until a recorded bag time is
   assert.throws(()=>validateState(catalog,{...state,inventoryRecordedAt:'bad'}),/背包记录时间/);
 });
 test('fractional preparation hours survive validation and a predicted plan cannot consume actual stock',async()=>{
-  const state=setup(),options={recipeId:'WARM_MOOMOO_MILK',hours:4.5,forecastAt:new Date(2026,10,30,12).toISOString()};
+  const lunch=new Date(2026,10,30,12),state=setup(),options={recipeId:'WARM_MOOMOO_MILK',hours:4.5,forecastAt:lunch.toISOString()};
   const selected=selectSingleMeal(catalog,state,options,now());assert.ok(selected.ok);
   state.mealPlanning=saveSingleMeal(catalog,state,selected,options,now(),'future');
   assert.equal(validateState(catalog,state).mealPlanning.hours,4.5);
   const memory=new MemoryStorage();memory.setItem('test',JSON.stringify(state));const store=new Store(catalog,memory,'test');
-  const preview=materializeSingleMeal(catalog,state);assert.ok(preview.ok);assert.equal(preview.projected,true);assert.equal(needsNewMeal(state,now()),false);
+  const preview=materializeSingleMeal(catalog,state,state.mealPlanning,now());assert.ok(preview.ok);assert.equal(preview.projected,true);assert.equal(needsNewMeal(state,now()),false);
   await assert.rejects(()=>store.confirmMeal(0,preview,now()),/预测/);assert.deepEqual(store.load().inventory,{});
-  const imported=await store.applyInventory(0,Object.entries(preview.used).map(([id,quantity])=>({id,quantity})),'collected');
-  assert.equal(imported.mealPlanning.id,'future');const actual=materializeSingleMeal(catalog,imported);assert.ok(actual.ok);assert.equal(Boolean(actual.projected),false);
-  const cooked=await store.confirmMeal(imported.revision,actual,now());assert.equal(cooked.mealPlanning.status,'cooked');assert.equal(cooked.meals.length,1);
-  assert.equal(cooked.inventoryRecordedAt,now().toISOString());
+  const imported=await store.applyInventory(0,Object.entries(preview.used).map(([id,quantity])=>({id,quantity})),'collected',{now:now()});
+  assert.equal(imported.mealPlanning.id,'future');const actual=materializeSingleMeal(catalog,imported,imported.mealPlanning,now());assert.ok(actual.ok);assert.equal(Boolean(actual.projected),false);
+  await assert.rejects(()=>store.confirmMeal(imported.revision,actual,now()),/未到该餐次/);
+  assert.deepEqual(store.load().inventory,imported.inventory);
+  const cooked=await store.confirmMeal(imported.revision,actual,lunch);assert.equal(cooked.mealPlanning.status,'cooked');assert.equal(cooked.meals.length,1);
+  assert.equal(cooked.inventoryRecordedAt,lunch.toISOString());
   assert.equal(cooked.meals[0].time,cooked.inventoryRecordedAt);
 });
 test('updating a bag rebases the remaining preparation instead of adding the same time twice',()=>{
@@ -162,12 +164,93 @@ test('confirming unchanged bag counts resets the estimate without moving the sav
   assert.equal(materializeSingleMeal(catalog,updated).ok,false);
   assert.deepEqual(await store.applyInventory(updated.revision,items,'confirm-same',{now:new Date(2026,10,30,11,45)}),updated);
 });
-test('next meal does not inherit the current one-time pot expansion or Sunday multiplier',()=>{
+test('a triggered expansion survives skipping Sunday dinner but a planned dinner consumes it',()=>{
   const state=setup();state.settings.actualPot=100;state.settings.skillBonus=27;state.settings.sunday=true;
+  state.inventory={milk:230};
   const sunday=new Date(2026,10,29,22),next=nextMealPreparation(sunday);
-  const future=preparationState(catalog,state,{hours:next.hours,forecastAt:next.at},sunday);
+  const options={forecastAt:next.at,recipeId:'WARM_MOOMOO_MILK'};
+  const suggested={recipeId:options.recipeId,suggested:true};
+  replaceSingleMeal(catalog,state,selectSingleMeal(catalog,state,suggested,sunday),suggested,sunday);
+  assert.equal(validateState(catalog,state).mealPlanning.suggested,true);
+  const skipped=selectSingleMeal(catalog,state,options,sunday);
+  assert.equal(skipped.capacity.total,42);
+  assert.equal(skipped.remaining.milk,188);
+  const dinner={recipeId:options.recipeId};
+  replaceSingleMeal(catalog,state,selectSingleMeal(catalog,state,dinner,sunday),dinner,sunday);
+  const future=preparationState(catalog,state,options,sunday);
   assert.equal(future.settings.actualPot,null);assert.equal(future.settings.skillBonus,0);assert.equal(future.settings.sunday,false);
   assert.equal(state.settings.actualPot,100);assert.equal(state.settings.skillBonus,27);
+});
+test('the Sunday pot follows the target meal at both 04:00 boundaries',()=>{
+  const state=setup(),recipeId='WARM_MOOMOO_MILK';
+  state.settings.basePot=51;state.inventory={milk:250};
+  const earlySunday=new Date(2026,11,6,3,59),sunday=new Date(2026,11,6,4);
+  const earlyMonday=new Date(2026,11,7,3,59),monday=new Date(2026,11,7,4);
+  for(const [at,capacity] of [[earlySunday,51],[sunday,102],[earlyMonday,102],[monday,51]]){
+    state.settings.sunday=capacity===51; // Old archive with the opposite manual setting.
+    const result=selectSingleMeal(catalog,state,{recipeId},at);
+    assert.equal(result.capacity.total,capacity);
+    assert.equal(result.usedQuantity,capacity);
+  }
+  state.settings.actualPot=80;state.settings.skillBonus=7;
+  assert.equal(selectSingleMeal(catalog,state,{recipeId},earlyMonday).capacity.total,80);
+  assert.equal(selectSingleMeal(catalog,state,{recipeId,forecastAt:sunday.toISOString()},earlySunday).capacity.total,109);
+});
+test('dinner deducts saved lunch use from the post-breakfast bag and reconciles with a fresh bag',async()=>{
+  const state=setup(),breakfast=new Date(2026,11,7,8),lunch=new Date(2026,11,7,12),dinner=new Date(2026,11,7,18);
+  state.inventory={milk:40};
+  const options={recipeId:'WARM_MOOMOO_MILK'};
+  replaceSingleMeal(catalog,state,selectSingleMeal(catalog,state,options,breakfast),options,breakfast);
+  const storage=new MemoryStorage();storage.setItem('test',JSON.stringify(state));const store=new Store(catalog,storage,'test');
+  const cooked=await store.confirmMeal(0,materializeSingleMeal(catalog,state,state.mealPlanning,breakfast),breakfast);
+  assert.equal(cooked.inventory.milk,25);
+
+  const planAt=async(at,revision)=>store.mutate(revision,s=>{
+    const request={...options,forecastAt:at.toISOString()};
+    replaceSingleMeal(catalog,s,selectSingleMeal(catalog,s,request,breakfast),request,breakfast);
+  });
+  const lunchState=await planAt(lunch,cooked.revision);
+  assert.deepEqual(lunchState.mealPlanning.used,{milk:15});
+  const forecast=currentForecast(catalog,lunchState),forecastHours=(dinner-breakfast)/3600000;
+  const gross=projectedInventory(lunchState.inventory,forecast,forecastHours).inventory;
+  const net=preparationState(catalog,lunchState,{hours:forecastHours,forecastAt:dinner.toISOString()},breakfast,forecast).inventory;
+  assert.equal(net.milk,gross.milk-15);
+  const dinnerState=await planAt(dinner,lunchState.revision);
+  const saved=store.load(),preview=materializeSingleMeal(catalog,saved,saved.mealPlanning,breakfast);
+  assert.deepEqual(saved.plannedMealUses,[{slot:mealWindow(lunch).key,at:lunch.toISOString(),used:{milk:15},currentPlanId:null}]);
+  assert.deepEqual(preview.used,{milk:10});
+  assert.equal(preview.remaining.milk,0);
+  assert.equal(preview.hasEarlierMealUses,true);
+  assert.equal(saved.inventory.milk,25);
+  await assert.rejects(()=>store.confirmMeal(dinnerState.revision,preview,dinner),/预测/);
+  const recordedLunch={...saved,inventory:{milk:10},completedMeal:mealWindow(lunch).key,inventoryRecordedAt:lunch.toISOString()};
+  const afterLunch=materializeSingleMeal(catalog,recordedLunch,recordedLunch.mealPlanning,dinner);
+  assert.equal(afterLunch.ok,true);
+  assert.equal(Boolean(afterLunch.projected),false);
+
+  const updated=await store.applyInventory(dinnerState.revision,[{id:'milk',quantity:16}],'dinner-bag',{now:dinner});
+  const actual=materializeSingleMeal(catalog,updated,updated.mealPlanning,dinner);
+  assert.equal(actual.ok,true);
+  assert.equal(Boolean(actual.projected),false);
+  assert.equal(actual.remaining.milk,6);
+  const confirmed=await store.confirmMeal(updated.revision,actual,dinner);
+  assert.deepEqual(confirmed.inventory,{milk:6});
+});
+test('replanning lunch holds breakfast once and releases the serving used by breakfast',()=>{
+  const state=setup(),breakfast=new Date(2026,11,7,8),lunch=new Date(2026,11,7,12);
+  state.inventory={milk:50};
+  state.plans=[{id:'milk-reserve',recipeId:'WARM_MOOMOO_MILK',servings:1}];
+  const chosen={recipeId:'WARM_MOOMOO_MILK',currentPlanId:'milk-reserve'};
+  replaceSingleMeal(catalog,state,selectSingleMeal(catalog,state,chosen,breakfast),chosen,breakfast);
+  const options={recipeId:chosen.recipeId,forecastAt:lunch.toISOString()};
+  for(let attempt=0;attempt<2;attempt++){
+    const result=selectSingleMeal(catalog,state,options,breakfast);
+    assert.equal(result.remaining.milk,20);
+    assert.equal(result.reserve.enabled,false);
+    replaceSingleMeal(catalog,state,result,options,breakfast);
+    assert.equal(state.plannedMealUses.length,1);
+    assert.equal(state.plans[0].servings,1);
+  }
 });
 test('a saved next meal displays the planned pot capacity even when the bag already covers its use',()=>{
   const state=setup(),planningAt=new Date(2026,10,30,11),lunch=new Date(2026,10,30,12);
@@ -178,7 +261,7 @@ test('a saved next meal displays the planned pot capacity even when the bag alre
   const displayed=materializeSingleMeal(catalog,state,state.mealPlanning,planningAt);
   assert.equal(displayed.ok,true);
   assert.equal(displayed.capacity.total,result.capacity.total);
-  assert.equal(displayed.capacity.total,15);
+  assert.equal(displayed.capacity.total,22);
   assert.deepEqual(displayed.used,result.used);
 });
 test('invalid preparation duration or forecast timestamps cannot enter an archive',()=>{

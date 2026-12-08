@@ -121,7 +121,7 @@ class AccountArchivesTest {
             .put("recipeId","FANCY_APPLE_CURRY").putNull("currentPlanId").put("avoidOtherRecipes",true).put("hours",0).put("status","planned")
             .put("recipeLevel",23).put("capacity",15).put("strength",1500);
         plan.putObject("used").put("apple",7).put("milk",8);
-        plan.put("forecastAt","2026-11-30T00:30:00.000Z").put("hours",0.5);
+        plan.put("forecastAt","2026-11-30T00:30:00.000Z").put("hours",0.5).put("suggested",true);
         archives.write(alice,request(alice,0,state)).block();
         var saved=archives.read(alice).block().state();
         assertEquals(plan,saved.path("mealPlanning"));
@@ -132,12 +132,24 @@ class AccountArchivesTest {
         var manual=state.deepCopy();
         ((ObjectNode)manual.path("mealPlanning")).put("manualPreparation",true).put("hours",0).remove("forecastAt");
         assertTrue(archives.validate(manual).path("mealPlanning").path("manualPreparation").asBoolean());
-        for(String key:new String[]{"status","slot","recipeId","forecastAt"}){
+        for(String key:new String[]{"status","slot","recipeId","forecastAt","suggested"}){
             var bad=state.deepCopy();((ObjectNode)bad.path("mealPlanning")).put(key,"bad");assertThrows(ResponseStatusException.class,()->archives.validate(bad));
         }
         var badFood=state.deepCopy();((ObjectNode)badFood.path("mealPlanning").path("used")).put("alien",1);assertThrows(ResponseStatusException.class,()->archives.validate(badFood));
         var noMain=state.deepCopy();((ObjectNode)noMain.path("mealPlanning").path("used")).put("apple",0);assertThrows(ResponseStatusException.class,()->archives.validate(noMain));
         var badCapacity=state.deepCopy();((ObjectNode)badCapacity.path("mealPlanning")).put("status","cooked").put("capacity",10);assertThrows(ResponseStatusException.class,()->archives.validate(badCapacity));
         assertEquals(1,archives.read(alice).block().revision());
+    }
+    @Test void earlierMealUsesRoundTripAndRejectDuplicateSlots()throws Exception{
+        var state=initial();var uses=state.putArray("plannedMealUses");
+        var lunch=uses.addObject().put("slot","2026-12-07T12:00:00.000Z").put("at","2026-12-07T12:15:00.000Z").putNull("currentPlanId");
+        lunch.putObject("used").put("milk",15);
+        archives.write(alice,request(alice,0,state)).block();
+        assertEquals(uses,archives.read(alice).block().state().path("plannedMealUses"));
+        assertNull(archives.read(bob).block().state());
+        var duplicate=state.deepCopy();duplicate.withArray("plannedMealUses").add(lunch.deepCopy());
+        assertThrows(ResponseStatusException.class,()->archives.validate(duplicate));
+        lunch.putObject("used").put("milk",0);
+        assertThrows(ResponseStatusException.class,()->archives.validate(state));
     }
 }

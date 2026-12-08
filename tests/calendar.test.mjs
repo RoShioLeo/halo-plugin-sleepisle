@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { normalizeCalendarFeed,calendarWindow,calendarTime,calendarIcon,calendarArticleBlocks,isCalendarActivity } from '../web/core/calendar.js';
 import { refreshOfficialCalendar,CalendarAdminTransport } from '../web/core/calendar-sync.js';
+import {activeTeamRules} from '../web/core/team-event-rules.js';
 
 test('calendar management keeps the browser global receiver for native fetch on read and CSRF-protected save',async()=>{
   const original=globalThis.fetch,calls=[],next={schemaVersion:1,revision:2,events:[]};
@@ -106,7 +107,23 @@ test('unknown activities and bonus parameters survive without being treated as c
   const input=notice();input.category='new_event_kind';input.bonuses=[{type:'future.rule',params:{quantity:3,condition:'未知条件'},rawText:'新的奖励',support:'calculable'}];
   const result=feed([input]);assert.equal(calendarWindow(result,new Date(2026,10,24,12)).visible,true);
   assert.equal(result.events[0].category,'new_event_kind');assert.deepEqual(result.events[0].bonuses[0].params,{quantity:3,condition:'未知条件'});assert.equal(result.events[0].bonuses[0].support,'display_only');
+  assert.deepEqual(activeTeamRules(result,'greengrass',new Date(2026,10,24,12)).effects,{});
   result.events[0].bonuses[0].params.quantity=5;assert.equal(input.bonuses[0].params.quantity,3);
+});
+test('team event modifiers apply during the confirmed period and take the largest overlapping value',()=>{
+  const event=notice('12345678','2026-12-07T04:00','2026-12-14T03:59:59');
+  const rule={id:'skill-week',label:'技能周',specialties:['Skills','All'],islands:[],periods:event.periods,modifiers:[
+    {type:'skillTriggerMultiplier',value:1.5},{type:'skillLevelBonus',value:3},{type:'unknown',value:12}
+  ]};
+  const overlap={...rule,id:'overlap',islands:['greengrass'],specialties:['Skills'],modifiers:[
+    {type:'skillTriggerMultiplier',value:1.7},{type:'skillLevelBonus',value:2}
+  ]};
+  const data=feed([{...event,teamRules:[rule,overlap,{...rule,specialties:['Berries'],modifiers:[{type:'skillLevelBonus',value:'3'}]}]}]);
+  assert.deepEqual(activeTeamRules(data,'greengrass',new Date(2026,11,7,3,59,59)).effects,{});
+  const applied=activeTeamRules(data,'greengrass',new Date(2026,11,7,4));
+  assert.deepEqual(applied,{effects:{Skills:{skillTriggerMultiplier:1.7,skillLevelBonus:3},All:{skillTriggerMultiplier:1.5,skillLevelBonus:3}},labels:['技能周']});
+  assert.equal(activeTeamRules(data,'taupe',new Date(2026,11,14,3,59,59,999)).effects.Skills.skillTriggerMultiplier,1.5);
+  assert.deepEqual(activeTeamRules(data,'taupe',new Date(2026,11,14,4)).effects,{});
 });
 test('enabled calendars keep the current week even when empty while disabled calendars stay hidden',()=>{
   const now=new Date(2026,10,29,12);

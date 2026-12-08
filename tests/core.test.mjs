@@ -153,14 +153,25 @@ test('main ingredients cannot consume another reservation; selecting its planned
   const meal=planMeal(catalog,{...args,currentPlanId:'apple-plan'});assert.ok(meal.ok);assert.equal(meal.remaining.apple,7);assert.equal(meal.reserve.protected.apple,7);
   assert.throws(()=>planMeal(catalog,{...args,currentPlanId:'not-real'}));
 });
-test('filler optimizes energy without completing another recipe; level bonus applies only to main ingredients',()=>{
+test('filler avoids recipes that could win but can complete a lower-strength recipe',()=>{
   const args={inventory:{apple:7,milk:10},recipeId:'FANCY_APPLE_CURRY',settings:{actualPot:17}};
   const safe=planMeal(catalog,args),open=planMeal(catalog,{...args,avoidOtherRecipes:false});
   assert.ok(safe.ok);assert.equal(safe.extra.milk,6);assert.equal(open.extra.milk,10);assert.equal(safe.emptySlots,4);
   const high=planMeal(catalog,{...args,recipeLevel:60});
-  assert.equal(high.extraEnergy,safe.extraEnergy);assert.ok(high.mainEnergy>safe.mainEnergy);
+  assert.equal(high.extraEnergy,open.extraEnergy);assert.ok(high.mainEnergy>safe.mainEnergy);
+  const competing={...args,recipeLevel:60,settings:{...args.settings,recipeLevels:{SIMPLE_CHOWDER:70}}};
+  assert.equal(planMeal(catalog,competing).extra.milk,6);
   const recommendations=bestMeal(catalog,{inventory:args.inventory,settings:{actualPot:17}},'curry');
   assert.ok(recommendations.length>0);assert.equal(recommendations[0].strength,Math.max(...recommendations.map(x=>x.strength)));
+});
+test('the selected main ingredients can already match a higher-level competing dish',()=>{
+  const recipeId='HEARTY_CHEESEBURGER_CURRY',competing='BEANBURGER_CURRY',inventory={milk:8,sausage:8};
+  const settings={basePot:30,recipeLevels:{[competing]:70}};
+  const meal=planMeal(catalog,{inventory,recipeId,settings});
+  assert.equal(meal.ok,false);
+  assert.ok(meal.issues[0].includes(catalog.recipes.get(competing).name));
+  assert.equal(bestMeal(catalog,{inventory,settings,recipeLevels:settings.recipeLevels},'curry')[0].recipe.id,competing);
+  assert.equal(planMeal(catalog,{inventory,recipeId,settings,recipeLevel:60}).ok,true);
 });
 test('filler result obeys inventory, capacity, reservations and nonnegative counts across representative bags',()=>{
   for(let seed=1;seed<=25;seed++){
@@ -169,7 +180,7 @@ test('filler result obeys inventory, capacity, reservations and nonnegative coun
     if(!meal.ok)continue;
     assert.ok(meal.usedQuantity<=meal.capacity.total);
     for(const [id,n]of Object.entries(meal.used)){assert.ok(Number.isInteger(n)&&n>=0&&n<=inventory[id]);assert.ok(meal.remaining[id]>=(meal.reserve.protected[id]||0));}
-    for(const r of catalog.recipes.values())if(r.type==='curry'&&!r.ingredients.every(x=>(meal.base[x.id]||0)>=x.quantity))assert.ok(!r.ingredients.every(x=>(meal.used[x.id]||0)>=x.quantity));
+    for(const r of catalog.recipes.values())if(r.type==='curry'&&recipeEnergy(catalog,r)>=meal.mainEnergy&&!r.ingredients.every(x=>(meal.base[x.id]||0)>=x.quantity))assert.ok(!r.ingredients.every(x=>(meal.used[x.id]||0)>=x.quantity));
   }
 });
 test('recommendations select distinct owned individuals, preserve locks/excludes and compare actual current team',()=>{

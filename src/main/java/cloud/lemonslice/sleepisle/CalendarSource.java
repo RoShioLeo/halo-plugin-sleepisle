@@ -166,7 +166,12 @@ public class CalendarSource {
         return !Pattern.compile("限定包|礼包|禮包|组合包|組合包|礼盒|禮盒").matcher(article.path("title").asText("")+" "+article.path("rawTitle").asText("")).find();
     }
     static ObjectNode publicArticle(ObjectNode article){
-        var copy=JSON.createObjectNode();for(String key:List.of("id","title","rawTitle","category","summary","source","periods","islands","bonuses","reviewIssues","unconfirmedPeriods","extraction"))if(article.has(key))copy.set(key,article.get(key));
+        var copy=JSON.createObjectNode();for(String key:List.of("id","title","rawTitle","category","summary","source","periods","islands","bonuses","reviewIssues","unconfirmedPeriods","extraction","teamRules"))if(article.has(key))copy.set(key,article.get(key));
+        if(article.has("originalBody")||article.has("body")){
+            copy.remove("teamRules");
+            var rules=CalendarTeamRules.fromOfficial(article);
+            if(!rules.isEmpty())copy.set("teamRules",rules);
+        }
         return copy;
     }
     ObjectNode publicBody(ObjectNode article){

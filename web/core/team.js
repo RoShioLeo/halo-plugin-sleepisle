@@ -1,13 +1,17 @@
 import { effects, production,energyMean,wakingEnergy } from './math.js';
-import { recipeEnergy } from './food.js';
-import {sustainableCooking} from './team-cooking.js';
+import { higherStrengthRecipe,recipeEnergy } from './food.js';
+import {ordinaryCookingCapacity,sustainableCooking} from './team-cooking.js';
 import {goPlusProduction} from './go-plus.js';
 export function forecastTeam(catalog,members,settings={}) {
   const bonus=members.reduce((a,p)=>a+effects(catalog,p.subskills,p.level||1).helpingBonus,0);
   const sleepBonus=members.reduce((a,p)=>a+effects(catalog,p.subskills,p.level||1).energyBonus,0);
   const restBonus=p=>sleepBonus-effects(catalog,p.subskills,p.level||1).energyBonus;
   let reports=members.map(p=>production(catalog,p,settings,bonus-effects(catalog,p.subskills,p.level||1).helpingBonus,1,restBonus(p)));
-  if(reports.some(x=>!x.available))return {available:false,missing:reports.flatMap(x=>x.missing||[])};
+  if(reports.some(x=>!x.available))return {available:false,missing:reports.flatMap((report,i)=>{
+    if(report.available)return [];
+    const member=members[i],name=member.nickname||catalog.pokemon.get(member.speciesId).name;
+    return [name+'：'+report.missing.join('、')];
+  })};
   // Fixed-schedule expected healing approximation, not a random minute-by-minute simulator.
   for(let pass=0;pass<2;pass++) {
     let shared=0;
@@ -40,6 +44,14 @@ export function recommendTeams(catalog,{profiles,currentTeam=[],locked=[],exclud
   if(!['balanced','berries','ingredients'].includes(mode))throw new Error('推荐方向无效');
   if(mode==='berries')targetId=null;
   if(targetId&&catalog.recipes.get(targetId)?.type!==type)throw new Error('目标料理不属于本周料理类型');
+  const capacity=ordinaryCookingCapacity(settings),target=catalog.recipes.get(targetId);
+  let blockedTarget=null;
+  if(target?.quantity>capacity)blockedTarget={name:target.name,required:target.quantity,capacity};
+  else if(target){
+    const competing=higherStrengthRecipe(catalog,target,settings.recipeLevels);
+    if(competing)blockedTarget={name:target.name,competing:competing.name};
+  }
+  if(blockedTarget)targetId=null;
   if(locked.length>5||new Set(locked).size!==locked.length)throw new Error('锁定成员不能重复或超过五只');
   if(locked.some(id=>excluded.includes(id)))throw new Error('同一个体不能同时锁定和排除');
   const invalid=[],pool=[];
@@ -48,7 +60,7 @@ export function recommendTeams(catalog,{profiles,currentTeam=[],locked=[],exclud
     if(report.available)pool.push({profile:p,report});else invalid.push({id:p.id,name:catalog.pokemon.get(p.speciesId).name,missing:report.missing});
   }
   for(const id of locked)if(!pool.some(x=>x.profile.id===id))throw new Error('锁定个体未录入、已排除或实际资料不完整');
-  if(!pool.length)return {teams:[],invalid,missingSlots:5,baseline:null};
+  if(!pool.length)return {teams:[],invalid,missingSlots:5,baseline:null,blockedTarget};
   const size=Math.min(5,pool.length),fixed=locked.map(id=>pool.find(x=>x.profile.id===id).profile),unlocked=pool.filter(x=>!locked.includes(x.profile.id));
   const key=members=>members.map(p=>p.id).sort().join('|');
   const baselineMembers=currentTeam.map(id=>profiles.find(p=>p.id===id)).filter(Boolean);
@@ -67,7 +79,8 @@ export function recommendTeams(catalog,{profiles,currentTeam=[],locked=[],exclud
     for(const kind of ['teamEnergy','randomEnergy','selfEnergy'])[...pool].filter(x=>x.report.effect.kind===kind).sort((a,b)=>b.report.triggers*b.report.effect.amount-a.report.triggers*a.report.effect.amount).slice(0,2).forEach(add);
     [...pool].filter(x=>effects(catalog,x.profile.subskills,x.profile.level).helpingBonus).sort((a,b)=>rawValue(b)-rawValue(a)).slice(0,2).forEach(add);
     for(const id of [...locked,...currentTeam])add(pool.find(x=>x.profile.id===id));
-    const shortlist=[...selected.values()],cache=new Map(),recipes=[...catalog.recipes.values()].filter(r=>r.type===type&&(!targetId||r.id===targetId));
+    const shortlist=[...selected.values()],cache=new Map(),recipes=[...catalog.recipes.values()].filter(r=>
+      r.type===type&&r.quantity<=capacity&&(!targetId||r.id===targetId)&&!higherStrengthRecipe(catalog,r,settings.recipeLevels));
     function value(members){
       const id=key(members);if(cache.has(id))return cache.get(id);
       const report=forecastTeam(catalog,members,settings),ingredient=Object.entries(report.ingredients).reduce((s,[id,n])=>s+n*catalog.ingredients.get(id).energy,0);
@@ -94,6 +107,6 @@ export function recommendTeams(catalog,{profiles,currentTeam=[],locked=[],exclud
   });
   const teams=reports.sort(compare).slice(0,3);
   for(const team of teams){team.added=team.ids.filter(id=>!currentTeam.includes(id));team.removed=currentTeam.filter(id=>!team.ids.includes(id));team.delta=baseline?.available?team.score-baseline.score:null;}
-  return {teams,baseline,invalid,missingSlots:5-size,method:exact?'exhaustive-owned-combinations':'beam-and-swap',evaluated:reports.length,eligible:pool.length,
+  return {teams,baseline,blockedTarget,invalid,missingSlots:5-size,method:exact?'exhaustive-owned-combinations':'beam-and-swap',evaluated:reports.length,eligible:pool.length,
     note:'按队伍稳定日产出评估；料理为长期平均份数，不消耗背包库存或预留，不重复计算一次性扩锅与周日容量。'+(exact?'':'较大盒子使用候选搜索与换人优化。')};
 }

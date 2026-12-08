@@ -1,4 +1,4 @@
-import {mixedRecipe,potCapacity,recipeEnergy} from './food.js';
+import {higherStrengthRecipe,mixedRecipe,potCapacity,recipeEnergy} from './food.js';
 
 const EPS=1e-9;
 
@@ -38,14 +38,17 @@ function maximize(rows,budgets,objectives){
   throw new Error('日均料理计算未收敛');
 }
 
+export function ordinaryCookingCapacity(settings){
+  return potCapacity({...settings,actualPot:null,skillBonus:0,eventPotBonus:0,sunday:false}).total;
+}
+
 export function sustainableCooking(catalog,supply,settings={},type='curry',targetId=null){
   for(const [id,n]of Object.entries(supply))if(!catalog.ingredients.has(id)||!Number.isFinite(n)||n<0)throw new Error('队伍食材供给无效');
-  // A sustainable ordinary day never repeats an already-triggered expansion or
-  // Sunday capacity, and never borrows stock, reservations or a selected meal.
-  const capacity=potCapacity({...settings,actualPot:null,skillBonus:0,eventPotBonus:0,sunday:false}).total;
+  const capacity=ordinaryCookingCapacity(settings);
   const area=1+(Number(settings.areaBonus)||0)/100;
   const foods=[...catalog.ingredients.values()].filter(i=>(supply[i.id]||0)>EPS);
-  const recipes=[...catalog.recipes.values()].filter(r=>r.type===type&&r.quantity>0&&r.quantity<=capacity&&r.ingredients.every(i=>(supply[i.id]||0)>EPS));
+  const recipes=[...catalog.recipes.values()].filter(r=>r.type===type&&r.quantity>0&&r.quantity<=capacity&&
+    r.ingredients.every(i=>(supply[i.id]||0)>EPS)&&!higherStrengthRecipe(catalog,r,settings.recipeLevels));
   const variables=[...recipes.map(recipe=>({recipe,quantity:recipe.quantity,ingredients:recipe.ingredients,value:recipeEnergy(catalog,recipe,settings.recipeLevels?.[recipe.id]||1)*area})),
     ...foods.map(food=>({food,quantity:1,ingredients:[{id:food.id,quantity:1}],value:food.energy*area}))];
   if(!variables.length)return {basis:'sustainable-daily',energy:0,targetMeals:0,meals:[],used:{},fillers:{},remaining:{...supply},capacity};

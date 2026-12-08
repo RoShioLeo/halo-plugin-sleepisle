@@ -43,10 +43,24 @@ export function reserveInventory(catalog,inventory,plans=[],minimum={},currentPl
   }
   return {target,protected:protectedCounts,missing,enabled:Object.values(target).some(n=>n>0)};
 }
+export function consumeReservation(plans,id){
+  return plans.flatMap(plan=>plan.id!==id?[plan]:plan.servings>1?[{...plan,servings:plan.servings-1}]:[]);
+}
 export function recipeEnergy(catalog,recipe,level=1) {
   const n=integer(level,1,70,'菜谱等级');
   const raw=recipe.ingredients.reduce((a,x)=>a+x.quantity*catalog.ingredients.get(x.id).energy,0);
   return Math.round(raw*(1+recipe.bonus/100)*catalog.data.recipeLevels[n]);
+}
+export function higherStrengthRecipe(catalog,recipe,levels={},level=levels[recipe.id]||1){
+  if(recipe.mixed)return null;
+  const base=Object.fromEntries(recipe.ingredients.map(item=>[item.id,item.quantity]));
+  let competing=null,highest=recipeEnergy(catalog,recipe,level);
+  for(const other of catalog.recipes.values()){
+    if(other.type!==recipe.type||other.id===recipe.id||!satisfies(base,other))continue;
+    const energy=recipeEnergy(catalog,other,levels[other.id]||1);
+    if(energy>highest){competing=other;highest=energy;}
+  }
+  return competing;
 }
 function greedyFiller(catalog,caps,limit,multipliers={}) {
   const order=[...catalog.ingredients.values()].map(x=>({...x,value:x.energy*(multipliers[x.id]??1)}))
@@ -59,9 +73,8 @@ function greedyFiller(catalog,caps,limit,multipliers={}) {
   return {fill,value};
 }
 // Unit-volume bounded allocation. Branch only when filler would complete a different recipe.
-function safeFiller(catalog,base,caps,limit,type,avoid,multipliers={}) {
-  if(!avoid)return {...greedyFiller(catalog,caps,limit,multipliers),searchComplete:true};
-  const constraints=[...catalog.recipes.values()].filter(r=>r.type===type&&!satisfies(base,r));
+function safeFiller(catalog,base,caps,limit,constraints,multipliers={}) {
+  if(!constraints.length)return {...greedyFiller(catalog,caps,limit,multipliers),searchComplete:true};
   const queue=[{caps,...greedyFiller(catalog,caps,limit,multipliers)}],seen=new Set();
   let best={fill:{},value:0},visited=0;
   while(queue.length&&visited<1500) {
@@ -83,7 +96,7 @@ function safeFiller(catalog,base,caps,limit,type,avoid,multipliers={}) {
   }
   return {fill:best.fill,value:best.value,searchComplete:queue.length===0};
 }
-export function planMeal(catalog,{inventory,recipeId,settings={},plans=[],minimum={},currentPlanId=null,recipeLevel=1,avoidOtherRecipes=true,ingredientMultipliers={},extraCaps={},extraLimit=null}) {
+export function planMeal(catalog,{inventory,recipeId,settings={},plans=[],minimum={},currentPlanId=null,recipeLevels=settings.recipeLevels||{},recipeLevel=recipeLevels[recipeId]||1,avoidOtherRecipes=true,ingredientMultipliers={},extraCaps={},extraLimit=null}) {
   const recipe=getRecipe(catalog,recipeId);
   if(!recipe)throw new Error('请选择本餐菜谱');
   for(const [id,n]of Object.entries(inventory)) {
@@ -103,12 +116,18 @@ export function planMeal(catalog,{inventory,recipeId,settings={},plans=[],minimu
     if(stock<item.quantity)issues.push(catalog.ingredients.get(item.id).name+'缺少 '+(item.quantity-stock));
     else if(stock-item.quantity<(reserve.protected[item.id]||0))issues.push(catalog.ingredients.get(item.id).name+'的本餐主料与预留冲突');
   }
+  if(!issues.length&&avoidOtherRecipes){
+    const competing=higherStrengthRecipe(catalog,recipe,recipeLevels,recipeLevel);
+    if(competing)issues.push('按当前菜谱等级，这份主料会优先做成「'+competing.name+'」');
+  }
   if(issues.length)return {ok:false,issues,recipe,capacity,reserve};
   const caps=Object.fromEntries([...catalog.ingredients.keys()].map(id=>[id,Math.max(0,Math.min(extraCaps[id]??Infinity,(inventory[id]||0)-(base[id]||0)-(reserve.protected[id]||0)))]));
-  const extra=safeFiller(catalog,base,caps,Math.min(extraLimit??Infinity,capacity.total-recipe.quantity),recipe.type,avoidOtherRecipes,ingredientMultipliers);
+  const mainEnergy=recipeEnergy(catalog,recipe,recipeLevel),limit=Math.min(extraLimit??Infinity,capacity.total-recipe.quantity);
+  const constraints=avoidOtherRecipes&&limit>0?[...catalog.recipes.values()].filter(other=>
+    other.type===recipe.type&&!satisfies(base,other)&&recipeEnergy(catalog,other,recipeLevels[other.id]||1)>=mainEnergy):[];
+  const extra=safeFiller(catalog,base,caps,limit,constraints,ingredientMultipliers);
   const used={...base};for(const [id,n]of Object.entries(extra.fill))used[id]=(used[id]||0)+n;
   const remaining={...inventory};for(const [id,n]of Object.entries(used))remaining[id]=(remaining[id]||0)-n;
-  const mainEnergy=recipeEnergy(catalog,recipe,recipeLevel);
   const strength=Math.round((mainEnergy+extra.value)*(1+(Number(settings.areaBonus)||0)/100));
   return {ok:true,recipe,recipeLevel,capacity,reserve,base,extra:extra.fill,extraEnergy:extra.value,mainEnergy,strength,
     used,remaining,usedQuantity:sum(used),emptySlots:capacity.total-sum(used),currentPlanId,

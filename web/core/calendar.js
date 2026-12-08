@@ -1,4 +1,6 @@
 import { weekKey } from './week.js';
+import {calendarTime} from './calendar-time.js';
+import {normalizeTeamRules} from './team-event-rules.js';
 
 export const OFFICIAL_NEWS='https://www.pokemonsleep.net/zh/news/';
 export const CALENDAR_WEEKS=4;
@@ -35,16 +37,7 @@ export function calendarArticleBlocks(body){
   return blocks;
 }
 const clean=(value,max)=>typeof value==='string'?value.slice(0,max):'';
-export function calendarTime(value,basis){
-  if(typeof value!=='string'||!['local','utc'].includes(basis))return null;
-  const match=value.match(basis==='local'?/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/:/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?Z$/);
-  if(!match)return null;
-  const p=match.slice(1).map(x=>Number(x||0)),[year,month,day,hour,minute,second]=p;
-  if(year<2000||year>2100)return null;
-  const result=basis==='local'?new Date(year,month-1,day,hour,minute,second):new Date(Date.UTC(year,month-1,day,hour,minute,second));
-  const actual=basis==='local'?[result.getFullYear(),result.getMonth()+1,result.getDate(),result.getHours(),result.getMinutes(),result.getSeconds()]:[result.getUTCFullYear(),result.getUTCMonth()+1,result.getUTCDate(),result.getUTCHours(),result.getUTCMinutes(),result.getUTCSeconds()];
-  return p.every((x,i)=>x===actual[i])?result.getTime():null;
-}
+export {calendarTime};
 export function normalizeCalendarFeed(input){
   if(input?.schemaVersion!==1||!Array.isArray(input.events))return {enabled:false,events:[],status:'unavailable',updatedAt:''};
   const events=[],ids=new Set();
@@ -62,6 +55,7 @@ export function normalizeCalendarFeed(input){
     events.push({id,title:clean(raw.title,180),category:clean(raw.category,40)||'unknown',summary:clean(raw.summary,400),periods,
       source:{url:raw.source.url,checkedAt:clean(raw.source.checkedAt,40),publishedAt:clean(raw.source.publishedAt,40),contentHash:clean(raw.source.contentHash,64)},
       islands:Array.isArray(raw.islands)?raw.islands.filter(x=>typeof x==='string').slice(0,12).map(x=>x.slice(0,60)):[],
+      teamRules:normalizeTeamRules(raw.teamRules),
       bonuses:Array.isArray(raw.bonuses)?raw.bonuses.filter(b=>b&&typeof b==='object').slice(0,16).map(b=>({type:clean(b.type,80)||'unknown',rawText:clean(b.rawText,200),params:b.params&&typeof b.params==='object'&&!Array.isArray(b.params)&&JSON.stringify(b.params).length<=1500?structuredClone(b.params):{},support:'display_only'})):[],
       reviewIssues:Array.isArray(raw.reviewIssues)?raw.reviewIssues.filter(x=>typeof x==='string').slice(0,12).map(x=>x.slice(0,160)):[]});
   }

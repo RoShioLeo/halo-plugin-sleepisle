@@ -4,12 +4,6 @@ import {weekKey} from './week.js';
 import {bestMealScenario,mealOrder,scoreMeal} from './meal-strategy.js';
 import {weekMenus} from './week-menu.js';
 
-function sundayAt(window){
-  const day=new Date(window.start);
-  day.setHours(day.getHours()-4);
-  return day.getDay()===0;
-}
-
 function remainingSlots(settings,{now,at,hours,supply,completed},first) {
   const week=weekKey(now),mealHours=validMealHours(settings.mealHours)?settings.mealHours:[8,12,18];
   if(!supply||weekKey(first.start)!==week)return [];
@@ -24,7 +18,7 @@ function remainingSlots(settings,{now,at,hours,supply,completed},first) {
     const elapsed=hours+(date-at)/3600000;
     const arrivals=Object.fromEntries(daily.map(([id,rate])=>[id,arrivalCount(rate,elapsed)-arrivalCount(rate,hours)]));
     const additions=Object.fromEntries(daily.map(([id])=>[id,arrivals[id]-(previous[id]||0)]));
-    const futureSettings={...settings,actualPot:null,skillBonus:0,eventPotBonus:0,sunday:sundayAt(window)};
+    const futureSettings={...settings,actualPot:null,skillBonus:0,eventPotBonus:0,sunday:window.sunday};
     slots.push({arrivals,additions,settings:futureSettings,capacity:potCapacity(futureSettings).total});
     previous=arrivals;
   }
@@ -110,7 +104,7 @@ function protectNextServing(catalog,config,slots,hard,strategy,meal){
 export function selectWeekMeal(catalog,config,type,timing,strategy,recipeId=null) {
   const firstWindow=firstUncookedWindow(timing.at,timing.completed);
   const slots=remainingSlots(config.settings,timing,firstWindow);
-  const firstSunday=config.settings.sunday||sundayAt(firstWindow);
+  const firstSunday=firstWindow.sunday;
   const protectedTargets=reserveInventory(catalog,config.inventory,config.plans,config.minimum).target;
   const training=strategy.mode==='balanced'?(strategy.targetId?'target':'even'):strategy.mode;
   const policies=new Set(strategy.mode==='balanced'?['energy',training,'even']:['energy',training]),scenarios=[];

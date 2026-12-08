@@ -38,6 +38,30 @@ class CalendarSourceTest {
         var enriched=new CalendarSource().enrich(article(),result);
         assertEquals("活动奖励",enriched.path("summary").asText());assertEquals("new.activity.rule",enriched.path("bonuses").get(0).path("type").asText());assertEquals("display_only",enriched.path("bonuses").get(0).path("support").asText());assertEquals(3,enriched.path("bonuses").get(0).path("params").path("amount").asInt());
     }
+    @Test void skillWeekUsesOfficialRewardsAndEventWindowFromTheCachedArticle(){
+        var source=new CalendarSource();
+        String rewards="<p>〖活動營地〗<br>・所有營地</p><p>〖所有日子〗<br>"
+            +"・專長為「技能」的幫手寶可夢的主技能發動機率會是1.5倍。<br>"
+            +"・專長為「技能」的幫手寶可夢發動主技能時，主技能等級+3。</p>";
+        String missions="<p>〖任務期間〗<br>"+time(1795406500L,true)+"～"+time(1795665599L,true)+"</p>";
+        String notice=html(body()+missions+rewards).replace("【活動】第41次「好眠日」","〖企畫〗「強化發動！技能週vol.4」");
+        var article=source.parse(URL,notice);
+        var ai=result();
+        ai.withArray("bonuses").addObject().put("type","skillTriggerMultiplier").putObject("params").put("value",99);
+        var stored=source.enrich(article,ai);
+        var visible=CalendarSource.publicArticle(CalendarSource.publicArticle(stored));
+        var rule=visible.path("teamRules").get(0);
+        assertEquals("skill-week",rule.path("id").asText());
+        assertEquals("Skills",rule.path("specialties").get(0).asText());
+        assertEquals("All",rule.path("specialties").get(1).asText());
+        assertEquals(1,rule.path("periods").size());
+        assertEquals("2026-11-23T04:00",rule.path("periods").get(0).path("startsAt").asText());
+        assertEquals(1.5,rule.path("modifiers").get(0).path("value").asDouble());
+        assertEquals(3,rule.path("modifiers").get(1).path("value").asInt());
+        assertFalse(visible.has("originalBody"));
+        assertFalse(CalendarSource.publicArticle(source.parse(URL,notice.replace("所有日子","前半週"))).has("teamRules"));
+        assertFalse(CalendarSource.publicArticle(source.parse(URL,notice.replace("所有營地","萌綠之島"))).has("teamRules"));
+    }
     @Test void invalidAiDatesCannotReplaceConfirmedPeriodsAndUnpairedDatesRequireReview(){
         var source=new CalendarSource();var result=result();result.withArray("phases").addObject().put("name","活动").put("startRef","made-up-date").put("endRef","t1");
         var enriched=source.enrich(article(),result);assertEquals(1,enriched.path("periods").size());assertFalse(enriched.path("reviewIssues").isEmpty());

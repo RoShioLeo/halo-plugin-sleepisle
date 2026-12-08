@@ -18,8 +18,8 @@ const formatTime=value=>{
   return new Intl.DateTimeFormat('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}).format(date);
 };
 export class EventCalendarView {
-  constructor(root,{escape,help}){
-    this.root=root;this.e=escape;this.help=help;this.feed={enabled:false,events:[]};this.loading=null;this.articleCache=new Map();this.articleController=null;
+  constructor(root,{escape,help,onFeed}){
+    this.root=root;this.e=escape;this.help=help;this.onFeed=onFeed;this.feed={enabled:false,events:[]};this.loading=null;this.articleCache=new Map();this.articleController=null;
     this.dialog=document.createElement('dialog');this.dialog.id='calendarDetails';this.dialog.className='game-dialog calendar-details';this.dialog.setAttribute('aria-labelledby','calendarDetailTitle');document.body.append(this.dialog);
     this.root.addEventListener('click',event=>{const target=event.target.closest('[data-calendar-entry]');if(target)this.open(target.dataset.calendarEntry);const more=event.target.closest('[data-calendar-week]');if(more)this.openWeek(Number(more.dataset.calendarWeek));});
     this.dialog.addEventListener('close',()=>this.articleController?.abort());
@@ -29,12 +29,13 @@ export class EventCalendarView {
     if(this.loading)return this.loading;
     this.loading=(async()=>{
       const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),35000);
-      try{const response=await fetch('api/calendar',{cache:'no-store',credentials:'same-origin',signal:controller.signal});if(!response.ok)return;const data=await response.json();if(data?.schemaVersion!==1||!Array.isArray(data.events))return;this.articleCache.clear();this.feed=normalizeCalendarFeed(data);this.render();}
+      try{const response=await fetch('api/calendar',{cache:'no-store',credentials:'same-origin',signal:controller.signal});if(!response.ok)return;const data=await response.json();if(data?.schemaVersion!==1||!Array.isArray(data.events))return;this.updateFeed(data);}
       catch{/* Keep the last usable feed; a first-load failure leaves the banner hidden. */}
       finally{clearTimeout(timer);this.loading=null;}
     })();return this.loading;
   }
-  refresh(){return refreshOfficialCalendar({onUpdate:data=>{this.articleCache.clear();this.feed=normalizeCalendarFeed(data);this.render();}});}
+  updateFeed(data){this.articleCache.clear();this.feed=normalizeCalendarFeed(data);this.render();this.onFeed?.();}
+  refresh(){return refreshOfficialCalendar({onUpdate:data=>this.updateFeed(data)});}
   render(now=new Date()){
     const model=calendarWindow(this.feed,now);this.model=model;this.root.hidden=!model.visible;
     if(!model.visible){this.signature=null;this.root.replaceChildren();if(this.dialog.open)this.dialog.close();return;}

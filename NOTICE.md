@@ -23,6 +23,8 @@ The calendar's full-moon, crescent and skill-week pictograms are original interf
 
 Interface controls reuse unmodified `refresh-line`, `arrow-right-s-line`, `external-link-line`, `folder-3-line` and `download-cloud-2-line` paths from Remix Icon 4.8.0 by Remix Design, under Apache-2.0. Refresh and chevron paths come through the LemonSlice kitchen frontend and `@iconify-json/ri` 1.2.10; external-link, folder and cloud-download paths come from the upstream v4.8.0 SVGs. License and attribution: `licenses/remixicon-Apache-2.0.txt`, `licenses/remixicon-NOTICE.txt`.
 
+Evolution material artwork under `web/img/evolution/` is Pokémon Sleep game imagery referenced by [Serebii’s item guide](https://www.serebii.net/pokemonsleep/items.shtml) and [Bulbapedia’s Pokémon candy appearance table](https://bulbapedia.bulbagarden.net/wiki/Candy_(Sleep)#Appearance). Source URLs and checksums are recorded in `docs/evolution-material-images.json`. The existing ownership and artwork terms above apply.
+
 ## Display names and field presets
 
 Traditional Chinese recipe names and recipe numbers are transcribed from the game data tables at [52Poké Wiki](https://wiki.52poke.com/zh-hant/料理（Pokémon_Sleep）). Names are converted with the locally maintained GlyphLens dictionary 1.0.0; original Traditional and English aliases remain available. This is a transcription source, not an official game API. Field berries and EX modifiers are adapted from the pinned nitoyon / Neroli sources above. data/game-details.json and data/extra-assets.json record the separate display-data provenance; the four deferred species parameter discrepancies are unchanged.

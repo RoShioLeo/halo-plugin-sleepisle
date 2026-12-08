@@ -1,0 +1,578 @@
+{
+  "sources": [
+    "https://bulbapedia.bulbagarden.net/wiki/Candy_(Sleep)",
+    "https://www.serebii.net/pokemonsleep/items.shtml"
+  ],
+  "assets": [
+    {
+      "path": "img/evolution/candy-aron.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/a/a9/Sleep_Aron_Candy.png/60px-Sleep_Aron_Candy.png",
+      "sha256": "a64433128c7f49680c0a4232b47f35e6456e566e3c1c19a0bebd099fe61e29cf",
+      "bytes": 3264
+    },
+    {
+      "path": "img/evolution/candy-bagon.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/a/af/Sleep_Bagon_Candy.png/60px-Sleep_Bagon_Candy.png",
+      "sha256": "505654e23e9d8c69818efa6d13d81ba5945703061ee98d7b8297e99028f1faec",
+      "bytes": 3231
+    },
+    {
+      "path": "img/evolution/candy-bellsprout.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/3/3f/Sleep_Bellsprout_Candy.png/60px-Sleep_Bellsprout_Candy.png",
+      "sha256": "450418ca03fa044b3c7702167a8da6dcebef254632cf956a9aaffba8a5df8294",
+      "bytes": 3122
+    },
+    {
+      "path": "img/evolution/candy-bulbasaur.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/d/d8/Sleep_Bulbasaur_Candy.png/60px-Sleep_Bulbasaur_Candy.png",
+      "sha256": "54769f6a93c123f7e6a76c61834ca79033efcb7ace608d08aeade90f36d3463c",
+      "bytes": 3124
+    },
+    {
+      "path": "img/evolution/candy-caterpie.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/a/af/Sleep_Caterpie_Candy.png/60px-Sleep_Caterpie_Candy.png",
+      "sha256": "d553711e349f0e4448fc809617dda0dea918e0da7a50b2a8c0944fa1331489bc",
+      "bytes": 3182
+    },
+    {
+      "path": "img/evolution/candy-cetoddle.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/9/99/Sleep_Cetoddle_Candy.png/60px-Sleep_Cetoddle_Candy.png",
+      "sha256": "38e243647b1fbe5b94756981c20d9fe35bb8025702245e7ddbd18068c069ab39",
+      "bytes": 3097
+    },
+    {
+      "path": "img/evolution/candy-chansey.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/7/7d/Sleep_Chansey_Candy.png/60px-Sleep_Chansey_Candy.png",
+      "sha256": "c8317eac443ace2e25a509e4f01b30f41721f58b4d276883cb49757cbc05b028",
+      "bytes": 2996
+    },
+    {
+      "path": "img/evolution/candy-charmander.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/0/00/Sleep_Charmander_Candy.png/60px-Sleep_Charmander_Candy.png",
+      "sha256": "a03aea775e4f511fbe8405713c8b2ae91a1a34031822736b5f74f97e1f8f854b",
+      "bytes": 3107
+    },
+    {
+      "path": "img/evolution/candy-chikorita.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/0/0a/Sleep_Chikorita_Candy.png/60px-Sleep_Chikorita_Candy.png",
+      "sha256": "5b4337c239f21becc8ab8203d2859a60afffd2068744e6d9c5ffbad528f099a8",
+      "bytes": 3144
+    },
+    {
+      "path": "img/evolution/candy-chimchar.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/a/ae/Sleep_Chimchar_Candy.png/60px-Sleep_Chimchar_Candy.png",
+      "sha256": "ebdea0b0ce498416daabe90cea673d6676c0c3a4a0361ef709fb2bcd96950a41",
+      "bytes": 3060
+    },
+    {
+      "path": "img/evolution/candy-clefairy.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/2/24/Sleep_Clefairy_Candy.png/60px-Sleep_Clefairy_Candy.png",
+      "sha256": "11f43668fe636e37a12bd35ee691412b38742e338340c89e8d73632b9d8f5980",
+      "bytes": 3020
+    },
+    {
+      "path": "img/evolution/candy-cottonee.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/0/09/Sleep_Cottonee_Candy.png/60px-Sleep_Cottonee_Candy.png",
+      "sha256": "0c6e6490245406b5ee155b46f300f79e03ef72e8b99d2352b533ed1a69ac8c29",
+      "bytes": 3811
+    },
+    {
+      "path": "img/evolution/candy-croagunk.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/5/54/Sleep_Croagunk_Candy.png/60px-Sleep_Croagunk_Candy.png",
+      "sha256": "6d4c765127e4aa5f1e8ee682ba0a19fb435f87ddd6c772473a5e09676f62b675",
+      "bytes": 3056
+    },
+    {
+      "path": "img/evolution/candy-cubone.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/9/98/Sleep_Cubone_Candy.png/60px-Sleep_Cubone_Candy.png",
+      "sha256": "d9b879450e244844f86985a9955dc1dc1bd7504acea8eb96e7fab6ef459b1738",
+      "bytes": 3175
+    },
+    {
+      "path": "img/evolution/candy-cutiefly.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/6/63/Sleep_Cutiefly_Candy.png/60px-Sleep_Cutiefly_Candy.png",
+      "sha256": "7c3b24eaf74fcfefbabe67808948e8feef8c83bbe9945b8ee50fbde9cf8286d9",
+      "bytes": 3131
+    },
+    {
+      "path": "img/evolution/candy-cyndaquil.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/7/7a/Sleep_Cyndaquil_Candy.png/60px-Sleep_Cyndaquil_Candy.png",
+      "sha256": "188fdbd1a9092c43239ae1db6e08c5453dfa597bc78e1fb723aafa9d715d3d48",
+      "bytes": 3125
+    },
+    {
+      "path": "img/evolution/candy-diglett.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/d/d4/Sleep_Diglett_Candy.png/60px-Sleep_Diglett_Candy.png",
+      "sha256": "baf8ef7e012a601e1dbd137996552d7dd84c64a189b658bd3e522cc9c6d4e725",
+      "bytes": 3154
+    },
+    {
+      "path": "img/evolution/candy-doduo.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/7/7d/Sleep_Doduo_Candy.png/60px-Sleep_Doduo_Candy.png",
+      "sha256": "d0ce216074aba28fa24b74c829ed320c14c93b1a9c5bc7659b8c71c869e1e191",
+      "bytes": 3020
+    },
+    {
+      "path": "img/evolution/candy-dratini.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/7/7b/Sleep_Dratini_Candy.png/60px-Sleep_Dratini_Candy.png",
+      "sha256": "ade27ad9289ba1dea078feb451e1f130d29f279410f664abe7e62a3367f41a7b",
+      "bytes": 3149
+    },
+    {
+      "path": "img/evolution/candy-drifloon.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/d/df/Sleep_Drifloon_Candy.png/60px-Sleep_Drifloon_Candy.png",
+      "sha256": "105ebf2d384df3bee0eef1d0aed5f9dc739f306dfbbed79a8acd4c0f5616db96",
+      "bytes": 3209
+    },
+    {
+      "path": "img/evolution/candy-dwebble.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/3/3c/Sleep_Dwebble_Candy.png/60px-Sleep_Dwebble_Candy.png",
+      "sha256": "4ea20ed6afe0036c33771fde96ac9ff23589848b1401c85a0562cb4a5e6f9aff",
+      "bytes": 3213
+    },
+    {
+      "path": "img/evolution/candy-eevee.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/4/40/Sleep_Eevee_Candy.png/60px-Sleep_Eevee_Candy.png",
+      "sha256": "d331f43c3f2e0fbbb8cf88fcd7af12e879c9de03d12e3b5d3a937c88d22959c2",
+      "bytes": 3090
+    },
+    {
+      "path": "img/evolution/candy-ekans.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/d/d0/Sleep_Ekans_Candy.png/60px-Sleep_Ekans_Candy.png",
+      "sha256": "a498c39008bbfcbd13b852ee842ccc22ead0822836c436dba7368bd4b04579d7",
+      "bytes": 3112
+    },
+    {
+      "path": "img/evolution/candy-foongus.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/1/1d/Sleep_Foongus_Candy.png/60px-Sleep_Foongus_Candy.png",
+      "sha256": "d03acef46b3e620fc1f43cbad497b6b37d63a0f0f6ae5d9311ef0d790e2d0fe5",
+      "bytes": 3689
+    },
+    {
+      "path": "img/evolution/candy-fuecoco.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/2/2f/Sleep_Fuecoco_Candy.png/60px-Sleep_Fuecoco_Candy.png",
+      "sha256": "5c85de92415c669971a8a082d11e9593244e795019f5f9201ddcc220e0c53baf",
+      "bytes": 3155
+    },
+    {
+      "path": "img/evolution/candy-gastly.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/2/26/Sleep_Gastly_Candy.png/60px-Sleep_Gastly_Candy.png",
+      "sha256": "613cafa40da8ac333ce1c8e58df940029c41be0ab649a8885250faa4efe6e145",
+      "bytes": 3082
+    },
+    {
+      "path": "img/evolution/candy-geodude.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/3/35/Sleep_Geodude_Candy.png/60px-Sleep_Geodude_Candy.png",
+      "sha256": "f971b6b727e492b84cb1d15b49a36032a9d3425fc0d2caa12fdf14a624d362d8",
+      "bytes": 3104
+    },
+    {
+      "path": "img/evolution/candy-growlithe.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/1/13/Sleep_Growlithe_Candy.png/60px-Sleep_Growlithe_Candy.png",
+      "sha256": "a4cb27c33670bde368b1adcccd17ba0ffbba69b8ab79d31487e947403fb7c373",
+      "bytes": 3141
+    },
+    {
+      "path": "img/evolution/candy-grubbin.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/3/3b/Sleep_Grubbin_Candy.png/60px-Sleep_Grubbin_Candy.png",
+      "sha256": "4c43306314dbe4b5bde55f2efa5cb311a5b08b2f6729556615a546274cb81a30",
+      "bytes": 3197
+    },
+    {
+      "path": "img/evolution/candy-gulpin.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/9/91/Sleep_Gulpin_Candy.png/60px-Sleep_Gulpin_Candy.png",
+      "sha256": "0ba265b6b5a2e933e88911084b51bda57f1cfe3a644ffe7f4c4d2f119c45488e",
+      "bytes": 3135
+    },
+    {
+      "path": "img/evolution/candy-houndour.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/3/39/Sleep_Houndour_Candy.png/60px-Sleep_Houndour_Candy.png",
+      "sha256": "8502df1c12d4ae86b4c44b553d503d73cfaa0fe1deed49e3acf55971dd356fea",
+      "bytes": 3044
+    },
+    {
+      "path": "img/evolution/candy-jigglypuff.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/5/5d/Sleep_Jigglypuff_Candy.png/60px-Sleep_Jigglypuff_Candy.png",
+      "sha256": "42789c305fe17b36d77d95b8326546be6621367f9e22d3e3bee1a7545c6e6fc1",
+      "bytes": 3035
+    },
+    {
+      "path": "img/evolution/candy-larvitar.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/b/b7/Sleep_Larvitar_Candy.png/60px-Sleep_Larvitar_Candy.png",
+      "sha256": "c927c6b166ed95bfa7df4c10f1ef09896c41f77c84cf6ea9441ea68af4c99da1",
+      "bytes": 3145
+    },
+    {
+      "path": "img/evolution/candy-lucario.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/b/bf/Sleep_Lucario_Candy.png/60px-Sleep_Lucario_Candy.png",
+      "sha256": "cda0350a673f111f00293ae38021a720a228dabd5ae0ca2f71f54d2120e52be5",
+      "bytes": 3010
+    },
+    {
+      "path": "img/evolution/candy-magnemite.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/d/d4/Sleep_Magnemite_Candy.png/60px-Sleep_Magnemite_Candy.png",
+      "sha256": "03d0a0fca611363324ac2c653d28128c4c76d23283920fda2057337d46f29e9f",
+      "bytes": 3119
+    },
+    {
+      "path": "img/evolution/candy-mankey.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/8/8b/Sleep_Mankey_Candy.png/60px-Sleep_Mankey_Candy.png",
+      "sha256": "85098029d28b9cb6afc77a96fc44a0b4003554288bbf000002a9253b519abe26",
+      "bytes": 3166
+    },
+    {
+      "path": "img/evolution/candy-mareep.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/d/d1/Sleep_Mareep_Candy.png/60px-Sleep_Mareep_Candy.png",
+      "sha256": "53a89943205884eb2581e236a0e7e963d9ba24fe3e9baeb18b1459615626030c",
+      "bytes": 3186
+    },
+    {
+      "path": "img/evolution/candy-meowth.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/e/ea/Sleep_Meowth_Candy.png/60px-Sleep_Meowth_Candy.png",
+      "sha256": "e53b9ff6f13e6ceb4feba0bb8afaf00f8c8776c2f9a832f13fea4b0612c16453",
+      "bytes": 3155
+    },
+    {
+      "path": "img/evolution/candy-misdreavus.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/a/a9/Sleep_Misdreavus_Candy.png/60px-Sleep_Misdreavus_Candy.png",
+      "sha256": "172615bdc6cafa9b71f1d790870838033e08ca0be489a10a41ee960118589a03",
+      "bytes": 3548
+    },
+    {
+      "path": "img/evolution/candy-mrmime.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/c/ce/Sleep_Mr._Mime_Candy.png/60px-Sleep_Mr._Mime_Candy.png",
+      "sha256": "c7675b0be96593206effc06e7d9fa0b2e7425a556fe846c46fb6e15026623964",
+      "bytes": 3033
+    },
+    {
+      "path": "img/evolution/candy-mudkip.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/9/9b/Sleep_Mudkip_Candy.png/60px-Sleep_Mudkip_Candy.png",
+      "sha256": "4a0417da44390c99983cad5272ad7b3f8b529128d362d40f3031b8b2ed176665",
+      "bytes": 3306
+    },
+    {
+      "path": "img/evolution/candy-munna.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/f/f3/Sleep_Munna_Candy.png/60px-Sleep_Munna_Candy.png",
+      "sha256": "b007bf8a28765af2eb4dc3981b6d3ba137cc36ed0ace53a47e1893eb4682eb72",
+      "bytes": 3018
+    },
+    {
+      "path": "img/evolution/candy-murkrow.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/a/a3/Sleep_Murkrow_Candy.png/60px-Sleep_Murkrow_Candy.png",
+      "sha256": "4a03e1c6d7debef622048bb4e363710b7e32356e1cce5b9ab0ed86495ea582a5",
+      "bytes": 3059
+    },
+    {
+      "path": "img/evolution/candy-natu.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/8/8e/Sleep_Natu_Candy.png/60px-Sleep_Natu_Candy.png",
+      "sha256": "d8618b21e03c0a9b4b5972a49a54ce739a9aa33b821553f255a050068fcfec19",
+      "bytes": 3224
+    },
+    {
+      "path": "img/evolution/candy-noibat.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/1/1e/Sleep_Noibat_Candy.png/60px-Sleep_Noibat_Candy.png",
+      "sha256": "19b29073eec9b596be18ddf30d613fc7b3eb300013cf2a7d2a3c28adf497cdb7",
+      "bytes": 3059
+    },
+    {
+      "path": "img/evolution/candy-onix.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/b/bd/Sleep_Onix_Candy.png/60px-Sleep_Onix_Candy.png",
+      "sha256": "ac212046f3e24c650a1c1988aec24eb5ba6c0eb640fa6b184e1903eacf2d7479",
+      "bytes": 3011
+    },
+    {
+      "path": "img/evolution/candy-pawmi.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/2/28/Sleep_Pawmi_Candy.png/60px-Sleep_Pawmi_Candy.png",
+      "sha256": "315d52958fa001e13c48c0eb11561e46ff496644904094eb9cd7584fe12f0f3a",
+      "bytes": 3114
+    },
+    {
+      "path": "img/evolution/candy-pikachu.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/1/18/Sleep_Pikachu_Candy.png/60px-Sleep_Pikachu_Candy.png",
+      "sha256": "c1de8548c6917422f4a56aa9e5a85c185e46f75600f343f3779ea3b1d84ce124",
+      "bytes": 3052
+    },
+    {
+      "path": "img/evolution/candy-piplup.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/f/f7/Sleep_Piplup_Candy.png/60px-Sleep_Piplup_Candy.png",
+      "sha256": "7002597c4de48440fbbe951f90b581259727be2ecc4c3e4c376b9dc03646898c",
+      "bytes": 3044
+    },
+    {
+      "path": "img/evolution/candy-psyduck.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/c/ca/Sleep_Psyduck_Candy.png/60px-Sleep_Psyduck_Candy.png",
+      "sha256": "ae77f433696b022ea65def0865704f31ff1acf9629f88dabf479727d7f43305a",
+      "bytes": 3081
+    },
+    {
+      "path": "img/evolution/candy-pumpkaboo.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/4/42/Sleep_Pumpkaboo_Candy.png/60px-Sleep_Pumpkaboo_Candy.png",
+      "sha256": "a17d67b3425c606eb7fd4c9116864f25698c65f7cc65c706ec5addce8c79afd6",
+      "bytes": 3208
+    },
+    {
+      "path": "img/evolution/candy-quaxly.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/7/7d/Sleep_Quaxly_Candy.png/60px-Sleep_Quaxly_Candy.png",
+      "sha256": "1fa918fe6a381162524676eb8c590181db567ecc8bc53484a0efcd2e63f591dc",
+      "bytes": 3161
+    },
+    {
+      "path": "img/evolution/candy-ralts.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/d/d2/Sleep_Ralts_Candy.png/60px-Sleep_Ralts_Candy.png",
+      "sha256": "b5d7b9da288448f9e30d2636b06c97c08d56a688df1e582813fb9577a828a8cd",
+      "bytes": 3184
+    },
+    {
+      "path": "img/evolution/candy-rattata.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/f/f1/Sleep_Rattata_Candy.png/60px-Sleep_Rattata_Candy.png",
+      "sha256": "a29e88f9f015113e2004ecc90e070bdab6b315412dab23bcbd5bda125beca5ac",
+      "bytes": 3065
+    },
+    {
+      "path": "img/evolution/candy-rufflet.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/4/49/Sleep_Rufflet_Candy.png/60px-Sleep_Rufflet_Candy.png",
+      "sha256": "9395127e76628511cedbca46dcd2fc477e25683a57bd777928e8a44bdeece84d",
+      "bytes": 3151
+    },
+    {
+      "path": "img/evolution/candy-sandshrew.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/5/50/Sleep_Sandshrew_Candy.png/60px-Sleep_Sandshrew_Candy.png",
+      "sha256": "b58bb267b1c646a04fd4641a080c3827b061a795014f91813a893de7a5a5ecfe",
+      "bytes": 3106
+    },
+    {
+      "path": "img/evolution/candy-shinx.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/9/94/Sleep_Shinx_Candy.png/60px-Sleep_Shinx_Candy.png",
+      "sha256": "4c5cb6465e98640aa45c580fae529b7adf765f452c24e05154fc85e26ce3eae6",
+      "bytes": 3200
+    },
+    {
+      "path": "img/evolution/candy-shuppet.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/c/cd/Sleep_Shuppet_Candy.png/60px-Sleep_Shuppet_Candy.png",
+      "sha256": "6045ca6f8e7a918f897be38d54f73fc8155560448dac4d3bdf79ee8e77bdd033",
+      "bytes": 3123
+    },
+    {
+      "path": "img/evolution/candy-slakoth.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/b/b9/Sleep_Slakoth_Candy.png/60px-Sleep_Slakoth_Candy.png",
+      "sha256": "c2f72b6584144ec4cb4d2f8e0faac577a6a110bd27997cd70cb72fc53380490f",
+      "bytes": 3113
+    },
+    {
+      "path": "img/evolution/candy-slowpoke.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/2/2c/Sleep_Slowpoke_Candy.png/60px-Sleep_Slowpoke_Candy.png",
+      "sha256": "73df7637bf9797baa9ed070f56c82021237f4358dcd6b9e22e59b012f9bc0d75",
+      "bytes": 3048
+    },
+    {
+      "path": "img/evolution/candy-sneasel.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/5/52/Sleep_Sneasel_Candy.png/60px-Sleep_Sneasel_Candy.png",
+      "sha256": "c7750098ae66aaea15896bece61c6a23271560d9e7fe7953dafc099b90e8d59f",
+      "bytes": 3255
+    },
+    {
+      "path": "img/evolution/candy-snover.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/3/3d/Sleep_Snover_Candy.png/60px-Sleep_Snover_Candy.png",
+      "sha256": "a738c8d0d2db95b44df139db1b00bd9acd00015be59abec06ed8b9f220a26d5a",
+      "bytes": 3176
+    },
+    {
+      "path": "img/evolution/candy-spheal.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/b/b0/Sleep_Spheal_Candy.png/60px-Sleep_Spheal_Candy.png",
+      "sha256": "349832db43cbe1ef5fbbb0c989bca1f4345ddb9bddc82061437f72aee42e4a4b",
+      "bytes": 3115
+    },
+    {
+      "path": "img/evolution/candy-sprigatito.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/5/53/Sleep_Sprigatito_Candy.png/60px-Sleep_Sprigatito_Candy.png",
+      "sha256": "3175111e87849ab8d7c59d3c2065b49147aa1945023439574e24207c4de16e62",
+      "bytes": 3220
+    },
+    {
+      "path": "img/evolution/candy-squirtle.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/7/72/Sleep_Squirtle_Candy.png/60px-Sleep_Squirtle_Candy.png",
+      "sha256": "a1843a6872b9d1c8b63bab5b5027f8c7709ac902bd33c82f6edbf8184927752f",
+      "bytes": 3110
+    },
+    {
+      "path": "img/evolution/candy-stufful.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/3/37/Sleep_Stufful_Candy.png/60px-Sleep_Stufful_Candy.png",
+      "sha256": "1e81b43f73e9c648f57976fbefd31f77c8989b451e9312ea545a83abe6ca9fa4",
+      "bytes": 3069
+    },
+    {
+      "path": "img/evolution/candy-sudowoodo.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/c/cf/Sleep_Sudowoodo_Candy.png/60px-Sleep_Sudowoodo_Candy.png",
+      "sha256": "2b1b2c4fffac1b9f5962548e7a2271a8d8c1e5e005b66c165b612faa11ac6858",
+      "bytes": 3064
+    },
+    {
+      "path": "img/evolution/candy-swablu.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/7/70/Sleep_Swablu_Candy.png/60px-Sleep_Swablu_Candy.png",
+      "sha256": "9cb23cbec9c445449c7a2ece6078237318de2c4fa8d23bfdd3e6c83844d55942",
+      "bytes": 3154
+    },
+    {
+      "path": "img/evolution/candy-tinkatink.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/5/53/Sleep_Tinkatink_Candy.png/60px-Sleep_Tinkatink_Candy.png",
+      "sha256": "52f0db1918d824510151d8bf2ccf911ea1ca1ab45938453070034b0478e3b386",
+      "bytes": 3558
+    },
+    {
+      "path": "img/evolution/candy-togepi.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/7/7c/Sleep_Togepi_Candy.png/60px-Sleep_Togepi_Candy.png",
+      "sha256": "83abdaf4a3520dbb72a9f1b6b64d97077d07e2bf6cca52a7990775f8fa671914",
+      "bytes": 3145
+    },
+    {
+      "path": "img/evolution/candy-torchic.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/7/78/Sleep_Torchic_Candy.png/60px-Sleep_Torchic_Candy.png",
+      "sha256": "4156b0cc70518ea5706ce5f0cac020ba9bdae12580de6b98f1fe2f6d118ed735",
+      "bytes": 3163
+    },
+    {
+      "path": "img/evolution/candy-totodile.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/f/f1/Sleep_Totodile_Candy.png/60px-Sleep_Totodile_Candy.png",
+      "sha256": "bdd2bb46e5821052f980afd1f487c73f22bcbb273f5f75b5305c00cc00085c06",
+      "bytes": 3137
+    },
+    {
+      "path": "img/evolution/candy-toxel.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/9/9b/Sleep_Toxel_Candy.png/60px-Sleep_Toxel_Candy.png",
+      "sha256": "cf792e67fdab36dc3a4c12d2bab777d7e62ead764d34f429f2d6fda413f71094",
+      "bytes": 3019
+    },
+    {
+      "path": "img/evolution/candy-trapinch.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/7/70/Sleep_Trapinch_Candy.png/60px-Sleep_Trapinch_Candy.png",
+      "sha256": "c83353481a26a27ff40cf86b58d2097742f8e5aff20f9e02b7c9de705a2b6bdf",
+      "bytes": 3282
+    },
+    {
+      "path": "img/evolution/candy-treecko.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/2/29/Sleep_Treecko_Candy.png/60px-Sleep_Treecko_Candy.png",
+      "sha256": "a4a0a0175a9814be3d5d60e02c171595048f342e818faeb4fbe13eba4a37c016",
+      "bytes": 3276
+    },
+    {
+      "path": "img/evolution/candy-turtwig.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/6/64/Sleep_Turtwig_Candy.png/60px-Sleep_Turtwig_Candy.png",
+      "sha256": "2e36cf475960dc3f00a1102e1cbbc1594884bfbbf9b0c4d8cf52a82aaa4a6321",
+      "bytes": 3145
+    },
+    {
+      "path": "img/evolution/candy-tyrunt.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/b/bb/Sleep_Tyrunt_Candy.png/60px-Sleep_Tyrunt_Candy.png",
+      "sha256": "d71daa7df924d175eb86ff6265f6fa8ce9a477536c31584bd23011cb796a01ed",
+      "bytes": 3077
+    },
+    {
+      "path": "img/evolution/candy-vulpix.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/b/ba/Sleep_Vulpix_Candy.png/60px-Sleep_Vulpix_Candy.png",
+      "sha256": "f3422e39b3ff5f2d573e2dac7c53e79ee1a1473027c92bdba8f63ad52e49a442",
+      "bytes": 3107
+    },
+    {
+      "path": "img/evolution/candy-wobbuffet.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/5/51/Sleep_Wobbuffet_Candy.png/60px-Sleep_Wobbuffet_Candy.png",
+      "sha256": "936a2713bfb05297449ae34fa606aba1075ef999c9df6300f2e260f9b2508f0a",
+      "bytes": 3145
+    },
+    {
+      "path": "img/evolution/candy-wooper.png",
+      "url": "https://archives.bulbagarden.net/media/upload/thumb/6/66/Sleep_Wooper_Candy.png/60px-Sleep_Wooper_Candy.png",
+      "sha256": "a7de1afba5b53cb4a936dbd7375101ec5649edaa67c5bc9b0071deea5fc2a8ba",
+      "bytes": 3615
+    },
+    {
+      "path": "img/evolution/item-dawn-stone.png",
+      "url": "https://www.serebii.net/pokemonsleep/items/dawnstone.png",
+      "sha256": "544ad04bcf38d422cc401add5e88a12a450fa6493bdd94fdf2db2b9b11ebc696",
+      "bytes": 17702
+    },
+    {
+      "path": "img/evolution/item-dusk-stone.png",
+      "url": "https://www.serebii.net/pokemonsleep/items/duskstone.png",
+      "sha256": "4a58896057c62ef9cabfe03d509726914a0f274d1550e17ac258cd9a2e12a0f0",
+      "bytes": 14167
+    },
+    {
+      "path": "img/evolution/item-fire-stone.png",
+      "url": "https://www.serebii.net/pokemonsleep/items/firestone.png",
+      "sha256": "bdadb212eee61b3a9d38846b2bab7234a0e20d04a76ff3556af96dca48cabb4d",
+      "bytes": 14405
+    },
+    {
+      "path": "img/evolution/item-ice-stone.png",
+      "url": "https://www.serebii.net/pokemonsleep/items/icestone.png",
+      "sha256": "4717dbfeccc0bf12b439f58e6d65e30605b854dc2e302b2382df1d9158120082",
+      "bytes": 14757
+    },
+    {
+      "path": "img/evolution/item-king-s-rock.png",
+      "url": "https://www.serebii.net/pokemonsleep/items/king'srock.png",
+      "sha256": "ba473570c926d436369c5216e2d35f7d679f56f90a9af11fdefb4ccd5dd2b3ab",
+      "bytes": 17808
+    },
+    {
+      "path": "img/evolution/item-leaf-stone.png",
+      "url": "https://www.serebii.net/pokemonsleep/items/leafstone.png",
+      "sha256": "86db958267732a442ffc664f51a5906171c7509b80f46b5ed4718546b4a65e99",
+      "bytes": 19432
+    },
+    {
+      "path": "img/evolution/item-linking-cord.png",
+      "url": "https://www.serebii.net/pokemonsleep/items/linkingcord.png",
+      "sha256": "fc6e07f7e57c1de148620fcb10f44d712aa322ff5fb6be83c479e59a421e0eac",
+      "bytes": 16822
+    },
+    {
+      "path": "img/evolution/item-metal-coat.png",
+      "url": "https://www.serebii.net/pokemonsleep/items/metalcoat.png",
+      "sha256": "bb70a012b36f28e2c98c0489b28a2be67dd4c9207600478bdf0a2ee3764ee62c",
+      "bytes": 13875
+    },
+    {
+      "path": "img/evolution/item-moon-stone.png",
+      "url": "https://www.serebii.net/pokemonsleep/items/moonstone.png",
+      "sha256": "a8acec8d683b32c5c35456a222cf479eca4f4dd2f061b819c54247b9c91a2112",
+      "bytes": 15162
+    },
+    {
+      "path": "img/evolution/item-oval-stone.png",
+      "url": "https://www.serebii.net/pokemonsleep/items/ovalstone.png",
+      "sha256": "cb19210746fee30c5b1dc1a52fe4659996aa9ba569ce4493424bb873c5b42108",
+      "bytes": 11386
+    },
+    {
+      "path": "img/evolution/item-razor-claw.png",
+      "url": "https://www.serebii.net/pokemonsleep/items/razorclaw.png",
+      "sha256": "d9a81560a3ce0ff8be27d29fb009399b67a09a669abf5855d9a5ad5f6a686330",
+      "bytes": 16623
+    },
+    {
+      "path": "img/evolution/item-shiny-stone.png",
+      "url": "https://www.serebii.net/pokemonsleep/items/shinystone.png",
+      "sha256": "912f2f80d639674cd5581f8d85d5e0df2b89646a9e75cb34fd8f0736110221ff",
+      "bytes": 14220
+    },
+    {
+      "path": "img/evolution/item-sun-stone.png",
+      "url": "https://www.serebii.net/pokemonsleep/items/sunstone.png",
+      "sha256": "634663a22abe3f6915f01b1e68acd082e2c9092e1041f2cf6d9c371fc16eb8a0",
+      "bytes": 20675
+    },
+    {
+      "path": "img/evolution/item-thunder-stone.png",
+      "url": "https://www.serebii.net/pokemonsleep/items/thunderstone.png",
+      "sha256": "44c1093a300a17b9389686863d32e0e87b3860e82b18adf23cdc4a6443bc9a3d",
+      "bytes": 13707
+    },
+    {
+      "path": "img/evolution/item-water-stone.png",
+      "url": "https://www.serebii.net/pokemonsleep/items/waterstone.png",
+      "sha256": "61b1beacb35613b34c4953e585a15cb0cce1afc6f3606e9de70c9876b8096083",
+      "bytes": 12791
+    }
+  ]
+}

@@ -15,7 +15,7 @@ class PublicRoutesTest {
         http.get().uri("/tools/sleepisle/").exchange().expectStatus().isOk().expectBody(String.class).value(org.assertj.core.api.Assertions::assertThat);
         http.get().uri("/tools/sleepisle/data/example.json").exchange().expectStatus().isOk();
         http.get().uri("/tools/sleepisle/core/account.js").exchange().expectStatus().isOk();
-        for(String module:new String[]{"icons.js","archive-sync.js","form-draft.js","recipe-supply-view.js","core/profile-edits.js","core/preparation.js","core/recipe-supply.js"})
+        for(String module:new String[]{"icons.js","archive-sync.js","form-draft.js","recipe-supply-view.js","evolution-view.js","core/profile-edits.js","core/preparation.js","core/recipe-supply.js"})
             http.get().uri("/tools/sleepisle/"+module).exchange().expectStatus().isOk().expectHeader().contentType("text/javascript;charset=UTF-8");
         http.get().uri("/tools/sleepisle/planning-worker.js").exchange().expectStatus().isOk().expectHeader().contentType("text/javascript;charset=UTF-8");
         http.get().uri("/tools/sleepisle/manifest.webmanifest").exchange().expectStatus().isOk().expectHeader().contentType("application/manifest+json;charset=UTF-8").expectBody().jsonPath("$.share_target.method").isEqualTo("POST");
@@ -38,6 +38,8 @@ class PublicRoutesTest {
         http.post().uri("/tools/sleepisle/api/ai/test").contentType(org.springframework.http.MediaType.APPLICATION_JSON).bodyValue("{\"kind\":\"vision\"}").exchange().expectStatus().isUnauthorized();
         http.get().uri("/tools/sleepisle/img/misc/box.png").exchange().expectStatus().isOk().expectHeader().contentType("image/png");
         http.get().uri("/tools/sleepisle/img/island/greengrass.png").exchange().expectStatus().isOk();
+        for(String material:new String[]{"candy-gastly.png","item-linking-cord.png"})
+            http.get().uri("/tools/sleepisle/img/evolution/"+material).exchange().expectStatus().isOk().expectHeader().contentType("image/png");
         http.get().uri("/tools/sleepisle/data/game-details.json").exchange().expectStatus().isOk();
         http.get().uri("/tools/sleepisle/api/archive").exchange().expectStatus().isUnauthorized();
         http.get().uri("/tools/sleepisle/api/status").exchange().expectStatus().isOk().expectBody().jsonPath("$.authenticated").isEqualTo(false).jsonPath("$.configured").isEqualTo(false).jsonPath("$.apiKey").doesNotExist();

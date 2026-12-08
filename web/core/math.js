@@ -133,9 +133,11 @@ export function production(catalog,p,settings={},otherHelpingBonus=0,extraEnergy
   if(missing.length)return {available:false,missing};
   const s=catalog.pokemon.get(p.speciesId),r=rates(catalog,p,p.level,otherHelpingBonus);
   const expert=settings.expert,main=Boolean(expert?.mainBerry&&expert.mainBerry===s.berry),favored=(settings.favorites||[]).includes(s.berry);
+  const event=settings.teamEventEffects?.[s.specialty];
   const external=(settings.goodCamp?1/1.2:1)*(expert?(main?expert.mainSpeed:favored?1:expert.offSpeed):1);
   r.frequency=actualFrequency(catalog,p,otherHelpingBonus,external);
   if(expert&&favored&&expert.bonus==='skill')r.skill=Math.min(1,r.skill*1.25);
+  if(event?.skillTriggerMultiplier)r.skill=Math.min(1,r.skill*event.skillTriggerMultiplier);
   const ingredientBonus=expert&&favored&&expert.bonus==='ingredient'?(s.specialty==='Ingredients'?1.5:1):0;
   const slots=catalog.ingredientSlots(p).filter(x=>x.active).map(x=>({...x,count:x.count+ingredientBonus}));
   const nature=catalog.natures.get(p.nature),sleepBonus=effects(catalog,p.subskills,p.level).energyBonus+otherEnergyBonus;
@@ -164,7 +166,8 @@ export function production(catalog,p,settings={},otherHelpingBonus=0,extraEnergy
     return storage===1?1-Math.exp(-lambda):2-(2+lambda)*Math.exp(-lambda);
   };
   const triggers=15.5/dayInterval*stored(dayInterval)+stored(8.5);
-  const effect=skillEffect(catalog,main?{...p,skillLevel:Math.min(8,p.skillLevel+1)}:p);
+  const skillBonus=(main?1:0)+(event?.skillLevelBonus||0);
+  const effect=skillEffect(catalog,skillBonus?{...p,skillLevel:Math.min(8,p.skillLevel+skillBonus)}:p);
   const directSkillEnergy=effect.kind==='strength'?triggers*effect.amount*(1+(Number(settings.areaBonus)||0)/100):0;
   return {available:true,rates:r,helpsPerDay,productiveFraction,ingredients,berries,triggers,effect,
     berryEnergy:berries*berryEnergy(catalog,s,p.level,settings.favorites||[],Number(settings.areaBonus)||0,expert?.bonus==='berry'?2.4:2),

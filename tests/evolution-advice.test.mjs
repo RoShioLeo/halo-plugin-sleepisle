@@ -4,7 +4,46 @@ import {catalog,profile,MemoryStorage} from './helpers.mjs';
 import {Store} from '../web/core/storage.js';
 import {EVOLUTION_TARGETS} from '../web/core/evolution-data.js';
 import {EVOLUTION_CONDITIONS} from '../web/core/evolution-conditions-data.js';
-import {evolutionRoute,evolutionEligibility,evolutionAdvice} from '../web/core/evolution-advice.js';
+import {evolutionRoute,evolutionEligibility} from '../web/core/evolution-advice.js';
+import {skillUpgrades,trainingAdvice,trainingContext} from '../web/core/training-advice.js';
+import {evolveProfile} from '../web/core/evolution.js';
+import {production,profileAtLevel} from '../web/core/math.js';
+import {createGameViews} from '../web/game-view.js';
+import {createEvolutionView} from '../web/evolution-view.js';
+
+const training=(p,settings={threshold:0},options={})=>trainingAdvice(catalog,p,trainingContext(catalog,{settings}),options);
+const evolutionView=createEvolutionView({
+  e:String,image:()=>'',monImage:()=>'',help:()=>'',fmt:String,evolutionMaterials:()=>[]
+},{
+  modal:(_id,title,body,_footer,attrs)=>'<dialog '+attrs+'><h2>'+title+'</h2>'+body+'</dialog>',
+  materials:(_catalog,_id,{candy,items},label)=>candy||Object.keys(items).length?'<p data-candy="'+candy+'">'+label+'</p>':'',
+  specialtyTag:species=>'<span>'+species.specialty+'</span>'
+});
+
+test('the box renders saved partners with berry output on their original cards',()=>{
+  const p=profile('93'),state={profiles:[p],currentTeam:[p.id],settings:{threshold:80}};
+  const empty=()=>'';
+  const box=createGameViews({
+    read:()=>({catalog,state}),e:String,image:empty,monImage:empty,fmt:String,help:empty,number:empty,button:empty
+  }).box();
+  assert.match(box,/class="partner-card-berry"/);
+  assert.match(box,/data-action="edit-profile" data-id="p-93"/);
+  assert.doesNotMatch(box,/training-card|training-badge/);
+});
+
+test('materials and a recorded ingredient unlock use the same counted tile',()=>{
+  const p=profile('93',{level:40,nature:'Quiet',
+    subskills:['Ingredient Finder M','Helping Speed S','Dream Shard Bonus','Inventory Up M','Skill Trigger M']});
+  const advice=training(p),slot=catalog.ingredientSlots(p)[2],ingredient=catalog.ingredients.get(slot.id);
+  assert.deepEqual(advice.later.slot,catalog.ingredientSlots(p,60)[2]);
+  const views=createGameViews({read:()=>({catalog,draft:p}),e:String,image:()=>'',help:(_text,_label,graphic)=>graphic});
+  const card=views.trainingAdvice(advice);
+  assert.equal(card.match(/class="ingredient-count"/g)?.length,3);
+  assert.ok(card.includes('alt="'+ingredient.name+'"'));
+  assert.ok(card.includes('×'+slot.count+'</b>'));
+  const unrecorded=training(catalog.profile({...p,ingredients:[...p.ingredients.slice(0,2),null]}));
+  assert.equal(unrecorded.later?.slot,undefined);
+});
 
 test('every currently available direct lineage has sourced evolution requirements',()=>{
   for(const [source,targets] of Object.entries(EVOLUTION_TARGETS))for(const target of targets){
@@ -21,15 +60,41 @@ test('multi-stage routes aggregate only the remaining steps and materials',()=>{
   const result=evolutionEligibility(catalog,p,'9');
   assert.equal(result.level,27);assert.equal(result.candy,120);assert.equal(result.ready,false);
   assert.equal(evolutionEligibility(catalog,profile('8'),'9').candy,80);
+  const step=evolutionEligibility(catalog,p,'9',{lastStepOnly:true});
+  assert.equal(step.candy,80);assert.equal(step.route.length,2);
   assert.equal(evolutionRoute(catalog,p,'134'),null);
 });
 
-test('a high preview level never marks the actual evolution level or materials fulfilled',()=>{
+test('ordinary evolution displays its steps without repeating a shared skill',()=>{
+  const html=evolutionView(catalog,profile('7',{level:10}),{});
+  assert.match(html,/data-evolution-layout="line"/);
+  assert.match(html,/杰尼龟.*卡咪龟.*data-candy="40".*水箭龟.*data-candy="80"/);
+  assert.doesNotMatch(html,/evolution-skill|data-candy="120"/);
+  assert.equal(html.match(/data-evolution-materials=/g)?.length,1);
+});
+
+test('branch choices share candy and retain the shared stages before a fork',()=>{
+  const eevee=evolutionView(catalog,profile('133'),{});
+  assert.match(eevee,/data-evolution-layout="branch"/);
+  assert.equal(eevee.match(/data-candy="80"/g)?.length,1);
+  assert.equal(eevee.match(/class="evolution-choice"/g)?.length,8);
+  assert.equal(eevee.match(/class="evolution-skill"/g)?.length,8);
+  const ralts=evolutionView(catalog,profile('280',{gender:'male'}),{});
+  assert.match(ralts,/拉鲁拉丝.*奇鲁莉安.*evolution-choices.*沙奈朵.*艾路雷朵/);
+  const female=evolutionView(catalog,profile('280',{gender:'female'}),{});
+  assert.match(female,/data-evolution-layout="line"/);
+  assert.doesNotMatch(female,/艾路雷朵/);
+});
+
+test('the training route starts with the first reachable evolution rather than the final form',()=>{
   const p=profile('7',{level:10}),before=structuredClone(p);
-  const result=evolutionAdvice(catalog,p,{level:60,threshold:0});
-  assert.ok(result.candidates.every(c=>c.eligibility.conditions.some(x=>x.kind==='level'&&x.status==='missing')));
-  assert.ok(result.candidates.every(c=>!c.eligibility.ready));assert.deepEqual(p,before);
-  assert.notEqual(result.verdict,'建议现在进化');
+  const result=training(p);
+  assert.equal(result.action,'升至 Lv.12');
+  assert.deepEqual(result.materials,{candy:40,items:{}});
+  assert.equal(result.routes[0].species.id,'8');
+  assert.equal(result.routes[0].eligibility.candy,40);
+  assert.equal(result.routes[0].eligibility.ready,false);
+  assert.deepEqual(p,before);
 });
 
 test('unrecorded materials are unknown, and readiness requires explicit confirmation for that route',()=>{
@@ -57,25 +122,38 @@ test('day and night requirements use their own 06:00 and 18:00 boundaries',()=>{
 });
 
 test('gender-limited branches are never recommended to an incompatible recorded individual',()=>{
-  const p=profile('281',{gender:'female'}),result=evolutionAdvice(catalog,p,{threshold:0});
+  const p=profile('281',{gender:'female'}),result=training(p);
   assert.equal(evolutionEligibility(catalog,p,'475').conditions.find(x=>x.kind==='gender').status,'missing');
-  assert.notEqual(result.best.species.id,'475');
+  assert.deepEqual(result.routes.map(route=>route.species.id),['282']);
   assert.equal(evolutionEligibility(catalog,{...p,gender:null},'475').conditions.find(x=>x.kind==='gender').status,'unknown');
 });
 
 test('unevolved ribbon speed can make evolution worse and is reflected in the verdict',()=>{
-  const p=profile('288',{ribbon:4,carry:null}),result=evolutionAdvice(catalog,p,{threshold:0});
-  assert.equal(result.best.profile.ribbon,4);assert.ok(result.best.ribbonChanged);
-  assert.ok(result.best.gain.delta<0);assert.match(result.verdict,/暂缓进化/);assert.equal(result.best.roleChanged,false);
-  const without=evolutionAdvice(catalog,{...p,ribbon:0},{threshold:0});
-  assert.notEqual(result.best.before.rates.frequency,without.best.before.rates.frequency);
-  assert.equal(result.best.after.rates.frequency,without.best.after.rates.frequency);
+  const p=profile('288',{ribbon:4,carry:null}),result=training(p);
+  assert.equal(result.routes[0].profile.ribbon,4);
+  assert.equal(result.evolution.kind,'hold');
+  assert.equal(result.action,'保留当前形态');
+  assert.ok(production(catalog,p).rates.frequency<production(catalog,{...p,ribbon:0}).rates.frequency);
+});
+
+test('a short-term evolution gain does not hide a known later loss of the same ingredient',()=>{
+  const p=profile('113',{level:40,ribbon:4,carry:null,ingredients:['egg','egg','egg']});
+  const delta=level=>{
+    const form=profileAtLevel(catalog,p,level);
+    return production(catalog,evolveProfile(catalog,form,'242')).ingredients.egg-production(catalog,form).ingredients.egg;
+  };
+  assert.ok(delta(40)>0);
+  assert.ok(delta(60)<0);
+  const result=training(p,{threshold:0},{confirmedTargets:['242']});
+  assert.equal(result.action,'保留当前形态');
+  assert.match(result.note,/特选蛋产量/);
 });
 
 test('unknown production or future subskills do not become invented gains',()=>{
-  const p=catalog.profile({speciesId:'7',level:1}),result=evolutionAdvice(catalog,p,{level:60});
-  assert.equal(result.verdict,'补齐资料后再判断');assert.equal(result.best.gain,null);
-  assert.notEqual(result.verdict,'建议现在进化');
+  const p=catalog.profile({speciesId:'7',level:1}),result=training(p);
+  assert.equal(result.tier,'missing');
+  assert.equal(result.action,'补齐资料');
+  assert.match(result.note,/缺少性格/);
 });
 
 test('individual gender and shared sleep persist through archive save and keep constraints',async()=>{
@@ -86,8 +164,42 @@ test('individual gender and shared sleep persist through archive save and keep c
   assert.throws(()=>catalog.profile({...p,ribbon:4}),/缎带/);
 });
 
-test('future preview gains cannot make a currently worse evolution an immediate recommendation',()=>{
-  const p=profile('7',{observedFrequency:100,carry:200}),result=evolutionAdvice(catalog,p,{level:60,threshold:0,confirmedTargets:['8','9']});
-  assert.ok(result.best.gain.delta>0);assert.ok(result.best.decisionGain.delta<0);
-  assert.equal(result.best.decisionLevel,p.level);assert.equal(result.verdict,'先培养，再考虑进化');
+test('a later benefit cannot make a currently worse evolution immediate',()=>{
+  const p=profile('7',{level:40,observedFrequency:100,carry:200}),result=training(p,{threshold:0},{confirmedTargets:['8']});
+  assert.equal(result.action,'升至 Lv.50');
+  assert.match(result.note,/卡咪龟/);
+});
+
+test('branch choices wait for a purpose and material checks use the exact direct route',()=>{
+  const eevee=profile('133',{level:40});
+  const branch=training(eevee,{threshold:0,favorites:['oran'],teamMode:'berries'},{confirmedTargets:['134']});
+  assert.equal(branch.action,'选择进化方向');
+  assert.ok(branch.routes.some(x=>x.species.id==='134'&&x.eligibility.ready));
+  const squirtle=profile('7',{level:12});
+  assert.equal(training(squirtle).action,'进化为卡咪龟');
+  assert.equal(training(squirtle,undefined,{confirmedTargets:['8']}).routes[0].eligibility.ready,true);
+  const haunter=training(profile('93',{level:40}));
+  assert.equal(haunter.action,'进化为耿鬼');
+  assert.deepEqual(haunter.materials,{candy:80,items:{'Linking Cord':1}});
+});
+
+test('skill seeds use unlocked slots, exact upgrade tiers and duplicate checks across all slots',()=>{
+  const p=profile('133',{level:27,subskills:['Helping Speed S','Inventory Up S','Skill Trigger S','Helping Speed M','Skill Level Up M']});
+  const result=skillUpgrades(catalog,p);
+  assert.deepEqual(result.main,{level:p.skillLevel,max:7});
+  assert.deepEqual(result.sub.map(x=>[x.level,x.to,x.unlocked]),[[25,'持有上限提升M',true],[50,'技能几率提升M',false]]);
+  const multiple=skillUpgrades(catalog,{...p,level:50});
+  assert.equal(multiple.sub.filter(x=>x.unlocked).length,2);
+  assert.equal(skillUpgrades(catalog,{...p,level:null}).sub.some(x=>x.unlocked),false);
+});
+
+test('a known stronger box member can cover a role without asking the player to invest twice',()=>{
+  const weak=profile('9',{id:'weaker',level:30,nature:'Adamant'});
+  const strong=profile('9',{id:'stronger',nickname:'奶源',level:40,nature:'Quiet',
+    subskills:['Ingredient Finder M','Ingredient Finder S','Inventory Up L','Helping Speed M','Skill Level Up M']});
+  const context=trainingContext(catalog,{profiles:[weak,strong],currentTeam:[strong.id],settings:{threshold:0}});
+  const result=trainingAdvice(catalog,weak,context);
+  assert.equal(result.tier,'keep');
+  assert.match(result.note,/奶源/);
+  assert.equal(trainingAdvice(catalog,strong,context).tier,'priority');
 });

@@ -1,8 +1,10 @@
 import {completedMealSlots,mealWindow,nextMealTime,validMealHours} from './meal-planner.js';
+import {consumeReservation} from './food.js';
 import {currentForecast,projectedInventory} from './week.js';
 
 const HOUR=3600000;
 const MAX_HOURS=168;
+export const MAX_PLANNED_MEAL_USES=21;
 const boundedHours=(from,to)=>Math.max(0,Math.min(MAX_HOURS,(to-from)/HOUR));
 
 export function inventoryTime(state){
@@ -86,15 +88,39 @@ export function preparationDate(options,now){
   return new Date(options.forecastAt||new Date(now).getTime()+(options.hours??0)*HOUR);
 }
 
+export function earlierMealUses(state,slot){
+  const uses=new Map((state.plannedMealUses||[]).map(use=>[use.slot,use]));
+  const plan=state.mealPlanning;
+  if(plan?.kind==='single'){
+    uses.delete(plan.slot);
+    if(plan.status==='planned'&&!plan.suggested&&plan.strength>0){
+      const at=plan.forecastAt||plan.createdAt;
+      uses.set(plan.slot,{slot:plan.slot,at:at<plan.slot?plan.slot:at,used:plan.used,currentPlanId:plan.currentPlanId||null});
+    }
+  }
+  const completed=completedMealSlots(state),recordedAt=inventoryTime(state);
+  return [...uses.values()].filter(use=>use.slot<slot&&!completed.has(use.slot)&&(recordedAt===null||Date.parse(use.at)>=recordedAt))
+    .sort((a,b)=>a.slot.localeCompare(b.slot));
+}
+
 export function preparationState(catalog,state,options={},now=new Date(),forecast=null){
   const hours=preparationHours(options.hours??0);
   const at=preparationDate(options,now);
-  const window=mealWindow(at),different=window.key!==mealWindow(now).key;
-  if(!hours&&!different)return state;
-  const inventory=hours?projectedInventory(state.inventory,forecast??currentForecast(catalog,state),hours).inventory:state.inventory;
-  if(!different)return {...state,inventory};
-  const day=new Date(window.start);day.setHours(day.getHours()-4);
-  return {...state,inventory,settings:{...state.settings,sunday:day.getDay()===0,actualPot:null,skillBonus:0,eventPotBonus:0}};
+  const window=mealWindow(at),current=mealWindow(now),future=window.key>current.key;
+  const earlier=earlierMealUses(state,window.key);
+  if(!hours&&!future&&!earlier.length&&state.settings.sunday===window.sunday)return state;
+  const inventory=hours?projectedInventory(state.inventory,forecast??currentForecast(catalog,state),hours).inventory:{...state.inventory};
+  let plans=state.plans;
+  for(const use of earlier){
+    for(const [id,quantity] of Object.entries(use.used))inventory[id]=Math.max(0,(inventory[id]||0)-quantity);
+    if(use.currentPlanId)plans=consumeReservation(plans,use.currentPlanId);
+  }
+  const settings={...state.settings,sunday:window.sunday};
+  if(future){
+    Object.assign(settings,{actualPot:null,eventPotBonus:0});
+    if(earlier.some(use=>use.slot>=current.key))settings.skillBonus=0;
+  }
+  return {...state,inventory,settings,plans,hasEarlierMealUses:earlier.length>0};
 }
 
 export function rebasePreparation(state,now=new Date()){

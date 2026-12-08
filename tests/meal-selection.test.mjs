@@ -101,13 +101,13 @@ test('Sunday preference is small and balanced training preserves the weekly ener
   assert.equal(bestMealScenario([...choices],{mode:'target',targetId:tea}).first.recipe.id,'training');
 });
 
-test('balanced cooking can repeat its target when the next delivery falls one ingredient short',()=>{
+test('balanced cooking protects its next target when delivery falls one ingredient short',()=>{
   const at=new Date(2026,11,4,8),targetId='MOOMOO_CAPRESE_SALAD';
   const config={settings:{basePot:36},inventory:{milk:28,tomato:10,oil:8,sausage:22,apple:13},
     plans:[],minimum:{},recipeLevels:{[targetId]:39,SNOW_CLOAK_CAESAR_SALAD:51,BEAN_HAM_SALAD:70}};
   const timing={now:at,at,hours:0,supply:{milk:48,tomato:48,oil:30,sausage:6},completed:new Set()};
   const first=selectWeekMeal(catalog,config,'salad',timing,{mode:'balanced',targetId,counts:{}});
-  assert.equal(first.recipe.id,targetId);
+  assert.ok(first.ok);
   assert.equal(first.usedQuantity,36);
   const bag={...first.remaining,milk:first.remaining.milk+7,tomato:first.remaining.tomato+9,oil:first.remaining.oil+4};
   assert.ok(planMeal(catalog,{...config,inventory:bag,recipeId:targetId}).ok);

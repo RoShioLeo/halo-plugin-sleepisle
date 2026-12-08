@@ -4,7 +4,13 @@ const chevron='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7
 const lockIcon='<svg class="field-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
 const check='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>';
 const recommended=item=>item.recommended?'<span class="recommended-tag">推荐</span>':'';
-export const ingredientCount=(item,quantity,{detail='',reserveDetail=false}={})=>'<span class="ingredient-count'+(reserveDetail?' has-detail':'')+'" title="'+escape(item.name+(detail?' · '+detail:''))+'"><img src="'+escape(item.image)+'" alt="'+escape(item.name)+'" width="28" height="28" loading="lazy" decoding="async"><span class="ingredient-count-values"><b>×'+escape(quantity)+'</b>'+(reserveDetail?'<small'+(!detail?' class="count-placeholder" aria-hidden="true"':'')+'>'+escape(detail||'预计 +0')+'</small>':'')+'</span></span>';
+export function ingredientCount(item,quantity,{detail='',reserveDetail=false,showTitle=true}={}){
+  const title=showTitle?' title="'+escape(item.name+(detail?' · '+detail:''))+'"':'';
+  const graphic=item.image?'<img src="'+escape(item.image)+'" alt="'+escape(item.name)+'" width="28" height="28" loading="lazy" decoding="async">':escape(item.name);
+  return '<span class="ingredient-count'+(reserveDetail?' has-detail':'')+'"'+title+'>'+graphic+
+    '<span class="ingredient-count-values"><b>×'+escape(quantity)+'</b>'+
+    (reserveDetail?'<small'+(!detail?' class="count-placeholder" aria-hidden="true"':'')+'>'+escape(detail||'预计 +0')+'</small>':'')+'</span></span>';
+}
 const art=item=>item.stats?'':item.kind==='ingredient-option'&&item.quantity?ingredientCount(item,item.quantity):item.image?'<img src="'+escape(item.image)+'" alt="" width="80" height="80" loading="lazy" decoding="async">':'<span class="choice-placeholder" aria-hidden="true">'+(item.symbol||'+')+'</span>';
 export const specialtyBadge=({kind,label,icon})=>'<span class="specialty-tag" data-specialty="'+escape(kind)+'" aria-label="擅长'+escape(label)+'">'+(icon?'<img class="specialty-symbol" src="'+escape(icon)+'" alt="">':'')+'<span>'+escape(label)+'</span></span>';
 

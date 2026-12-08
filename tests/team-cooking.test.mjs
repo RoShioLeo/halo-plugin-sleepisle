@@ -5,8 +5,42 @@ import {Catalog} from '../web/core/catalog.js';
 import {recipeEnergy} from '../web/core/food.js';
 import {sustainableCooking} from '../web/core/team-cooking.js';
 import {evaluateTeam,recommendTeams} from '../web/core/team.js';
+import {production,skillEffect} from '../web/core/math.js';
 
 const juice='STALWART_VEGETABLE_JUICE';
+test('skill week boosts eligible helpers before daily triggers are estimated and caps the skill effect',()=>{
+  const skill=profile('181',{skillLevel:5}),food=profile('6'),all=profile('491',{skillLevel:2});
+  const event={skillTriggerMultiplier:1.5,skillLevelBonus:3};
+  const settings={teamEventEffects:{Skills:event,All:event}};
+  const before=structuredClone([skill,food,all]);
+  for(const p of [skill,all]){
+    const plain=production(catalog,p),active=production(catalog,p,settings);
+    close(assert,active.rates.skill,Math.min(1,plain.rates.skill*1.5));
+    assert.ok(active.triggers>plain.triggers);
+    assert.deepEqual(active.effect,skillEffect(catalog,{...p,skillLevel:p.skillLevel+3}));
+  }
+  const boosted=production(catalog,skill,settings);
+  const table=catalog.data.mainSkills[catalog.pokemon.get(skill.speciesId).mainSkill].values;
+  assert.equal(boosted.effect.amount,table.at(-1));
+  assert.deepEqual(production(catalog,food,settings),production(catalog,food));
+  assert.deepEqual([skill,food,all],before);
+});
+
+test('team comparison and recommended candidates both use skill week settings',()=>{
+  const profiles=['181','26','6','9','3','282'].map(id=>profile(id));
+  const currentTeam=profiles.slice(0,5).map(p=>p.id),args={profiles,currentTeam,type:'curry',settings:{basePot:51}};
+  const regular=recommendTeams(catalog,args);
+  const bonus={skillTriggerMultiplier:1.5,skillLevelBonus:3};
+  const settings={...args.settings,teamEventEffects:{Skills:bonus,All:bonus}};
+  const activity=recommendTeams(catalog,{...args,settings});
+  assert.ok(activity.baseline.skillEnergy>regular.baseline.skillEnergy);
+  for(const team of activity.teams){
+    const expected=evaluateTeam(catalog,team.ids.map(id=>profiles.find(p=>p.id===id)),settings,'curry');
+    close(assert,team.score,expected.score);
+    close(assert,team.delta,expected.score-activity.baseline.score);
+  }
+});
+
 const smallCatalog=()=>new Catalog({...catalog.data,recipes:[
   {id:'APPLE',name:'Apple',type:'curry',quantity:1,bonus:0,ingredients:[{id:'apple',quantity:1}]},
   {id:'APPLE_MILK',name:'Apple milk',type:'curry',quantity:3,bonus:300,ingredients:[{id:'apple',quantity:2},{id:'milk',quantity:1}]}
@@ -95,4 +129,20 @@ test('owned-box recommendations and baseline stay independent of a full or empty
     assert.deepEqual(after,before);
     for(const team of after.teams)checkBudget(catalog,team.cooking.plan,team.ingredients,args.settings);
   }
+});
+test('a target exceeding the ordinary pot does not skew the team shortlist',()=>{
+  const profiles=Array.from({length:12},(_,i)=>profile(['9','6','3','26','282','113'][i%6],{id:'owned-'+i}));
+  const targetId='TEATIME_CORN_SCONES',recipe=catalog.recipes.get(targetId);
+  const args={profiles,currentTeam:profiles.slice(0,5).map(p=>p.id),settings:{basePot:15,skillBonus:200,sunday:true},type:'dessert'};
+  const normal=recommendTeams(catalog,args),requested=recommendTeams(catalog,{...args,targetId});
+  assert.deepEqual(requested.blockedTarget,{name:recipe.name,required:recipe.quantity,capacity:15});
+  assert.deepEqual(requested.teams,normal.teams);
+});
+test('daily servings exclude a recipe whose exact main ingredients make another dish',()=>{
+  const selected='HEARTY_CHEESEBURGER_CURRY',winner='BEANBURGER_CURRY';
+  const settings={basePot:30,recipeLevels:{[winner]:70}};
+  const plan=sustainableCooking(catalog,{milk:24,sausage:24},settings,'curry',selected);
+  assert.equal(plan.targetMeals,0);
+  assert.ok(plan.meals.some(meal=>meal.id===winner));
+  assert.ok(plan.meals.every(meal=>meal.id!==selected));
 });

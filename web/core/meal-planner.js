@@ -7,7 +7,7 @@ export function mealWindow(now=new Date()) {
   const start=new Date(at);if(hour<4)start.setDate(start.getDate()-1);
   start.setHours([4,12,18][index],0,0,0);
   const end=new Date(start);if(index===2)end.setDate(end.getDate()+1);end.setHours([12,18,4][index],0,0,0);
-  return {index,label:['早餐','午餐','晚餐'][index],key:start.toISOString(),start,end};
+  return {index,label:['早餐','午餐','晚餐'][index],key:start.toISOString(),start,end,sunday:start.getDay()===0};
 }
 export function validMealHours(hours) {
   return Array.isArray(hours)&&hours.length===3&&hours.every(Number.isInteger)&&hours[0]>=4&&hours[0]<12&&hours[1]>=12&&hours[1]<18&&(hours[2]>=18&&hours[2]<24||hours[2]>=0&&hours[2]<4);
@@ -32,7 +32,7 @@ export function mealSchedule(now=new Date(),firstHours=0,hours=[8,12,18],complet
   if(mealWindow(first).key===completedMeal)first=nextMealTime(mealWindow(first),hours);
   const dates=[first];while(dates.length<3)dates.push(nextMealTime(mealWindow(dates.at(-1)),hours));
   const week=d=>{const w=new Date(d);w.setHours(w.getHours()-4);w.setDate(w.getDate()-((w.getDay()+6)%7));return w.toLocaleDateString('sv-SE');};
-  return dates.map(at=>{const slot=mealWindow(at),day=new Date(slot.start);day.setHours(day.getHours()-4);return {hours:(at-start)/3600000,at:at.toISOString(),slot:slot.key,label:slot.label,sunday:day.getDay()===0,weekChanged:week(at)!==week(start)};});
+  return dates.map(at=>{const slot=mealWindow(at);return {hours:(at-start)/3600000,at:at.toISOString(),slot:slot.key,label:slot.label,sunday:slot.sunday,weekChanged:week(at)!==week(start)};});
 }
 const subtract=(plans,id)=>plans.flatMap(p=>p.id===id?(p.servings>1?[{...p,servings:p.servings-1}]:[]):[{...p}]);
 function add(stock,gain){for(const [id,n]of Object.entries(gain))stock[id]=(stock[id]||0)+n;return stock;}
