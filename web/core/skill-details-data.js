@@ -246,6 +246,12 @@ export const MAIN_SKILL_DETAILS={
     "maxLevel": 7,
     "icon": "img/mainskill/cookingadvance.png"
   },
+  "Skillful Help S": {
+    "description": "帮手宝可梦中的某1只会立刻完成帮忙。幸运的话，该宝可梦将会获得主技能可发动加成。",
+    "detail": "包括自己在内随机选择目标。不受EX 模式和活动加成引起的树果·食材数量变化的影响。",
+    "maxLevel": 7,
+    "icon": "img/mainskill/helps.png"
+  },
   "unknown": {
     "description": "",
     "detail": "",

@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-const nitoyon='https://raw.githubusercontent.com/nitoyon/pokesleep-tool/660dcbdcfe848bde02cd6ee1f7f162cc264401f3/';
+const nitoyon='https://raw.githubusercontent.com/nitoyon/pokesleep-tool/90e612cd33a7230dba2faedb2434555395bb2951/';
 const neroli='https://raw.githubusercontent.com/nerolis-lab/nerolis-lab/fe88bbbe96a35c8b97d200704e0a68f3f88ed76a/';
 const sources={};
 for(const name of ['Berry','MainSkill','Nature'])sources[name+'.ts']=nitoyon+'src/util/'+name+'.ts';

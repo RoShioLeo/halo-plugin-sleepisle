@@ -21,6 +21,7 @@ const singleEffect={
   'Energizing Cheer S':n=>'随机让队伍的 1 只宝可梦回复 '+n+' 点活力。',
   'Energy for Everyone S':n=>'让队伍全体各回复 '+n+' 点活力。',
   'Extra Helpful S':n=>'让随机 1 只队员立刻完成 '+n+' 次帮忙。',
+  'Skillful Help S':n=>'让随机 1 只帮手立刻帮忙 '+n+' 次，并有机会使该帮手额外发动 1 次主技能。',
   'Cooking Power-Up S':n=>'下次料理的锅容量增加 '+n+' 个。',
   'Tasty Chance S':n=>'料理漂亮成功的概率提高 '+n+' 个百分点。'
 };

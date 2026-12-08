@@ -86,6 +86,7 @@ export const EVOLUTION_CANDY_ART={
   "557":["557","candy-dwebble"],
   "56":["56","candy-mankey"],
   "58":["58","candy-growlithe"],
+  "58-hisui":["58","candy-growlithe"],
   "590":["590","candy-foongus"],
   "627":["627","candy-rufflet"],
   "69":["69","candy-bellsprout"],

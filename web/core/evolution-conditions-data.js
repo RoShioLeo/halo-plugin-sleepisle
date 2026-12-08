@@ -685,6 +685,15 @@ export const EVOLUTION_CONDITIONS={
     "candy": 40,
     "source": "https://www.serebii.net/pokemonsleep/pokemon/mankey.shtml"
   },
+  "58-hisui>59-hisui": {
+    "from": "58-hisui",
+    "to": "59-hisui",
+    "candy": 80,
+    "items": [
+      "Fire Stone"
+    ],
+    "source": "https://www.serebii.net/pokemonsleep/pokemon/hisuiangrowlithe.shtml"
+  },
   "58>59": {
     "from": "58",
     "to": "59",

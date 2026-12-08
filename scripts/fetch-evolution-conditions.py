@@ -63,7 +63,7 @@ class Tree(HTMLParser):
 
 
 def canonical(name):
-    name = name.lower().replace('alolan', 'alola').replace('paldean', 'paldea').replace('jumbo', 'super')
+    name = name.lower().replace('alolan', 'alola').replace('paldean', 'paldea').replace('hisuian', 'hisui').replace('jumbo', 'super')
     return ' '.join(sorted(x for x in re.findall(r'[a-z0-9]+', name)
                            if x not in ('form', 'forme', 'variety', 'size', 'average', 'medium')))
 

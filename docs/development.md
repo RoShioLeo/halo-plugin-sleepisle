@@ -54,7 +54,7 @@ node design/generate.mjs --check
 
 重新获取数据使用 `scripts/fetch-data.mjs`，生成目录使用 `scripts/build-catalog.mjs`；料理显示名称、顺序、岛屿及额外素材使用 `scripts/build-game-details.mjs`。原始参数与显示适配分开维护，保留来源提交、许可和校验值。四处已登记的参数差异继续按产品规划后置。
 
-`scripts/build-skill-details.mjs` 从同一组固定输入生成 42 项主技能说明、图标映射与等级上限，生成前核对原始文件哈希。结果为 `web/core/skill-details-data.js`，来源见 `docs/skill-details-source.json`；`web/core/pokemon-details.js` 将当前填写等级转成展示效果。它不修改计算图鉴，不把蓄力期望或依赖队伍的数值写成固定收益，缺少等级时保留通用说明。
+`scripts/build-skill-details.mjs` 从同一组固定输入生成主技能说明、图标映射与等级上限，生成前核对原始文件哈希。结果为 `web/core/skill-details-data.js`，来源见 `docs/skill-details-source.json`。`web/core/pokemon-details.js` 根据填写的等级展示技能效果，缺少等级时显示通用说明。
 
 `scripts/build-evolution-data.mjs` 复用已固定的 `pokemon.json` 和 `Nature.ts`，生成 `web/core/evolution-data.js`；`web/core/evolution.js` 只建立比较副本，保留原个体与档案。谱系、形态、技能等级和携带量的规则及边界见[进化对比](evolution.md)。新增核心模块仍使用既有 `core/*.js` 静态路由。
 

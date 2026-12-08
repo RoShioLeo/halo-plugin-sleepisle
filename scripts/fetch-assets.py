@@ -6,8 +6,15 @@ import hashlib, json, time
 root = Path(__file__).resolve().parents[1]
 commit = "fe88bbbe96a35c8b97d200704e0a68f3f88ed76a"
 paths = json.loads((root / "scripts/image-paths.json").read_text(encoding="utf-8"))
+sleep_dex = "https://www.serebii.net/pokemonsleep/pokemon/"
+sprite_sources = {
+    "pokemon/growlithe-hisui.png": sleep_dex + "58-hisuiangrowlithe.png",
+    "pokemon/growlithe-hisui_shiny.png": sleep_dex + "shiny/58-hisuiangrowlithe.png",
+    "pokemon/arcanine-hisui.png": sleep_dex + "59-hisuianarcanine.png",
+    "pokemon/arcanine-hisui_shiny.png": sleep_dex + "shiny/59-hisuianarcanine.png",
+}
 def fetch(relative):
-    url = "https://raw.githubusercontent.com/nerolis-lab/nerolis-lab/" + commit + "/frontend/public/images/" + relative
+    url = sprite_sources.get(relative, "https://raw.githubusercontent.com/nerolis-lab/nerolis-lab/" + commit + "/frontend/public/images/" + relative)
     target = root / "web/img" / relative
     target.parent.mkdir(parents=True, exist_ok=True)
     if target.exists():

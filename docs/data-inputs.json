@@ -7,7 +7,7 @@
   {
     "file": "MainSkill.ts",
     "normalization": "LF; one final newline",
-    "sha256": "bc5e48907c44f368caedb4a03781d06a05bf01e779e2be8f560729e3e36ef17f"
+    "sha256": "0b176085539cb802e13aa78ed651216d4463843d980d7da6d7799000780578f3"
   },
   {
     "file": "Nature.ts",
@@ -32,7 +32,7 @@
   {
     "file": "pokemon.json",
     "normalization": "LF; one final newline",
-    "sha256": "c0b7fba9e707f0d5914f3231ff3594920db256807ae4d38ea0e0bccdc42cd17e"
+    "sha256": "6d9c9c9c1cd9d4f957057332858777755c6d0330f82af67122c84d8c2ab9f9ab"
   },
   {
     "file": "recipe-utils.ts",
@@ -57,7 +57,7 @@
   {
     "file": "tw-skills.json",
     "normalization": "LF; one final newline",
-    "sha256": "47489ffad0134844b4021816dd0c38ef5af3262cc77e3cffce80747f578368d9"
+    "sha256": "a5aa313e9cd3d9110784f89194025895be506c7c8f4a6ce8cdf1096117108c55"
   },
   {
     "file": "zh-data.json",
@@ -72,6 +72,6 @@
   {
     "file": "zh-skills.json",
     "normalization": "LF; one final newline",
-    "sha256": "f65ce051865cd69bc5bd5443209c0dcfc0d9641040257b61bda1e4d8040d80a9"
+    "sha256": "d5a958ada20b912680baaba0982040918e7f200cbcd340ed8c4c5cacc54412c7"
   }
 ]

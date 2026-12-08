@@ -35,6 +35,11 @@ const berryDefs = {
  dark:['wiki','异奇果',31],steel:['belue','靛莓果',33],fairy:['pecha','桃桃果',26]
 };
 const berries = Object.entries(berryDefs).map(([type,[id,name,base]])=>({id,type,name,base,image:'img/berries/'+id+'.png'}));
+const updated='2026-12-08';
+const pokemonAliases={
+ 'Growlithe (Hisui)':['卡蒂狗（洗翠的样子）','卡蒂狗（洗翠的樣子）','洗翠卡蒂狗','Hisuian Growlithe','Growlithe (Hisuian Form)'],
+ 'Arcanine (Hisui)':['风速狗（洗翠的样子）','風速狗（洗翠的樣子）','洗翠风速狗','洗翠風速狗','Hisuian Arcanine','Arcanine (Hisuian Form)']
+};
 const pokemon = JSON.parse(read('pokemon.json')).map(p=>{
   const options = [0,1,2].map(slot=>{
     const possible = p.mythIng || [p.ing1,p.ing2,p.ing3].filter(Boolean);
@@ -42,11 +47,11 @@ const pokemon = JSON.parse(read('pokemon.json')).map(p=>{
   });
   const image = imageMap.get(normalize(p.name)) || '';
   return {id:String(p.id)+(p.form?'-'+normalize(p.form):''),dex:p.id,key:p.name,name:names[p.name]||p.name,
-    aliases:[p.name,twNames[p.name]].filter(Boolean),form:p.form||'',specialty:p.specialty,
+    aliases:[p.name,twNames[p.name],...(pokemonAliases[p.name]||[])].filter(Boolean),form:p.form||'',specialty:p.specialty,
     type:p.type,berry:berryDefs[p.type][0],mainSkill:p.skill,frequency:p.frequency,
     ingredientRate:p.ingRate/100,skillRate:p.skillRate/100,carry:p.carryLimit,
     evolutionCount:Math.max(0,p.evolutionCount),evolutionLeft:p.evolutionLeft,arrival:p.arrival,
-    available:p.arrival<='2026-11-28'&&p.frequency>0&&p.skill!=='unknown',
+    available:p.arrival<=updated&&p.frequency>0&&p.skill!=='unknown',
     ingredientOptions:options,image,shinyImage:imageMap.get(normalize(p.name)+'shiny')||''};
 });
 const modifiers = ['speed','energy','exp','ingredient','skill'];
@@ -108,8 +113,8 @@ for (const type of ['curry','salad','dessert']) {
 const recipeLevels={};
 for (const m of read('recipe-utils.ts').split('export const recipeLevelBonus:')[1].split('};')[0].matchAll(/(\d+): ([\d.]+)/g))recipeLevels[m[1]]=Number(m[2]);
 const inputs=fs.readdirSync('.research').filter(x=>/\.(ts|json)$/.test(x)).sort().map(file=>({file,normalization:'LF; one final newline',sha256:crypto.createHash('sha256').update(read(file)).digest('hex')}));
-const catalog={version:'20261128.1',formulaVersion:'efficiency-1',updated:'2026-11-28',
- sources:[{repository:'nitoyon/pokesleep-tool',commit:'660dcbdcfe848bde02cd6ee1f7f162cc264401f3',license:'MIT'},
+const catalog={version:updated.replaceAll('-','')+'.1',formulaVersion:'efficiency-1',updated,
+ sources:[{repository:'nitoyon/pokesleep-tool',commit:'90e612cd33a7230dba2faedb2434555395bb2951',license:'MIT'},
  {repository:'nerolis-lab/nerolis-lab',commit:'fe88bbbe96a35c8b97d200704e0a68f3f88ed76a',license:'Apache-2.0'}],
  deferredDiscrepancies:['Mankey carry','Combusken frequency','Weavile ingredient rate','Togedemaru skill rate'],
  ingredients,berries,pokemon,natures,subskills,mainSkills,recipes,recipeLevels};

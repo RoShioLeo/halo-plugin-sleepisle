@@ -6,6 +6,7 @@ import { grade,frequency,effects,production,skillEffect,berryEnergy,carryCapacit
 import { planMeal,bestMeal,potCapacity,reserveInventory,recipeEnergy } from '../web/core/food.js';
 import { recommendTeams,evaluateTeam } from '../web/core/team.js';
 import { mainSkillDetails,berryDetails } from '../web/core/pokemon-details.js';
+import { normalizePokemon } from '../web/core/recognition.js';
 
 test('pinned catalog contains valid species slots, recipe totals and source provenance',()=>{
   assert.equal(catalog.pokemon.size,258);assert.equal(catalog.ingredients.size,20);assert.equal(catalog.recipes.size,81);
@@ -15,6 +16,25 @@ test('pinned catalog contains valid species slots, recipe totals and source prov
     assert.equal(r.ingredients.reduce((a,x)=>a+x.quantity,0),r.quantity);
     assert.equal(recipeEnergy(catalog,r,1),r.baseEnergy);
     assert.ok(r.image&&fs.existsSync(new URL('../web/'+r.image,import.meta.url)),r.id+' image missing');
+  }
+});
+test('Hisuian Growlithe and Arcanine resolve from game names and provide production data',()=>{
+  for(const [id,name,localized,interval] of [
+    ['58-hisui','卡蒂狗','卡蒂狗（洗翠的樣子）',4400],
+    ['59-hisui','风速狗','風速狗（洗翠的樣子）',2600]
+  ]){
+    const species=catalog.pokemon.get(id);
+    assert.equal(species.available,true);
+    assert.equal(species.frequency,interval);
+    assert.equal(catalog.single('pokemon',name)?.id,id.split('-')[0]);
+    assert.equal(normalizePokemon(catalog,{speciesName:localized}).profile.speciesId,id);
+    for(const asset of [species.image,species.shinyImage])assert.ok(asset&&fs.existsSync(new URL('../web/'+asset,import.meta.url)));
+    const p=profile(id,{ingredients:['herb','mushroom','ginger'],level:60,skillLevel:7});
+    assert.equal(production(catalog,p).available,true);
+    const skill=mainSkillDetails(catalog,p);
+    assert.equal(skill.name,'帮手照应S');
+    assert.match(skill.description,/帮忙 7 次/);
+    assert.match(skill.description,/额外发动 1 次主技能/);
   }
 });
 test('full Blastoise screenshot: interval, locked slots and skill level are independent',()=>{

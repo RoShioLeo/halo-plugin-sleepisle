@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-01T16:04:33.963784+00:00",
-  "retrievedAt": "2026-12-01T15:41:11.490390+00:00",
+  "generatedAt": "2026-12-08T05:12:27.950848+00:00",
+  "retrievedAt": "2026-12-08T05:08:19.920587+00:00",
   "publisher": "Serebii.net community Sleep dex",
-  "rules": 133,
+  "rules": 134,
   "sources": [
     {
       "url": "https://www.serebii.net/pokemonsleep/pokemon/alolanvulpix.shtml",
@@ -285,6 +285,12 @@
       "sha256": "7b8f08d024b0b1d143ddadff15d01ca2fc3c25bbe184678a434e938934eb7f2b",
       "fetchedAt": "2026-12-01T15:38:41.122381+00:00",
       "rows": 2
+    },
+    {
+      "url": "https://www.serebii.net/pokemonsleep/pokemon/hisuiangrowlithe.shtml",
+      "sha256": "14f302e86bd0c17d52411389e104342b253c0f0dfe682a7c5bd210570abe7b85",
+      "fetchedAt": "2026-12-08T05:08:19.920587+00:00",
+      "rows": 1
     },
     {
       "url": "https://www.serebii.net/pokemonsleep/pokemon/houndour.shtml",
