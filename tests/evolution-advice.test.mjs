@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {catalog,profile,MemoryStorage} from './helpers.mjs';
+import {catalog,example,profile,MemoryStorage} from './helpers.mjs';
 import {Store} from '../web/core/storage.js';
 import {EVOLUTION_TARGETS} from '../web/core/evolution-data.js';
 import {EVOLUTION_CONDITIONS} from '../web/core/evolution-conditions-data.js';
@@ -19,13 +19,19 @@ const evolutionView=createEvolutionView({
   materials:(_catalog,_id,{candy,items},label)=>candy||Object.keys(items).length?'<p data-candy="'+candy+'">'+label+'</p>':'',
   specialtyTag:species=>'<span>'+species.specialty+'</span>'
 });
+function renderBox(profiles,currentTeam=[],filters={}){
+  const state={profiles,currentTeam,settings:{threshold:80}};
+  const boxFilters={specialties:[],berries:[],ingredients:[],shiny:false,minScore:null,...filters};
+  const empty=()=>'';
+  return createGameViews({
+    read:()=>({catalog,state,boxFilters,boxSearch:''}),e:String,image:empty,monImage:empty,
+    fmt:(n,decimals)=>n.toLocaleString('zh-CN',{maximumFractionDigits:decimals}),help:empty,input:empty,number:empty,button:empty
+  }).box();
+}
+const displayedPartners=box=>[...box.matchAll(/data-action="edit-profile" data-id="([^"]+)"/g)].map(([,id])=>id);
 
 test('the box renders saved partners with berry output on their original cards',()=>{
-  const p=profile('93'),state={profiles:[p],currentTeam:[p.id],settings:{threshold:80}};
-  const empty=()=>'';
-  const box=createGameViews({
-    read:()=>({catalog,state}),e:String,image:empty,monImage:empty,fmt:String,help:empty,number:empty,button:empty
-  }).box();
+  const p=profile('93'),box=renderBox([p],[p.id]);
   assert.match(box,/class="partner-card-berry"/);
   assert.match(box,/data-action="edit-profile" data-id="p-93"/);
   assert.doesNotMatch(box,/training-card|training-badge/);
@@ -33,13 +39,29 @@ test('the box renders saved partners with berry output on their original cards',
 
 test('a fully specified all-specialty partner does not show a missing-data score badge',()=>{
   const species=[...catalog.pokemon.values()].find(s=>s.available&&s.specialty==='All');
-  const p=profile(species.id),state={profiles:[p],currentTeam:[],settings:{threshold:80}};
-  const empty=()=>'';
-  const box=createGameViews({
-    read:()=>({catalog,state}),e:String,image:empty,monImage:empty,fmt:String,help:empty,number:empty,button:empty
-  }).box();
+  const box=renderBox([profile(species.id)]);
   assert.match(box,/data-specialty="All"/);
   assert.doesNotMatch(box,/card-grade/);
+});
+
+test('box cards start with the current team in slot order and keep the stored bench order',()=>{
+  const profiles=[profile('9'),profile('93'),profile('25'),profile('6')];
+  const box=renderBox(profiles,['p-6','p-93']);
+  assert.deepEqual(displayedPartners(box),['p-6','p-93','p-9','p-25']);
+  assert.equal(box.match(/class="on-team"/g)?.length,2);
+  assert.deepEqual(profiles.map(p=>p.id),['p-9','p-93','p-25','p-6']);
+});
+
+test('box filters combine score, shiny, specialties, berries and individual ingredient slots',()=>{
+  const match={...example,id:'match',level:30,shiny:true},species=catalog.pokemon.get(match.speciesId);
+  const other=profile('25',{shiny:true});
+  const profiles=[{...match,id:'ordinary',shiny:false},{...match,id:'unknown',nature:null},other,match];
+  const filters={specialties:[species.specialty,'Berries'],berries:[species.berry],ingredients:['cacao'],shiny:true,minScore:85.6};
+  assert.deepEqual(displayedPartners(renderBox(profiles,[other.id,match.id],filters)),['match']);
+  assert.deepEqual(displayedPartners(renderBox(profiles,[],{...filters,minScore:85.7})),[]);
+  assert.match(renderBox(profiles,[],{...filters,minScore:100}),/无匹配结果/);
+  const either={specialties:[species.specialty,'Berries'],berries:[species.berry,catalog.pokemon.get(other.speciesId).berry]};
+  assert.deepEqual(displayedPartners(renderBox([match,other],[],either)),['match',other.id]);
 });
 
 test('materials and a recorded ingredient unlock use the same counted tile',()=>{

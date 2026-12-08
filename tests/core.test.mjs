@@ -184,6 +184,19 @@ test('filler avoids recipes that could win but can complete a lower-strength rec
   const recommendations=bestMeal(catalog,{inventory:args.inventory,settings:{actualPot:17}},'curry');
   assert.ok(recommendations.length>0);assert.equal(recommendations[0].strength,Math.max(...recommendations.map(x=>x.strength)));
 });
+test('recipe level bonus uses the integer base strength shown by the game',()=>{
+  const recipe=catalog.recipes.get('FANCY_APPLE_JUICE');
+  assert.equal(recipeEnergy(catalog,recipe,17),1112);
+});
+test('meal strength floors the island multiplier after adding fillers',()=>{
+  const curry=planMeal(catalog,{inventory:{apple:7,milk:1},recipeId:'FANCY_APPLE_CURRY',settings:{areaBonus:60}});
+  assert.equal(curry.mainEnergy,748);
+  assert.equal(curry.extraEnergy,98);
+  assert.equal(curry.strength,1353);
+
+  const mixed=planMeal(catalog,{inventory:{soy:1},recipeId:'mixed-salad',settings:{areaBonus:15}});
+  assert.equal(mixed.strength,115);
+});
 test('the selected main ingredients can already match a higher-level competing dish',()=>{
   const recipeId='HEARTY_CHEESEBURGER_CURRY',competing='BEANBURGER_CURRY',inventory={milk:8,sausage:8};
   const settings={basePot:30,recipeLevels:{[competing]:70}};

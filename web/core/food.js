@@ -48,8 +48,12 @@ export function consumeReservation(plans,id){
 }
 export function recipeEnergy(catalog,recipe,level=1) {
   const n=integer(level,1,70,'菜谱等级');
-  const raw=recipe.ingredients.reduce((a,x)=>a+x.quantity*catalog.ingredients.get(x.id).energy,0);
-  return Math.round(raw*(1+recipe.bonus/100)*catalog.data.recipeLevels[n]);
+  const baseEnergy=recipe.baseEnergy??Math.round(
+    recipe.ingredients.reduce((total,item)=>total+item.quantity*catalog.ingredients.get(item.id).energy,0)
+      *(100+Number(recipe.bonus))/100
+  );
+  const levelPercent=Math.round(catalog.data.recipeLevels[n]*100);
+  return Math.round(baseEnergy*levelPercent/100);
 }
 export function higherStrengthRecipe(catalog,recipe,levels={},level=levels[recipe.id]||1){
   if(recipe.mixed)return null;
@@ -132,7 +136,8 @@ export function planMeal(catalog,{inventory,recipeId,settings={},plans=[],minimu
   const extra=safeFiller(catalog,base,caps,limit,constraints,ingredientMultipliers);
   const used={...base};for(const [id,n]of Object.entries(extra.fill))used[id]=(used[id]||0)+n;
   const remaining={...inventory};for(const [id,n]of Object.entries(used))remaining[id]=(remaining[id]||0)-n;
-  const strength=Math.round((mainEnergy+extra.value)*(1+(Number(settings.areaBonus)||0)/100));
+  const areaBonus=Number(settings.areaBonus)||0;
+  const strength=Math.floor((mainEnergy+extra.value)*(100+areaBonus)/100);
   return {ok:true,recipe,recipeLevel,capacity,reserve,base,extra:extra.fill,extraEnergy:extra.value,mainEnergy,strength,
     used,remaining,usedQuantity:sum(used),emptySlots:capacity.total-sum(used),currentPlanId,
     searchComplete:extra.searchComplete};

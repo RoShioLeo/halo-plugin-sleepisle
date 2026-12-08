@@ -67,6 +67,7 @@ let catalog,store,state,page='judge',draft,evalLevel=30,judged=false,meal=null,r
 let aiStatus={canRecognize:false},recognition=null,recognitionId=null,files=[],imageUrls=[],busy=false;
 let sharedBatchId=null;
 let teamResult=null,teamResultKey=null,teamWorker=null,currentTeamReport=null,teamActivity=null,locked=new Set();
+let boxSearch='',boxFilters={specialties:[],berries:[],ingredients:[],shiny:false,minScore:null};
 const evolutionMaterialChecks=new Map();
 const evolutionMaterialKey=()=>JSON.stringify([draft?.id,draft?.speciesId,draft?.nature,draft?.level,draft?.ingredients,draft?.subskills,draft?.ribbon]);
 const evolutionMaterials=()=>[...(evolutionMaterialChecks.get(evolutionMaterialKey())||[])];
@@ -360,7 +361,11 @@ function refreshTeamActivity(){
 function teamView() {
   return teamWorker?gameViews.teamLoading():gameViews.teamResults(teamResult);
 }
-function renderBox(){$('content').innerHTML=gameViews.box();formDraft.remember();}
+function renderBox(){
+  $('content').innerHTML=gameViews.box();
+  filterGrid($('boxSearch'));
+  formDraft.remember();
+}
 function renderShared(){
   $('weekSummary').innerHTML=weekViews.summary();$('weekPanels').innerHTML=weekViews.dialogs();
   updateWeekReminder();
@@ -503,6 +508,10 @@ async function action(name,target) {
   else if(name==='remove-profile'){
     if(!confirm('从存档盒子移出这只宝可梦？这不会操作游戏。'))return;
     const id=target.dataset.id;await mutate(s=>{s.profiles=s.profiles.filter(x=>x.id!==id);s.currentTeam=s.currentTeam.filter(x=>x!==id);});locked.delete(id);teamResult=null;render();
+  }
+  else if(name==='clear-box-filters'){
+    for(const input of $('boxFilterForm').querySelectorAll('input:checked'))input.checked=false;
+    $('boxMinScore').value='';
   }
   else if(name==='save-threshold'){await mutate(s=>s.settings.threshold=nullable('threshold'));render();status('留用线已保存');}
   else if(name==='save-inventory'){
@@ -881,17 +890,33 @@ document.addEventListener('close',event=>{
   setTimeout(flushArchiveRender,0);
 },true);
 document.addEventListener('cancel',event=>{if(actionPending)event.preventDefault();},true);
+document.addEventListener('submit',event=>{
+  const form=event.target;
+  if(form.id!=='boxFilterForm')return;
+  event.preventDefault();
+  if(actionPending)return;
+  const data=new FormData(form),score=data.get('minScore');
+  boxFilters={specialties:data.getAll('specialty'),berries:data.getAll('berry'),ingredients:data.getAll('ingredient'),
+    shiny:data.has('shiny'),minScore:score===''?null:Number(score)};
+  $('boxFilterDialog').close();
+  renderBox();
+  document.querySelector('[data-dialog="boxFilterDialog"]')?.focus();
+});
+function filterGrid(input){
+  const q=normalizeName(input.value),parent=$(input.dataset.filter);
+  if(!parent)return;
+  const items=[...parent.querySelectorAll('[data-filter-text]')];
+  for(const item of items)item.hidden=Boolean(q&&!normalizeName(item.dataset.filterText).includes(q));
+  const empty=parent.querySelector('[data-filter-empty]');
+  if(empty)empty.hidden=!q||!items.length||items.some(item=>!item.hidden);
+}
 document.addEventListener('input',event=>{
   if(event.target.matches('[data-island-bonus]')){
     clearTimeout(islandAutoTimer);const field=event.target;status('');
     islandAutoTimer=setTimeout(()=>{if(field.isConnected&&!actionPending)field.dispatchEvent(new Event('change',{bubbles:true}));},600);return;
   }
-  const id=event.target.dataset.filter;if(!id)return;
-  const q=normalizeName(event.target.value),parent=$(id);if(!parent)return;
-  const items=[...parent.querySelectorAll('[data-filter-text]')];
-  for(const item of items)item.hidden=Boolean(q&&!normalizeName(item.dataset.filterText).includes(q));
-  const empty=parent.querySelector('[data-filter-empty]');
-  if(empty)empty.hidden=!q||!items.length||items.some(item=>!item.hidden);
+  if(event.target.id==='boxSearch')boxSearch=event.target.value;
+  if(event.target.dataset.filter)filterGrid(event.target);
 });
 
 async function boot() {
@@ -908,7 +933,7 @@ async function boot() {
   state=store.load();draft=catalog.profile({speciesId:'9',level:1,skillLevel:1});
   picturePicker=new PicturePicker(enrichChoices);
   const viewContext={e,image,monImage,select,number,countInput,input,checkbox,button,recipeChoices,capacityForm,fmt,help,planReadiness,evolutionMaterials,
-    read:()=>({catalog,state,draft,locked,foodDraft,recommendedRecipeId,currentTeamReport,teamActivity,teamTarget,teamType,hasTeamResult:Boolean(teamResult?.teams.length)})};
+    read:()=>({catalog,state,draft,locked,foodDraft,recommendedRecipeId,currentTeamReport,teamActivity,teamTarget,teamType,hasTeamResult:Boolean(teamResult?.teams.length),boxSearch,boxFilters})};
   gameViews=createGameViews(viewContext);weekViews=createWeekViews({...viewContext,modal:gameViews.modal});viewContext.weekViews=weekViews;
   eventCalendar=new EventCalendarView($('eventCalendar'),{escape:e,help,onFeed:refreshTeamActivity});eventCalendar.load();
   const calendarAdmin=new CalendarAdmin({escape:e,onSaved:async()=>{if(eventCalendar.loading)await eventCalendar.loading;await eventCalendar.load();}});
