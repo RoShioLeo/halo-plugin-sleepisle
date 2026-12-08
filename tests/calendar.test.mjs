@@ -28,6 +28,9 @@ test('administrator activity corrections send the revision and CSRF without chan
   assert.deepEqual(JSON.parse(calls[1].options.body),patch);assert.equal(calls[1].options.credentials,'same-origin');
   const rejected=new CalendarAdminTransport(async()=>({ok:false,json:async()=>({message:'活动已被修改，请刷新后重新编辑'})}));
   await assert.rejects(()=>rejected.read(),/活动已被修改/);
+  const unavailable=new CalendarAdminTransport(async path=>path==='api/csrf'?{ok:true,json:async()=>({})}:{ok:false,json:async()=>{throw new Error('invalid response');}});
+  await assert.rejects(()=>unavailable.read(),/活动读取失败/);
+  await assert.rejects(()=>unavailable.save('12345678',patch),/活动修正保存失败/);
 });
 
 test('manual announcement sync sends CSRF and follows a pending refresh until new content arrives',async()=>{

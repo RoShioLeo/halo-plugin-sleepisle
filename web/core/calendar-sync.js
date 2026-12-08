@@ -3,9 +3,11 @@ const failure='公告同步失败，请重试';
 export class CalendarAdminTransport {
   constructor(fetchImpl=globalThis.fetch){this.fetch=fetchImpl.bind(globalThis);}
   async request(path,options={}){
-    const response=await this.fetch(path,{credentials:'same-origin',cache:'no-store',...options}),body=await response.json();
-    if(!response.ok)throw new Error(body.message||'活动暂时无法保存，请重试');
-    if(body.schemaVersion!==1||!Number.isSafeInteger(body.revision)||!Array.isArray(body.events))throw new Error('活动资料格式有误，请刷新');
+    const failure=options.method==='PUT'?'活动修正保存失败，请重试':'活动读取失败，请重试';
+    const response=await this.fetch(path,{credentials:'same-origin',cache:'no-store',...options}).catch(()=>{throw new Error(failure);});
+    const body=await response.json().catch(()=>null);
+    if(!response.ok)throw new Error(body?.message||failure);
+    if(body?.schemaVersion!==1||!Number.isSafeInteger(body.revision)||!Array.isArray(body.events))throw new Error('活动资料格式有误，请刷新');
     return body;
   }
   read(){return this.request('api/calendar/manage');}

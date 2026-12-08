@@ -81,6 +81,6 @@ test('backup rejects invalid data before replacement and imported receipts are n
   const plans=structuredClone(s);plans.plans=[{id:'same',recipeId:'FANCY_APPLE_CURRY',servings:1},{id:'same',recipeId:'FANCY_APPLE_CURRY',servings:1}];assert.throws(()=>validateState(catalog,plans),/编号重复/);
 });
 test('storage failure and invalid JSON preserve original bytes without silently resetting data',async()=>{
-  const memory=new MemoryStorage(),store=new Store(catalog,memory);memory.setItem(store.key,'broken json');assert.throws(()=>store.load(),/不会自动重置/);assert.equal(memory.getItem(store.key),'broken json');
+  const memory=new MemoryStorage(),store=new Store(catalog,memory);memory.setItem(store.key,'broken json');assert.throws(()=>store.load(),/本机存档格式异常/);assert.equal(memory.getItem(store.key),'broken json');
   const broken=new Store(catalog,{getItem:()=>null,setItem:()=>{throw new Error('quota');}});await assert.rejects(()=>broken.saveProfile(0,example),/保存失败/);
 });

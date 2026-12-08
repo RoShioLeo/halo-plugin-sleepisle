@@ -31,6 +31,17 @@ test('the box renders saved partners with berry output on their original cards',
   assert.doesNotMatch(box,/training-card|training-badge/);
 });
 
+test('a fully specified all-specialty partner does not show a missing-data score badge',()=>{
+  const species=[...catalog.pokemon.values()].find(s=>s.available&&s.specialty==='All');
+  const p=profile(species.id),state={profiles:[p],currentTeam:[],settings:{threshold:80}};
+  const empty=()=>'';
+  const box=createGameViews({
+    read:()=>({catalog,state}),e:String,image:empty,monImage:empty,fmt:String,help:empty,number:empty,button:empty
+  }).box();
+  assert.match(box,/data-specialty="All"/);
+  assert.doesNotMatch(box,/card-grade/);
+});
+
 test('materials and a recorded ingredient unlock use the same counted tile',()=>{
   const p=profile('93',{level:40,nature:'Quiet',
     subskills:['Ingredient Finder M','Helping Speed S','Dream Shard Bonus','Inventory Up M','Skill Trigger M']});
@@ -191,6 +202,8 @@ test('skill seeds use unlocked slots, exact upgrade tiers and duplicate checks a
   const multiple=skillUpgrades(catalog,{...p,level:50});
   assert.equal(multiple.sub.filter(x=>x.unlocked).length,2);
   assert.equal(skillUpgrades(catalog,{...p,level:null}).sub.some(x=>x.unlocked),false);
+  assert.ok(skillUpgrades(catalog,{...p,subskills:p.subskills.map((id,i)=>i<2?id:null)}).complete);
+  assert.equal(skillUpgrades(catalog,{...p,subskills:[p.subskills[0],null,null,null,null]}).complete,false);
 });
 
 test('a known stronger box member can cover a role without asking the player to invest twice',()=>{

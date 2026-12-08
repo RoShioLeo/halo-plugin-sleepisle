@@ -145,14 +145,19 @@ export function skillUpgrades(catalog,p){
     sub.push({level:UNLOCKS[index],from:catalog.subskills.get(from).name,to:catalog.subskills.get(to).name,
       unlocked:p.level!=null&&p.level>=UNLOCKS[index]});
   }
-  return {main:{level:p.skillLevel,max},sub,complete:p.level!=null&&p.subskills.every(Boolean)};
+  const complete=p.level!=null&&UNLOCKS.every((level,i)=>p.level<level||Boolean(p.subskills[i]));
+  return {main:{level:p.skillLevel,max},sub,complete};
 }
 
 export function trainingAdvice(catalog,p,context=trainingContext(catalog),{confirmedTargets=[]}={}){
   const {settings,peers,currentTeam}=context,role=roleFor(catalog,p,context);
   const upgrades=skillUpgrades(catalog,p),routes=directEvolutions(catalog,p,confirmedTargets);
   const report=production(catalog,p,settings),onTeam=p.id&&currentTeam.includes(p.id);
-  if(!report.available)return {tier:'missing',role,upgrades,routes,action:'补齐资料',note:report.missing.slice(0,3).join('、')};
+  if(!report.available){
+    const available=catalog.pokemon.get(p.speciesId).available;
+    return {tier:'missing',role,upgrades,routes,action:available?'补齐资料':'图鉴参数待补',
+      note:available?report.missing.slice(0,3).join('、'):null};
+  }
 
   const output=contribution(report,role),compareAt=new Map();
   const peer=peers.find(({profile,report:other})=>{

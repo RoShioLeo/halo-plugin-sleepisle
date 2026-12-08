@@ -4,6 +4,10 @@ const chevron='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7
 const lockIcon='<svg class="field-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
 const check='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>';
 const recommended=item=>item.recommended?'<span class="recommended-tag">推荐</span>':'';
+export function emptyState(icon,label,action=''){
+  return '<div class="game-state"><img src="'+escape(icon)+'" width="48" height="48" alt="">'+
+    (label?'<p>'+escape(label)+'</p>':'')+action+'</div>';
+}
 export function ingredientCount(item,quantity,{detail='',reserveDetail=false,showTitle=true}={}){
   const title=showTitle?' title="'+escape(item.name+(detail?' · '+detail:''))+'"':'';
   const graphic=item.image?'<img src="'+escape(item.image)+'" alt="'+escape(item.name)+'" width="28" height="28" loading="lazy" decoding="async">':escape(item.name);
@@ -66,11 +70,13 @@ export class PicturePicker {
     const visible=this.choices.map((item,index)=>({item,index})).filter(({item})=>!q||normalizeName([item.name,item.id,item.key,item.hint,item.search,...(item.aliases||[])].join(' ')).includes(q));
     document.getElementById('pickerCount').textContent=visible.length+' 项';
     const isSkills=/^sub\d$/.test(this.active);this.dialog.classList.toggle('skill-matrix-picker',isSkills);
-    if(isSkills){document.getElementById('pickerGrid').innerHTML=visible.length?skillMatrix(visible,this.selected,this.choices):'<p class="picker-empty">没有找到匹配项，换个名称试试。</p>';return;}
-    document.getElementById('pickerGrid').innerHTML=visible.length?visible.map(({item,index})=>{
+    const grid=document.getElementById('pickerGrid');
+    if(!visible.length){grid.innerHTML=emptyState('img/mainskill/helps.png',this.choices.length?'无匹配结果':'暂无候选');return;}
+    if(isSkills){grid.innerHTML=skillMatrix(visible,this.selected,this.choices);return;}
+    grid.innerHTML=visible.map(({item,index})=>{
       const selected=String(item.id)===String(this.selected),foods=item.foods||[];
       return '<button type="button" class="picker-option '+(item.kind||'')+' '+(item.tone||'')+'" data-pick-index="'+index+'" aria-label="'+escape('选择 '+item.name)+'" aria-pressed="'+selected+'"'+(item.disabled?' disabled':'')+'>'+(selected?'<span class="picked-mark">'+check+'</span>':'')+recommended(item)+art(item)+'<strong>'+escape(item.name)+'</strong>'+metadata(item)+(foods.length?'<span class="picker-foods">'+foods.map(x=>ingredientCount(x,x.quantity)).join('')+'</span>':'')+'</button>';
-    }).join(''):'<p class="picker-empty">没有找到匹配项，换个名称试试。</p>';
+    }).join('');
   }
   choose(index) {
     const item=this.choices[index],spec=this.fields.get(this.active);if(!item||item.disabled||!spec||/^sub\d$/.test(this.active)&&!item.id)return;

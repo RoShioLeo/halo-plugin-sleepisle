@@ -174,7 +174,7 @@ export class Store {
   load() {
     const raw=this.storage.getItem(this.key);
     if(!raw)return initialState();
-    let parsed;try{parsed=JSON.parse(raw);}catch{throw new Error('本机资料无法读取，请先导出原始数据备份，不会自动重置');}
+    let parsed;try{parsed=JSON.parse(raw);}catch{throw new Error('本机存档格式异常');}
     const state=validateState(this.catalog,parsed);
     state.meals=Array.isArray(parsed.meals)?parsed.meals.slice(-20):[];
     return state;

@@ -1,6 +1,7 @@
 import { CalendarAdminTransport } from './core/calendar-sync.js';
-import {externalLinkIcon} from './icons.js';
+import {externalLinkIcon,loadingDots} from './icons.js';
 import { calendarTime,officialArticle } from './core/calendar.js';
+import {emptyState} from './picker.js';
 
 const clonePeriods=periods=>(periods||[]).map(p=>({label:p.label||'活动',startsAt:p.startsAt,endsAt:p.endsAt,timeBasis:p.timeBasis||'local'}));
 const inputTime=value=>String(value||'').replace(/Z$/,'');
@@ -34,21 +35,28 @@ export class CalendarAdmin {
       if(target.id==='resetCalendarEdit')await this.save(true);
     });
   }
-  message(text,error=false){const node=this.dialog.querySelector('[data-admin-status]');if(node){node.textContent=text;node.classList.toggle('error',error);}}
+  message(text,error=false,busy=false){
+    const node=this.dialog.querySelector('[data-admin-status]');
+    node.innerHTML=text?(busy?loadingDots:'')+'<span>'+this.e(text)+'</span>':'';
+    node.classList.toggle('error',error);
+  }
   async open(){
     this.data=null;this.current=null;this.draft=null;this.search='';
-    this.dialog.innerHTML='<header class="dialog-heading"><h2 id="calendarAdminTitle">活动修正</h2><button type="button" class="dialog-close" data-dialog-close aria-label="关闭活动修正">×</button></header><div class="dialog-body"><p role="status" class="notice" data-admin-status>正在读取活动…</p><div data-admin-content></div></div>';
+    this.dialog.innerHTML='<header class="dialog-heading"><h2 id="calendarAdminTitle">活动修正</h2><button type="button" class="dialog-close" data-dialog-close aria-label="关闭活动修正">×</button></header><div class="dialog-body"><div role="status" class="notice" data-admin-status></div><div data-admin-content></div></div>';
+    this.message('正在读取活动',false,true);
     if(!this.dialog.open)this.dialog.showModal();
     try{this.data=await this.transport.read();this.render();this.message('');}
     catch(error){this.message(error.message,true);}
   }
   render(){
-    this.dialog.querySelector('[data-admin-content]').innerHTML='<div class="calendar-admin-layout"><section><label class="field">活动<input id="calendarAdminSearch" type="search" placeholder="搜索活动" value="'+this.e(this.search)+'"></label><div class="calendar-admin-list" data-admin-events></div></section><section class="calendar-admin-editor" data-admin-editor><p class="metadata">选择要修正的活动</p></section></div>';
+    const content=this.dialog.querySelector('[data-admin-content]');
+    if(!this.data.events.length){content.innerHTML=emptyState('img/sunday.svg','暂无活动');return;}
+    content.innerHTML='<div class="calendar-admin-layout"><section><label class="field">活动<input id="calendarAdminSearch" type="search" placeholder="搜索活动" value="'+this.e(this.search)+'"></label><div class="calendar-admin-list" data-admin-events></div></section><section class="calendar-admin-editor" data-admin-editor><p class="metadata">选择要修正的活动</p></section></div>';
     this.renderList();if(this.current)this.renderEditor();
   }
   renderList(){
     const q=(this.search||'').trim().toLowerCase(),rows=this.data.events.filter(row=>(row.original.title+' '+row.effective.title).toLowerCase().includes(q));
-    this.dialog.querySelector('[data-admin-events]').innerHTML=rows.map(row=>'<button type="button" class="calendar-admin-choice'+(this.current?.original.id===row.original.id?' selected':'')+'" data-edit-event="'+this.e(row.original.id)+'"><strong>'+this.e(row.effective.title)+'</strong><small>'+this.e(row.effective.periods?.map(p=>dateText(p.startsAt)+' — '+dateText(p.endsAt)).join(' · ')||'时间待确认')+'</small>'+(row.modified?'<span class="calendar-edited">'+(row.hidden?'已隐藏':'已修正')+'</span>':'')+'</button>').join('')||'<p class="metadata">没有匹配活动</p>';
+    this.dialog.querySelector('[data-admin-events]').innerHTML=rows.map(row=>'<button type="button" class="calendar-admin-choice'+(this.current?.original.id===row.original.id?' selected':'')+'" data-edit-event="'+this.e(row.original.id)+'"><strong>'+this.e(row.effective.title)+'</strong><small>'+this.e(row.effective.periods?.map(p=>dateText(p.startsAt)+' — '+dateText(p.endsAt)).join(' · ')||'时间待确认')+'</small>'+(row.modified?'<span class="calendar-edited">'+(row.hidden?'已隐藏':'已修正')+'</span>':'')+'</button>').join('')||emptyState('img/mainskill/helps.png','无匹配活动');
   }
   select(id){
     this.current=this.data.events.find(row=>row.original.id===id);if(!this.current)return;
@@ -69,7 +77,7 @@ export class CalendarAdmin {
     }
     const body={revision:this.data.revision,sourceHash:row.original.source.contentHash};
     if(reset)body.reset=true;else Object.assign(body,{title:draft.title.trim()===row.original.title?'':draft.title,hidden:draft.hidden,overridePeriods:draft.overridePeriods,periods});
-    this.busy=true;this.dialog.querySelectorAll('[data-admin-content] button,[data-admin-content] input,[data-admin-content] select').forEach(node=>node.disabled=true);this.message('正在保存…');
+    this.busy=true;this.dialog.querySelectorAll('[data-admin-content] button,[data-admin-content] input,[data-admin-content] select').forEach(node=>node.disabled=true);this.message('正在保存',false,true);
     try{this.data=await this.transport.save(id,body);this.select(id);await this.onSaved?.();this.message(reset?'已恢复官方数据':'活动修正已保存');}
     catch(error){this.message(error.message,true);}
     finally{this.busy=false;this.dialog.querySelector('#calendarAdminSearch').disabled=false;this.renderList();this.renderEditor();}

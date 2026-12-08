@@ -1,6 +1,6 @@
 import { normalizeCalendarFeed,calendarWindow,calendarIcon,calendarArticleBlocks,officialArticle,calendarWeekLabel,OFFICIAL_NEWS } from './core/calendar.js';
 import { refreshOfficialCalendar } from './core/calendar-sync.js';
-import {externalLinkIcon,chevronRightIcon} from './icons.js';
+import {externalLinkIcon,chevronRightIcon,loadingDots} from './icons.js';
 
 const ICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 2v6m10-6v6M3 11h18m-13 4h3m2 0h3m-8 3h3"/></svg>';
 const WEEKDAYS=['一','二','三','四','五','六','日'];
@@ -71,12 +71,13 @@ export class EventCalendarView {
       body.lang=detail.language==='zh-Hans'?'zh-Hans':'zh-Hant';body.setAttribute('aria-label','公告正文');
       body.innerHTML=(detail.language==='zh-Hans'?'':'<p class="metadata">暂显示繁体原文。</p>')+this.articleBody(detail);
     }catch{
-      if(this.articleController===controller&&this.dialog.open)body.innerHTML='<p class="metadata">公告暂时无法读取，可打开官方原文。</p>';
+      if(this.articleController===controller&&this.dialog.open)body.innerHTML='<div class="game-state game-state-error"><strong>公告载入失败</strong></div>';
     }finally{clearTimeout(timer);if(this.articleController===controller)body.setAttribute('aria-busy','false');}
   }
   open(key){
     const entry=this.model.entries.find(x=>x.key===key);if(!entry)return;
-    this.dialog.innerHTML='<header class="dialog-heading"><h2 id="calendarDetailTitle">'+this.e(entry.event.title)+'</h2><button type="button" class="dialog-close" data-dialog-close aria-label="关闭活动详情">×</button></header><div class="dialog-body"><article class="calendar-original" data-calendar-original aria-label="公告正文" aria-busy="true"><p class="metadata">正在读取公告…</p></article><a class="calendar-source-link" href="'+this.e(entry.event.source.url)+'" target="_blank" rel="noopener noreferrer">查看官方原文 '+externalLinkIcon+'</a></div>';if(!this.dialog.open)this.dialog.showModal();this.dialog.scrollTop=0;this.loadArticle(entry.event);
+    const loading='<div class="game-state" role="status"><span class="calendar-emblem" aria-hidden="true">'+ICON+'</span><p>正在读取公告</p>'+loadingDots+'</div>';
+    this.dialog.innerHTML='<header class="dialog-heading"><h2 id="calendarDetailTitle">'+this.e(entry.event.title)+'</h2><button type="button" class="dialog-close" data-dialog-close aria-label="关闭活动详情">×</button></header><div class="dialog-body"><article class="calendar-original" data-calendar-original aria-label="公告正文" aria-busy="true">'+loading+'</article><a class="calendar-source-link" href="'+this.e(entry.event.source.url)+'" target="_blank" rel="noopener noreferrer">查看官方原文 '+externalLinkIcon+'</a></div>';if(!this.dialog.open)this.dialog.showModal();this.dialog.scrollTop=0;this.loadArticle(entry.event);
   }
   openWeek(index){
     const week=this.model.weeks[index];if(!week)return;const events=[...new Map([...week.segments,...week.overflow].map(s=>[s.event.id,s.event])).values()];
