@@ -60,7 +60,7 @@ final class CalendarTeamRules {
         var periods = CalendarSource.JSON.createArrayNode();
         for (var period : article.path("periods")) {
             String label = period.path("label").asText();
-            if (period.path("id").asText().matches("p\\d+") && (label.equals("舉辦期間") || label.equals("活動期間")))
+            if (period.path("id").asText().matches("p\\d+") && CalendarSource.isScheduleLabel(label))
                 periods.add(period.deepCopy());
         }
         if (periods.isEmpty()) return null;

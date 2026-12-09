@@ -181,8 +181,20 @@ public class CalendarService {
         catch(RuntimeException ignored){return true;}
     }
     private synchronized void replaceIfCurrent(ObjectNode article){
-        var next=snapshot.deepCopy();var rows=next.withArray("articles");
-        for(int i=0;i<rows.size();i++)if(rows.get(i).path("id").equals(article.path("id"))&&rows.get(i).path("source").path("contentHash").equals(article.path("source").path("contentHash"))){rows.set(i,GlyphLensClient.ready(rows.get(i))?GlyphLensClient.retain(article,(ObjectNode)rows.get(i)):article);next.put("updatedAt",Instant.now().toString());snapshot=next;return;}
+        var next = snapshot.deepCopy();
+        var rows = next.withArray("articles");
+        var organizedSource = article.path("source");
+        for (int i = 0; i < rows.size(); i++) {
+            if (!(rows.get(i) instanceof ObjectNode current)) continue;
+            var currentSource = current.path("source");
+            if (!current.path("id").equals(article.path("id"))
+                || !currentSource.path("contentHash").equals(organizedSource.path("contentHash"))
+                || !currentSource.path("adapterVersion").equals(organizedSource.path("adapterVersion"))) continue;
+            rows.set(i, GlyphLensClient.ready(current) ? GlyphLensClient.retain(article, current) : article);
+            next.put("updatedAt", Instant.now().toString());
+            snapshot = next;
+            return;
+        }
     }
     private ObjectNode view(boolean enabled,String status){
         var result=CalendarSource.JSON.createObjectNode();result.put("schemaVersion",1);result.put("enabled",enabled);result.put("status",status);

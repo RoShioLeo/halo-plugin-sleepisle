@@ -56,6 +56,29 @@ class CalendarServiceTest {
         var second=new CalendarService(db.client,settings,source,new VisionClient(),CalendarServiceTest.glyphLens()).read().block(Duration.ofSeconds(3));
         assertEquals("stale",second.path("status").asText());assertEquals(1,second.path("events").size());
     }
+    @Test void updatedAdapterReplacesOldPeriodsEvenWhenTheOfficialContentIsUnchanged(){
+        var db = new AccountArchivesTest();
+        var source = new Source();
+        var settings = settings(true);
+        var fresh = new CalendarSourceTest().article();
+        var old = fresh.deepCopy();
+        old.withObject("source").put("adapterVersion", "official-html-3");
+        old.withArray("periods").addObject().put("id", "p1").put("label", "發放期間")
+            .put("startsAt", "2026-11-25T12:00").put("endsAt", "2026-12-12T13:00").put("timeBasis", "local");
+        source.value = Mono.just(new CalendarSource.Batch(List.of(old), false));
+        var initial = new CalendarService(db.client, settings, source, new VisionClient(), glyphLens());
+        assertEquals(2, initial.read().block(Duration.ofSeconds(3)).path("events").get(0).path("periods").size());
+
+        source.value = Mono.just(new CalendarSource.Batch(List.of(fresh), false));
+        var updated = new CalendarService(db.client, settings, source, new VisionClient(), glyphLens());
+        var event = updated.read().block(Duration.ofSeconds(3)).path("events").get(0);
+        assertEquals(fresh.path("source").path("contentHash"), event.path("source").path("contentHash"));
+        assertEquals(fresh.path("periods"), event.path("periods"));
+        assertEquals("zh-Hans", updated.article(fresh.path("id").asText()).block(Duration.ofSeconds(3)).path("language").asText());
+
+        ReflectionTestUtils.invokeMethod(updated, "replaceIfCurrent", old);
+        assertEquals(fresh.path("periods"), updated.read().block(Duration.ofSeconds(3)).path("events").get(0).path("periods"));
+    }
     @Test void concurrentVisitorsShareOneRefreshAndTheSamePublishedCache(){
         var db=new AccountArchivesTest();var source=new Source();var sink=Sinks.<CalendarSource.Batch>one();source.value=sink.asMono();
         var service=new CalendarService(db.client,settings(true),source,new VisionClient(),CalendarServiceTest.glyphLens());

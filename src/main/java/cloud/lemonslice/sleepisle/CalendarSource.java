@@ -14,7 +14,9 @@ import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
@@ -31,6 +33,9 @@ public class CalendarSource {
     private static final Pattern LINK=Pattern.compile("href=[\"']((?:https://www\\.pokemonsleep\\.net)?/zh/news/[0-9]{8,80}/)[\"']");
     private static final Pattern TIME=Pattern.compile("(?is)<time\\b([^>]*)>(.*?)</time>");
     private static final Pattern ATTR=Pattern.compile("([a-zA-Z0-9_-]+)\\s*=\\s*[\"']([^\"']*)[\"']");
+    private static final Pattern SECTION_HEADING = Pattern.compile(
+        "(?is)<h[1-6]\\b[^>]*>(.*?)</h[1-6]\\s*>|[【〖]([^【〖】〗]{1,1000})[】〗]");
+    private static final Set<String> SCHEDULE_LABELS = Set.of("舉辦期間", "活動期間", "企畫期間", "企劃期間", "舉行期間");
     private final WebClient web=WebClient.builder().codecs(c->c.defaultCodecs().maxInMemorySize(1024*1024))
         .defaultHeader("User-Agent","SleepIsle-Lab/0.1 (+https://github.com/RoShioLeo/halo-plugin-sleepisle)").build();
     public record Batch(List<ObjectNode> articles,boolean partial) {}
@@ -92,7 +97,7 @@ public class CalendarSource {
         var category=Pattern.compile("/zh/news/category/([a-z]+)/").matcher(classContent(html,"header","header_4"));
         article.put("category",category.find()?category.group(1):"unknown");
         article.put("summary","活动详情以官方公告为准。");article.put("extraction","official");
-        var source=article.putObject("source");source.put("url",url);source.put("language","zh-Hant");source.put("adapterVersion","official-html-3");source.put("contentHash",hash(title+body));source.put("checkedAt",Instant.now().toString());
+        var source=article.putObject("source");source.put("url",url);source.put("language","zh-Hant");source.put("adapterVersion","official-html-4");source.put("contentHash",hash(title+body));source.put("checkedAt",Instant.now().toString());
         var published=TIME.matcher(classContent(html,"p","header_4__date"));
         if(published.find())try{source.put("publishedAt",Instant.ofEpochSecond(Long.parseLong(attr(published.group(1),"data-time"))).toString());}catch(RuntimeException ignored){}
         String original=text(body);
@@ -110,19 +115,46 @@ public class CalendarSource {
                 time.put("basis",local?"local":"utc");time.put("rawText",text(match.group(2)));positions.add(new int[]{match.start(),match.end()});
             }catch(RuntimeException ignored){/* Unknown metadata stays outside confirmed periods. */}
         }
-        var periods=article.putArray("periods");var seen=new LinkedHashSet<String>();
-        for(int i=0;i+1<times.size();i++){
-            String gap=text(body.substring(positions.get(i)[1],positions.get(i+1)[0])).trim();
-            if(!gap.matches("[～~至到—–－-]"))continue;
-            var start=times.get(i);var finish=times.get(i+1);if(!validRange(start,finish))continue;
-            String key=start.path("at").asText()+finish.path("at").asText()+start.path("basis").asText();if(!seen.add(key))continue;
-            String prefix=text(body.substring(Math.max(0,positions.get(i)[0]-600),positions.get(i)[0]));
-            var headings=Pattern.compile("[【〖]([^】〗]{1,35})[】〗]").matcher(prefix);String label="活动";while(headings.find())label=headings.group(1);
-            addPeriod(periods.addObject(),"p"+periods.size(),label,start,finish);
-        }
-        if(periods.isEmpty())article.withArray("reviewIssues").add("活动期间尚未确认");
+        addOfficialPeriods(article, body, positions);
+        if(article.path("periods").isEmpty())article.withArray("reviewIssues").add("活动期间尚未确认");
         return article;
     }
+    private static void addOfficialPeriods(ObjectNode article, String body, List<int[]> positions) {
+        var headings = SECTION_HEADING.matcher(body).results().toList();
+        boolean hasSchedule = headings.stream().map(CalendarSource::sectionLabel).anyMatch(CalendarSource::isScheduleLabel);
+        var periods = article.putArray("periods");
+        var times = article.path("times");
+        var seen = new LinkedHashSet<String>();
+        int nextHeading = 0;
+        String label = "活动";
+        for (int i = 0; i + 1 < positions.size(); i++) {
+            var first = positions.get(i);
+            var last = positions.get(i + 1);
+            while (nextHeading < headings.size() && headings.get(nextHeading).end() <= first[0]) {
+                label = sectionLabel(headings.get(nextHeading++));
+            }
+            // Dates inside headings describe rewards or individual days rather than the section's schedule.
+            if (nextHeading < headings.size() && headings.get(nextHeading).start() < last[1]) continue;
+            if (hasSchedule && !isScheduleLabel(label)) continue;
+            if (!text(body.substring(first[1], last[0])).matches("[～~至到—–－-]")) continue;
+
+            var start = times.get(i);
+            var finish = times.get(i + 1);
+            if (!validRange(start, finish)) continue;
+            String key = start.path("at").asText() + "/" + finish.path("at").asText() + "/" + start.path("basis").asText();
+            if (seen.add(key)) addPeriod(periods.addObject(), "p" + periods.size(), clip(label, 50), start, finish);
+        }
+    }
+
+    private static String sectionLabel(MatchResult heading) {
+        String label = text(heading.group(1) == null ? heading.group(2) : heading.group(1));
+        return label.replaceFirst("^[【〖](.*)[】〗]$", "$1").strip();
+    }
+
+    static boolean isScheduleLabel(String label) {
+        return SCHEDULE_LABELS.contains(label);
+    }
+
     static boolean validRange(JsonNode start,JsonNode end){
         if(start==null||end==null||!start.path("basis").asText().equals(end.path("basis").asText()))return false;
         try{

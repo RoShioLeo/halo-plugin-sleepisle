@@ -28,6 +28,47 @@ class CalendarSourceTest {
         assertEquals("第41次「好眠日」",parsed.path("title").asText());assertEquals("event",parsed.path("category").asText());assertEquals(1,parsed.path("periods").size());
         var period=parsed.path("periods").get(0);assertEquals("2026-11-23T04:00",period.path("startsAt").asText());assertEquals("2026-11-26T03:59:59",period.path("endsAt").asText());assertEquals("local",period.path("timeBasis").asText());
     }
+    @Test void holidayScheduleExcludesRewardDaysAndGiftDistribution(){
+        String event = time(1797825600L, true) + "～" + time(1798430340L, true);
+        String rewards = time(1797811200L, true) + "～" + time(1797984000L, true);
+        String gifts = time(1798200000L, true) + "～" + time(1799758800L, true);
+        var parsed = new CalendarSource().parse(URL, html("""
+            <p>【舉辦期間】<br />・%s</p>
+            <p>【任務期間】<br />・%s</p>
+            <h1>獎勵</h1>
+            <p>【其他日子（%s）】<br />・睡眠研究獎勵</p>
+            <h1>佳節禮物</h1>
+            <p>【發放期間】<br />・%s</p>
+            """.formatted(event, event, rewards, gifts)));
+
+        assertEquals(1, parsed.path("periods").size());
+        var period = parsed.path("periods").get(0);
+        assertEquals("舉辦期間", period.path("label").asText());
+        assertEquals("2026-12-21T04:00", period.path("startsAt").asText());
+        assertEquals("2026-12-28T03:59", period.path("endsAt").asText());
+        assertEquals("local", period.path("timeBasis").asText());
+        assertEquals(8, parsed.path("times").size());
+        assertTrue(parsed.path("originalBody").asText().contains("【發放期間】"));
+    }
+    @Test void bothOfficialWeeksAreKeptWhenAMissionOrRewardOverlapsThem(){
+        String firstWeek = time(1797825600L, true) + "～" + time(1798430340L, true);
+        String secondWeek = time(1798430400L, true) + "～" + time(1799035140L, true);
+        String rewards = time(1798200000L, true) + "～" + time(1799758800L, true);
+        var parsed = new CalendarSource().parse(URL, html("""
+            <p>〖任務期間〗<br />・%s</p>
+            <h2>〖舉辦期間〗</h2>
+            <p>・第1週：%s<br />・第2週：%s</p>
+            <h1>獎勵</h1>
+            <p>%s</p>
+            """.formatted(firstWeek, firstWeek, secondWeek, rewards)));
+
+        var periods = parsed.path("periods");
+        assertEquals(2, periods.size());
+        assertEquals("舉辦期間", periods.get(0).path("label").asText());
+        assertEquals("2026-12-28T03:59", periods.get(0).path("endsAt").asText());
+        assertEquals("舉辦期間", periods.get(1).path("label").asText());
+        assertEquals("2027-01-04T03:59", periods.get(1).path("endsAt").asText());
+    }
     @Test void fixedOfficialTimestampsRemainUtcAndTheSourceHostIsRestricted(){
         var parsed=new CalendarSource().parse(URL,html(time(1795406400L,false)+"～"+time(1795665599L,false)));
         assertEquals("2026-11-23T04:00:00Z",parsed.path("periods").get(0).path("startsAt").asText());assertEquals("utc",parsed.path("periods").get(0).path("timeBasis").asText());
