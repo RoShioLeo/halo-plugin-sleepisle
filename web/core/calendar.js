@@ -10,18 +10,40 @@ export function isCalendarActivity(event){
   if(['information','maintenance','update','notice','product','goods'].includes(String(event?.category||'').toLowerCase()))return false;
   return !/限定包|礼包|禮包|组合包|組合包|礼盒|禮盒/.test(String(event?.title||'')+' '+String(event?.rawTitle||''));
 }
-// Fixed mappings use approved game assets or matching project icons; unknown events stay unillustrated.
-export function calendarIcon(event){
-  const title=typeof event?.title==='string'?event.title:'';
-  if(/佳[节節]/.test(title))return 'img/pokemon/pikachu_holiday.png';
-  if(title.includes('梦之碎片增量周'))return 'img/mainskill/shards.png';
-  if(title.includes('备料周'))return 'img/mainskill/ingredients.png';
-  if(title.includes('料理周')||title.includes('大餐周'))return 'img/mainskill/pot.png';
-  if(title.includes('好眠日'))return 'img/misc/calendar-good-sleep.png';
-  if(title.includes('新月日'))return 'img/misc/calendar-new-moon.png';
-  if(title.includes('技能周'))return 'img/misc/calendar-skill-week.png';
-  return '';
+const EVENT_APPEARANCES = [
+  [/好眠日/, 'good-sleep', 'gold'],
+  [/新月日/, 'new-moon', 'violet'],
+  [/新年/, 'new-year', 'orange'],
+  [/情人[节節]/, 'valentine', 'rose'],
+  [/pok[eé]mon\s*day|[宝寶]可[梦夢]日/i, 'pokemon-day', 'teal'],
+  [/春日嘉年[华華]/, 'spring', 'green'],
+  [/夏日嘉年[华華]/, 'summer', 'blue'],
+  [/[周週]年/, 'anniversary', 'gold'],
+  [/[万萬][圣聖][节節]/, 'halloween', 'orange'],
+  [/佳[节節]/, 'holiday', 'rose'],
+  [/技能[周週]/, 'skill-week', 'blue'],
+  [/樹果[周週]/, 'berries', 'teal'],
+  [/[备備]料[周週]/, 'ingredients', 'green'],
+  [/(?:料理|大餐)[周週]/, 'cooking', 'orange'],
+  [/[梦夢]之碎片增量[周週]/, 'shards', 'rose'],
+  [/快快[长長]大[周週]/, 'growth', 'gold'],
+  [/[机機概几幾]率提升[周週]/, 'rate-up', 'violet'],
+  [/奇[迹跡蹟]快照/, 'photo', 'blue'],
+  [/秘境研究|[传傳][说說][宝寶]可[梦夢]研究|拉帝[亚亞]斯研究|拉帝[欧歐]斯[与與]心之水滴|雷公.*炎帝.*水君研究/, 'research', 'teal'],
+];
+
+export function calendarEventAppearance(event) {
+  const title = typeof event?.title === 'string' ? event.title : '';
+  const match = EVENT_APPEARANCES.find(([name]) => name.test(title));
+  if (match) {
+    const [, icon, tone] = match;
+    return { icon: `img/misc/calendar-${icon}.png`, tone };
+  }
+  const tone = event?.category === 'event' ? 'blue' : event?.category === 'campaign' ? 'green' : 'gold';
+  return { icon: '', tone };
 }
+
+export const calendarIcon = event => calendarEventAppearance(event).icon;
 export function calendarArticleBlocks(body){
   const blocks=[];
   for(const text of (typeof body==='string'?body:'').split(/\n+/).map(line=>line.trim()).filter(Boolean)){

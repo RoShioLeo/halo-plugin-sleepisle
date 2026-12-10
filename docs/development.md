@@ -60,6 +60,6 @@ node design/generate.mjs --check
 
 活动公告是独立的动态来源，使用版本化官方 HTML 适配器，不改离线图鉴快照。保存新公告或官方正文变更时，调用同站字镜 0.3.0 起的 `POST /apis/api.glyphlens.lemonslice.cloud/v1alpha1/convert`，保存当次转换结果与字库 / 词典修订信息；读取和未变更的同步不重转历史正文。接口地址从 Halo 配置的站点地址派生，不另存字镜字库快照。接口失败保留已有译文，新公告暂显示原文，后续同步重试。适配、缓存与 AI 边界见[活动日历](event-calendar.md)。
 
-好眠日、新月日与技能周图标为项目绘制的 SVG，使用 `scripts/build-calendar-icons.mjs` 和既有的 Resvg 模块生成 PNG；可通过 `SLEEPISLE_RESVG_MODULE` 指定模块路径。普通构建使用已纳入仓库的图片，不安装依赖或重新绘图。其余三个已确认活动图标直接复用已有游戏素材。
+活动徽章的矢量源文件位于 `design/icons/calendar-*.svg`。徽章采用 64 × 64 的黄色八角底，图案等比例居中，长边为 44。使用 `scripts/build-calendar-icons.mjs` 生成 256 × 256 的 PNG，可通过 `SLEEPISLE_RESVG_MODULE` 指定 Resvg 模块路径。
 
 设计变量由 `design/tokens.json` 快照和适配器生成；运行 `node design/generate.mjs --check`，不手改生成的 CSS。构建、提交和正式站点安装是独立步骤，本地预览不会触发正式部署。

@@ -310,6 +310,7 @@ button,.file-button{border-color:transparent;background:var(--surface)}
 :is(.calendar-event,.calendar-week-choice)[data-tone=violet]{--calendar-event-fill:color-mix(in srgb,#AA93CE 34%,var(--paper))}
 :is(.calendar-event,.calendar-week-choice)[data-tone=gold]{--calendar-event-fill:color-mix(in srgb,var(--accent) 25%,var(--paper))}
 :is(.calendar-event,.calendar-week-choice)[data-tone=green]{--calendar-event-fill:color-mix(in srgb,#84BD95 32%,var(--paper))}
+:is(.calendar-event,.calendar-week-choice)[data-tone=teal]{--calendar-event-fill:color-mix(in srgb,#6FB5B0 32%,var(--paper))}
 :is(.calendar-event,.calendar-week-choice)[data-tone=orange]{--calendar-event-fill:color-mix(in srgb,#E3A47F 32%,var(--paper))}
 :is(.calendar-event,.calendar-week-choice)[data-tone=rose]{--calendar-event-fill:color-mix(in srgb,#D495AB 32%,var(--paper))}
 :is(.calendar-event,.calendar-week-choice)[data-tone],

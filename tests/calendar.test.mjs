@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeCalendarFeed,calendarWindow,calendarTime,calendarIcon,calendarArticleBlocks,isCalendarActivity } from '../web/core/calendar.js';
+import { readFileSync } from 'node:fs';
+import { normalizeCalendarFeed,calendarWindow,calendarTime,calendarIcon,calendarEventAppearance,calendarArticleBlocks,isCalendarActivity } from '../web/core/calendar.js';
 import { refreshOfficialCalendar,CalendarAdminTransport } from '../web/core/calendar-sync.js';
 import {activeTeamRules} from '../web/core/team-event-rules.js';
 
@@ -79,16 +80,40 @@ test('original notices distinguish section headings, grouped lists and footnotes
   assert.equal(blocks[8].text,'<script>只是文字</script>');assert.deepEqual(calendarArticleBlocks(null),[]);
 });
 
-test('established events reuse game icons while unknown events have no generated icon',()=>{
-  assert.equal(calendarIcon({title:'「梦之碎片增量周vol.3」'}),'img/mainskill/shards.png');
-  assert.equal(calendarIcon({title:'「备料周vol.1」'}),'img/mainskill/ingredients.png');
-  assert.equal(calendarIcon({title:'「分量加大！料理周vol.3」'}),'img/mainskill/pot.png');
+test('known events use uniformly sized badges and collaborations have no preset',()=>{
   assert.equal(calendarIcon({title:'未来的新活动',icon:'https://elsewhere.example/icon.svg'}),'');
-  assert.equal(calendarIcon({title:'第41次「好眠日」'}),'img/misc/calendar-good-sleep.png');
-  assert.equal(calendarIcon({title:'第20次「新月日」'}),'img/misc/calendar-new-moon.png');
-  assert.equal(calendarIcon({title:'「强化发动！技能周vol.4」'}),'img/misc/calendar-skill-week.png');
-  assert.equal(calendarIcon({title:'「佳节2026：梦之碎片倍增研究」'}),'img/pokemon/pikachu_holiday.png');
-  assert.equal(calendarIcon({title:'「佳節2025」'}),'img/pokemon/pikachu_holiday.png');
+  assert.equal(calendarIcon({title:'「寶可夢動畫合作週」'}),'');
+  const icons = [
+    ['第41次「好眠日」', 'good-sleep'],
+    ['第20次「新月日」', 'new-moon'],
+    ['「强化发动！技能周vol.4」', 'skill-week'],
+    ['「梦之碎片增量周vol.3」', 'shards'],
+    ['「备料周vol.1」', 'ingredients'],
+    ['「分量加大！料理周vol.3」', 'cooking'],
+    ['「来什么都吃光光！大餐周vol.1」', 'cooking'],
+    ['「佳节2026：梦之碎片倍增研究」', 'holiday'],
+    ['「佳節2025」', 'holiday'],
+    ['「新年2026」', 'new-year'],
+    ['「情人節2026」', 'valentine'],
+    ['Pokémon Day紀念企畫vol.1', 'pokemon-day'],
+    ['「春日嘉年華2026」', 'spring'],
+    ['「夏日嘉年华2026」', 'summer'],
+    ['3周年纪念嘉年华', 'anniversary'],
+    ['萬聖節2026：糖果倍增研究', 'halloween'],
+    ['「果實纍纍！樹果週vol.2」', 'berries'],
+    ['寶可夢快快長大週vol.6', 'growth'],
+    ['「寶可夢機率提升週（技能）vol.1」', 'rate-up'],
+    ['「奇跡快照任務（迷你）」', 'photo'],
+    ['「秘境研究！追尋超夢吧」', 'research'],
+    ['「拉帝欧斯与心之水滴」', 'research'],
+  ];
+  for(const [title, name] of icons) {
+    const icon = calendarIcon({title});
+    assert.equal(icon, `img/misc/calendar-${name}.png`, title);
+    const png = readFileSync(new URL(`../web/${icon}`, import.meta.url));
+    // The PNG IHDR chunk stores its width and height at these offsets.
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [256, 256], title);
+  }
 });
 
 test('calendar uses four game weeks including the current week and cross-year windows',()=>{
@@ -96,6 +121,16 @@ test('calendar uses four game weeks including the current week and cross-year wi
   assert.equal(result.visible,true);assert.equal(result.days.length,28);assert.equal(result.weeks.length,4);assert.equal(result.days[0].key,'2026-11-23');assert.equal(result.days.at(-1).key,'2026-12-20');
   const crossing=calendarWindow(feed([]),new Date(2026,11,31,12));
   assert.equal(crossing.days[0].key,'2026-12-28');assert.equal(crossing.days.at(-1).key,'2027-01-24');
+});
+
+test('event series keep their color across title variants and categories',()=>{
+  const holiday=calendarEventAppearance({title:'「佳节2026：梦之碎片倍增研究」',category:'event'});
+  assert.equal(holiday.tone,'rose');
+  assert.deepEqual(calendarEventAppearance({title:'佳節2025',category:'campaign'}),holiday);
+  assert.equal(calendarEventAppearance({title:'Pokémon Day纪念企划',category:'campaign'}).tone,'teal');
+  assert.equal(calendarEventAppearance({title:'强化发动！技能周vol.4',category:'campaign'}).tone,'blue');
+  assert.equal(calendarEventAppearance({title:'第20次「新月日」',category:'event'}).tone,'violet');
+  assert.deepEqual(calendarEventAppearance({title:'寶可夢動畫合作週',category:'campaign'}),{icon:'',tone:'green'});
 });
 test('Monday 04:00 rollover and exclusive ends do not add an extra Monday to a weekly event',()=>{
   const data=feed([notice('12345678','2026-11-16T04:00','2026-11-23T04:00')]);
