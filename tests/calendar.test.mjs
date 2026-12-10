@@ -87,6 +87,8 @@ test('established events reuse game icons while unknown events have no generated
   assert.equal(calendarIcon({title:'第41次「好眠日」'}),'img/misc/calendar-good-sleep.png');
   assert.equal(calendarIcon({title:'第20次「新月日」'}),'img/misc/calendar-new-moon.png');
   assert.equal(calendarIcon({title:'「强化发动！技能周vol.4」'}),'img/misc/calendar-skill-week.png');
+  assert.equal(calendarIcon({title:'「佳节2026：梦之碎片倍增研究」'}),'img/pokemon/pikachu_holiday.png');
+  assert.equal(calendarIcon({title:'「佳節2025」'}),'img/pokemon/pikachu_holiday.png');
 });
 
 test('calendar uses four game weeks including the current week and cross-year windows',()=>{

@@ -13,6 +13,7 @@ export function isCalendarActivity(event){
 // Fixed mappings use approved game assets or matching project icons; unknown events stay unillustrated.
 export function calendarIcon(event){
   const title=typeof event?.title==='string'?event.title:'';
+  if(/佳[节節]/.test(title))return 'img/pokemon/pikachu_holiday.png';
   if(title.includes('梦之碎片增量周'))return 'img/mainskill/shards.png';
   if(title.includes('备料周'))return 'img/mainskill/ingredients.png';
   if(title.includes('料理周')||title.includes('大餐周'))return 'img/mainskill/pot.png';
