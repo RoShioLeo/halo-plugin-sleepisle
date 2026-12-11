@@ -4,7 +4,7 @@
   <rect width="64" height="64" rx="16" fill="#24352E"/>
   <svg x="5.6" y="3.9" width="56" height="56" viewBox="288 166 732 732" color="#A6C9B6" fill="none" aria-hidden="true">
 <!-- Crescent: exact intersections of two circles; outer radius 121, inner radius 113. -->
-  <path id="moon" d="M489.541368 219.917871 A121 121 0 1 0 530.330268 434.739413 A113 113 0 0 1 489.541368 219.917871 Z" stroke="#E4CF72" stroke-width="22" stroke-linejoin="round"/>
+  <path id="moon" d="M489.541368 219.917871 A121 121 0 1 0 530.330268 434.739413 A113 113 0 0 1 489.541368 219.917871 Z" fill="#F4D548" stroke="#F4D548" stroke-width="22" stroke-linejoin="round"/>
   <g id="palm" fill="currentColor" stroke="currentColor" stroke-width="6" stroke-linejoin="round">
     <circle cx="755" cy="417" r="8"/>
     <path id="trunk" d="M749 410 C768 511 736 633 685 719 L721 729 C771 627 796 508 761 411 Z"/>

@@ -3,7 +3,7 @@
   <desc id="logo-description">深青绿底、浅薄荷椰树小岛与暖金月牙与蓝色海浪。</desc>
   <rect width="64" height="64" rx="16" fill="#24352E"/>
   <!-- Circular crescent, optically weighted for favicon and plugin-list sizes. -->
-  <path id="moon" d="M15.95509 7.55764 A9.5 9.5 0 1 0 25.31414 21.59621 A8.5 8.5 0 0 1 15.95509 7.55764 Z" stroke="#E4CF72" stroke-width="2.8" stroke-linejoin="round"/>
+  <path id="moon" d="M15.95509 7.55764 A9.5 9.5 0 1 0 25.31414 21.59621 A8.5 8.5 0 0 1 15.95509 7.55764 Z" fill="#F4D548" stroke="#F4D548" stroke-width="2.8" stroke-linejoin="round"/>
   <g id="palm" fill="#A6C9B6" stroke="#A6C9B6" stroke-width="1.2" stroke-linejoin="round">
     <path d="M42.3 23 C46 29 44 37.5 38 45 L34.8 43.8 C40.3 35.8 42.8 30 42.3 23Z"/>
     <path d="M43 23 C38.5 12.2 32 9.6 26.8 14.2 C34 12.5 38.3 17.4 43 23Z"/>
