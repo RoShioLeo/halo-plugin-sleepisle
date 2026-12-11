@@ -54,8 +54,18 @@ test('storage and malformed request failures return controlled error redirects w
 
 test('install manifest accepts only image files inside the plugin scope and ships real install icons',()=>{
   const manifest=JSON.parse(fs.readFileSync(new URL('../web/manifest.webmanifest',import.meta.url)));
-  assert.equal(manifest.scope,'/tools/sleepisle/');assert.equal(manifest.share_target.method,'POST');
+  assert.equal(manifest.id,'/tools/sleepisle/');assert.equal(manifest.scope,manifest.id);assert.equal(manifest.start_url,manifest.id);
+  assert.equal(manifest.share_target.method,'POST');
   assert.equal(manifest.share_target.enctype,'multipart/form-data');assert.equal(manifest.share_target.params.files[0].name,'images');
   assert.equal(new URL(manifest.share_target.action,'https://example.com').pathname,'/tools/sleepisle/share-target');
-  for(const icon of manifest.icons){const bytes=fs.readFileSync(new URL('../web/'+icon.src,import.meta.url));assert.equal(bytes.toString('hex',0,8),'89504e470d0a1a0a');const size=Number(icon.sizes.split('x')[0]);assert.equal(bytes.readUInt32BE(16),size);assert.equal(bytes.readUInt32BE(20),size);}
+  for(const icon of manifest.icons){
+    const url=new URL(icon.src,scope);
+    assert.ok(url.href.startsWith(scope));
+    assert.match(url.search,/^\?v=\d+$/);
+    const file=url.pathname.slice(manifest.scope.length);
+    const bytes=fs.readFileSync(new URL('../web/'+file,import.meta.url));
+    assert.equal(bytes.toString('hex',0,8),'89504e470d0a1a0a');
+    const size=Number(icon.sizes.split('x')[0]);
+    assert.deepEqual([bytes.readUInt32BE(16),bytes.readUInt32BE(20)],[size,size]);
+  }
 });

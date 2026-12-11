@@ -22,7 +22,7 @@ class PublicRoutesTest {
         for(String module:new String[]{"pwa.js","share-worker.js","core/share-import.js","core/share-inbox.js","pokemon-batch-view.js","core/capture-recognition.js"})
             http.get().uri("/tools/sleepisle/"+module).exchange().expectStatus().isOk().expectHeader().contentType("text/javascript;charset=UTF-8");
         for(String icon:new String[]{"app-192.png","app-512.png","app-maskable.png"})
-            http.get().uri("/tools/sleepisle/img/misc/"+icon).exchange().expectStatus().isOk().expectHeader().contentType("image/png");
+            http.get().uri("/tools/sleepisle/img/misc/"+icon+"?v=38").exchange().expectStatus().isOk().expectHeader().contentType("image/png");
         http.get().uri("/tools/sleepisle/core/meal-planner.js").exchange().expectStatus().isOk();
         http.get().uri("/tools/sleepisle/calendar-view.js").exchange().expectStatus().isOk();
         http.get().uri("/tools/sleepisle/calendar-admin.js").exchange().expectStatus().isOk();
