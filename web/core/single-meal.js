@@ -1,7 +1,7 @@
 import {getRecipe,planMeal} from './food.js';
 import {completedMealSlots,localMealSlot,localMealTime,firstUncookedWindow,mealWindow,previousMealWindow} from './meal-planner.js';
-import {earlierMealUses,MAX_PLANNED_MEAL_USES,preparationDate,preparationState} from './preparation.js';
-import {currentForecast} from './week.js';
+import {earlierMealUses,MAX_PLANNED_MEAL_USES,preparationDate,preparationState,planningPreparation} from './preparation.js';
+import {currentForecast,waitForIngredients} from './week.js';
 import {selectWeekMeal} from './week-meal.js';
 import {mealStrategy} from './meal-strategy.js';
 
@@ -25,9 +25,40 @@ function args(state,options={}) {
   return {inventory:state.inventory,settings:state.settings,plans:state.plans,minimum:state.minimum,currentPlanId,
     avoidOtherRecipes:options.avoidOtherRecipes!==false,recipeLevels:state.settings.recipeLevels};
 }
+// Readiness and actual cooking use the same pot, stock, reservation and recipe collision checks.
+function checkReservedServingForPreview(catalog,prepared,plan,options={}){
+  return planMeal(catalog,{...args(prepared,options),recipeId:plan.recipeId,currentPlanId:plan.id,extraLimit:0});
+}
+export function reservationStatus(catalog,state,draft={},now=new Date()){
+  const status=new Map();
+  if(!state.plans.length)return status;
+  const forecast=currentForecast(catalog,state);
+  const timing=planningPreparation(catalog,state,draft,now);
+  const prepared=preparationState(catalog,state,{...timing,hours:forecast.available?timing.hours:0},now,forecast);
+  const actual={...prepared,inventory:state.inventory};
+  for(const plan of state.plans){
+    const recipe=catalog.recipes.get(plan.recipeId);
+    if(recipe.type!==state.dishType){status.set(plan.id,{reason:'非本周料理'});continue;}
+    if(!prepared.plans.some(p=>p.id===plan.id)){status.set(plan.id,{reason:'前餐已安排'});continue;}
+    const meal=checkReservedServingForPreview(catalog,prepared,plan,draft);
+    if(meal.ok){
+      const projected=prepared.hasEarlierMealUses||timing.hours>0&&!checkReservedServingForPreview(catalog,actual,plan,draft).ok;
+      status.set(plan.id,{ready:true,projected:Boolean(projected)});
+    }else if(recipe.quantity>meal.capacity.total){
+      status.set(plan.id,{reason:'还差 '+(recipe.quantity-meal.capacity.total)+' 个锅位'});
+    }else{
+      const target=Object.fromEntries(recipe.ingredients.map(x=>[x.id,x.quantity]));
+      const gap=waitForIngredients(target,prepared.inventory,forecast);
+      status.set(plan.id,gap.ready?{reason:meal.issues[0]}:gap);
+    }
+  }
+  return status;
+}
 export function selectSingleMeal(catalog,state,options={},now=new Date()) {
   const forecast=currentForecast(catalog,state);
   const prepared=preparationState(catalog,state,options,now,forecast),config=args(prepared,options);
+  // A reservation is unlocked only through the explicit "use" action.
+  if(options.currentPlanId&&!config.currentPlanId)throw new Error('这份预留已被前餐占用或已移除，请重新选择');
   const reserved=config.plans.find(p=>p.id===config.currentPlanId),recipeId=reserved?.recipeId||options.recipeId||'auto';
   const type=state.dishType,automatic=recipeId==='auto';
   if(!automatic&&getRecipe(catalog,recipeId)?.type!==type)throw new Error('请选择本周料理类型中的菜谱');
@@ -46,7 +77,7 @@ export function saveSingleMeal(catalog,state,result,options={},now=new Date(),id
   if(!['auto','manual'].includes(selectionMode))throw new Error('选菜模式无效');
   const slot=nextMealSlot(state,previousAt||forecastAt||now);
   return {kind:'single',id,createdAt:new Date(now).toISOString(),slot,slotOffset:new Date(slot).getTimezoneOffset(),recipeId:recipe.id,
-    currentPlanId:(result.ok?result.currentPlanId:options.currentPlanId)||null,avoidOtherRecipes:options.avoidOtherRecipes!==false,hours,
+    currentPlanId:result.currentPlanId||null,avoidOtherRecipes:options.avoidOtherRecipes!==false,hours,
     status:'planned',used:result.ok?{...result.used}:Object.fromEntries(recipe.ingredients.map(x=>[x.id,x.quantity])),
     recipeLevel,capacity:result.capacity.total,strength:result.ok?result.strength:0,selectionMode,
     ...(previousAt?{previousAt}:{}),...(forecastAt?{forecastAt}:{}),...(options.manualPreparation?{manualPreparation:true}:{}),...(options.suggested?{suggested:true}:{})};

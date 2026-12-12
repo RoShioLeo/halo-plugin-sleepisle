@@ -130,10 +130,38 @@ html{scrollbar-gutter:stable}
   .brand-row .brand h1{margin:2px 0 4px}
   .brand-row .brand .muted{font-size:12px}
   .week-overview{grid-template-columns:minmax(0,1fr);margin-bottom:8px}
-  .week-summary,.agenda-toggle{padding-block:6px}
-  .week-land-art img{width:66px;height:66px}
-  .week-summary-copy>small span{display:inline}
-  .week-overview .week-dish-icon>img{width:32px;height:32px}
+  .week-summary{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;padding-block:8px 6px}
+  .week-land-art img{width:58px;height:58px}
+  .week-overview :is(.week-summary-copy,.week-summary-icons){display:grid;grid-template-rows:minmax(28px,auto) minmax(26px,auto);align-items:center;gap:2px}
+  .week-summary-copy{position:relative;container:week-copy / inline-size;grid-template-columns:minmax(0,1fr) auto}
+  .week-summary-copy>:is(.week-name,small){grid-column:1/-1}
+  .week-summary-copy>small{align-items:center;line-height:18px;gap:0 6px}
+  .week-summary-copy>small span{display:inline;white-space:nowrap}
+  .week-summary .week-summary-copy .week-camp-badge{position:absolute;bottom:0;left:-26px;margin:0}
+  @container week-copy (max-width:164px){
+    .week-name>strong{font-size:15px}
+    .week-name>b{font-size:13px}
+  }
+  @container week-copy (max-width:146px){
+    .week-summary-copy .week-name{display:contents}
+    .week-name>strong{grid-area:1/1/2/3}
+    .week-name>b{grid-area:2/2;font-size:12px}
+    .week-summary-copy>small{grid-area:2/1}
+    .week-overview .week-summary-copy>small span{display:none}
+  }
+  .week-name{gap:2px 6px}
+  .week-name>strong{line-height:22px}
+  .week-summary .week-dish-icon{gap:4px}
+  .week-overview .week-dish-icon>img{width:28px;height:28px}
+  .week-summary-berries{justify-content:center}
+  .agenda-toggle{padding-block:6px 8px}
+  .agenda-row{padding:0;margin-top:10px;min-height:26px}
+  .brief-timing,.brief-title{line-height:20px}
+  .brief-date{padding-block:0}
+  @container (max-width:360px){
+    .brief-running,.brief-next{grid-template-rows:20px 20px;column-gap:6px}
+    .agenda-row img,.brief-icon{width:28px;height:28px}
+  }
   .archive-bar:not([hidden]){margin-bottom:4px}
   .shell>.workspace-bar{position:sticky;top:0;z-index:5;background:var(--paper);padding:4px 0}
   .workspace-bar .tabs button{min-height:56px;gap:2px;padding-block:4px}
@@ -141,8 +169,7 @@ html{scrollbar-gutter:stable}
   html{scroll-padding-top:80px}
 }
 @media(max-width:375px){
-  .week-overview{--week-pad:6px}
-  .week-land-art img{width:50px;height:56px}
+  .week-land-art img{width:48px;height:52px}
   .week-summary-copy>small span{display:none}
   .week-name{gap:2px 4px}
   .week-name>strong{font-size:15px}
@@ -200,6 +227,22 @@ html{scrollbar-gutter:stable}
 .nature-picker{margin-bottom:16px}.nature-picker .choice-field{display:grid;grid-template-columns:32px minmax(0,1fr);align-items:center;gap:12px}.nature-picker .picture-choice{min-height:68px;padding:10px 12px;gap:8px}.nature-picker .choice-copy{display:grid;grid-template-columns:minmax(48px,auto) minmax(0,1fr);align-items:center;gap:8px}.nature-picker .choice-copy>strong{font-size:16px}.nature-picker .nature-stats{margin-top:0}.nature-picker .nature-stat{justify-content:flex-end;gap:6px;white-space:nowrap}.nature-picker .choice-placeholder{display:none}.nature-picker .picture-choice>svg{width:14px;flex:none}
 .reserve-plan-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:24px}.reserve-plan-card,.reserve-plan-add{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:200px;padding:24px 12px 16px;border:1px solid var(--sleep-outline);border-radius:20px;background:var(--surface);text-align:center;min-width:0}.reserve-plan-card>img{width:64px;height:64px;object-fit:contain}.reserve-plan-card h3{font-size:14px;line-height:1.5;margin:0}.reserve-plan-card>b{font-size:14px}.reserve-plan-card>small{font-size:12px;line-height:1.6;overflow-wrap:anywhere}.reserve-plan-card .reserve-plan-remove{position:absolute;top:2px;right:2px;width:36px;min-height:36px;padding:0;font-size:24px;border:0}.reserve-plan-add{border-style:dashed}.reserve-plan-add>span{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--sleep-honey);color:var(--accent);font-size:30px;font-weight:400}.reserve-plan-add strong{font-size:14px;font-weight:500}.reserve-editor{display:grid;gap:16px}
 @media(max-width:760px){.reserve-plan-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.reserve-plan-card .reserve-plan-remove{width:44px;min-height:44px}}
+.ready-reservation{display:flex;align-items:center;gap:10px;min-width:0;padding:8px 10px;margin-top:10px;border-radius:14px;background:var(--sleep-mint)}
+.ready-reservation>img{flex:none;width:40px;height:40px;object-fit:contain}
+.ready-reservation>span{display:grid;min-width:0;flex:1;gap:2px;font-size:14px;line-height:20px;overflow-wrap:anywhere}
+.ready-reservation small{color:var(--isle-green);font-size:12px}
+.reserve-use{flex:none;padding:6px 12px;border:0;border-radius:12px;background:var(--paper);color:var(--ink);font-size:13px;white-space:nowrap}
+.reserve-use:hover:not(:disabled){background:var(--sleep-honey);color:var(--accent)}
+.reserve-plan-card .reserve-use{width:100%;margin-top:auto}
+.reserve-gaps{grid-column:1/-1;text-align:left}
+.reserve-gaps>small{display:block;margin:6px 0;color:var(--muted)}
+.reserve-gaps>div{display:flex;flex-wrap:wrap;gap:6px}
+.reserve-plan-card:has(.reserve-use){justify-content:flex-start}
+@media(max-width:375px){
+  .ready-reservation{gap:6px;padding-inline:8px}
+  .ready-reservation>img{width:32px;height:32px}
+  .reserve-use{padding-inline:8px}
+}
 .capture-assist{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;margin-top:16px}.capture-hints,.vision-status,.backup-summary{display:flex;align-items:center;gap:8px}.capture-hints,.vision-status{font-size:12px;color:var(--muted)}.capture-hints .inline-help,.backup-summary .inline-help{margin-left:0}.vision-status>svg{width:16px;height:16px;flex:none}.vision-status>span,.vision-status>a{white-space:nowrap}.vision-status>a{display:inline-flex;align-items:center;gap:4px;font-size:14px}.backup-summary{margin-bottom:16px;font-size:14px}
 @media(min-width:761px){.capture-hints .help-popup,.backup-summary .help-popup{left:0;right:auto}}
 @media(max-width:760px){.tabs button{white-space:nowrap}}

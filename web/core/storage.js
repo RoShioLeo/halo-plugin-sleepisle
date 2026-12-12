@@ -260,7 +260,7 @@ export class Store {
       if(single){
         if(s.mealPlanning.status==='cooked')return false;
         const current=materializeSingleMeal(this.catalog,s,s.mealPlanning,now);
-        if(!current?.ok||current.projected||meal.planId!==current.planId||meal.recipe.id!==current.recipe.id||!sameCounts(meal.used,current.used))throw archiveChanged('背包或方案已同步，请核对用量');
+        if(!current?.ok||current.projected||meal.planId!==current.planId||meal.currentPlanId!==current.currentPlanId||meal.recipe.id!==current.recipe.id||!sameCounts(meal.used,current.used))throw archiveChanged('背包或方案已同步，请核对用量');
         meal=current;
       }
       if(!single&&meal.time?.slot&&meal.time.slot!==slot)throw new Error('方案所属餐次已过，请重新规划');

@@ -3,7 +3,7 @@ import {chevronRightIcon,loadingDots} from './icons.js';
 import { grade,actualFrequency,carryCapacity } from './core/math.js';
 import {calendarIcon} from './core/calendar.js';
 import {describeTeamEffects} from './core/team-event-rules.js';
-import { potCapacity,DISH_TYPES,mixedRecipe } from './core/food.js';
+import { potCapacity,reserveInventory,DISH_TYPES,mixedRecipe } from './core/food.js';
 import {mealWindow} from './core/meal-planner.js';
 import { mainSkillDetails,berryDetails,SPECIALTY_LABELS,SPECIALTY_ICONS } from './core/pokemon-details.js';
 import { specialtyBadge,ingredientCount,emptyState } from './picker.js';
@@ -15,6 +15,7 @@ import {createEvolutionView} from './evolution-view.js';
 import {TRAINING_LABELS,TRAINING_LEVEL_CAP} from './core/training-advice.js';
 import {currentForecast,forecastSettings} from './core/week.js';
 import {MEAL_STRATEGIES} from './core/meal-strategy.js';
+import {reservationStatus} from './core/single-meal.js';
 import {inventoryTime,preparationState} from './core/preparation.js';
 
 const clockFormat=new Intl.DateTimeFormat('zh-CN',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
@@ -89,9 +90,33 @@ export function createGameViews(ctx) {
   }
   const skills=(catalog,p)=>'<div class="skill-ribbon">'+p.subskills.map((id,i)=>select('sub'+i,'Lv.'+UNLOCKS[i]+' 副技能',[...catalog.subskills.values()],id||'',{hidden:true})+'<button type="button" class="skill-tag '+subskillTone(id)+' '+(p.level&&p.level<UNLOCKS[i]?'is-locked':'')+'" data-picker="sub'+i+'" aria-label="编辑 Lv.'+UNLOCKS[i]+' 副技能" aria-haspopup="dialog"><small>Lv.'+UNLOCKS[i]+'</small>'+e(id?catalog.subskills.get(id).name:'未选择')+'</button>').join('')+'</div>';
   function ingredientRoute(catalog,p){return '<div class="mini-route">'+catalog.ingredientSlots(p).map(x=>'<span class="'+(!x.active?'is-locked':'')+'" title="Lv.'+x.unlock+' · '+e(x.id?catalog.ingredients.get(x.id).name:'未选择')+'"><small>Lv.'+x.unlock+'</small>'+(x.id?ingredientCount(catalog.ingredients.get(x.id),x.count):'<b>?</b>')+'</span>').join('')+'</div>';}
-  function reservePlanCards(){
-    const {catalog,state}=ctx.read();
-    return state.plans.map(plan=>{const recipe=catalog.recipes.get(plan.recipeId);return '<article class="reserve-plan-card">'+button('remove-plan','×','quiet reserve-plan-remove','data-id="'+e(plan.id)+'" aria-label="移除'+e(recipe.name)+'预留"')+image(recipe.image,'','')+'<h3>'+e(recipe.name)+'</h3><b>× '+plan.servings+'</b><small>'+e(ctx.planReadiness(plan))+'</small></article>';}).join('')+'<button type="button" class="reserve-plan-add" data-dialog="reservePlanDialog" aria-haspopup="dialog"><span aria-hidden="true">+</span><strong>添加预留</strong></button>';
+  function readyReservations(){
+    const {catalog,state,foodDraft}=ctx.read();
+    const statuses=reservationStatus(catalog,state,foodDraft);
+    const ready=state.plans.filter(plan=>plan.id!==foodDraft.currentPlanId&&statuses.get(plan.id)?.ready);
+    const cards=ready.slice(0,2).map(plan=>{
+      const recipe=catalog.recipes.get(plan.recipeId),status=statuses.get(plan.id);
+      return '<div class="ready-reservation">'+image(recipe.image,'','')+
+        '<span><strong>'+e(recipe.name)+'</strong><small>'+(status.projected?'预计可做':'可做一份')+'</small></span>'+
+        button('use-plan','使用预留','reserve-use','data-id="'+e(plan.id)+'" aria-label="使用预留 '+e(recipe.name)+'"')+'</div>';
+    }).join('');
+    return cards+(ready.length>2?'<button type="button" class="quiet" data-dialog="reserveDialog" aria-haspopup="dialog">另有 '+(ready.length-2)+' 项预留可做</button>':'');
+  }
+  function reservePlanCards(changes={}){
+    const {catalog,state,foodDraft}=ctx.read(),editing=Object.keys(changes).length>0;
+    const preview=editing?{...state,minimum:{...state.minimum,...changes}}:state;
+    const readiness=reservationStatus(catalog,preview,foodDraft);
+    const gaps=Object.entries(reserveInventory(catalog,state.inventory,state.plans,preview.minimum).missing);
+    const summary=gaps.length?'<div class="reserve-gaps"><small>按当前背包，全部预留还缺</small><div>'+
+      gaps.map(([id,n])=>ingredientCount(catalog.ingredients.get(id),n)).join('')+'</div></div>':'';
+    return state.plans.map(plan=>{
+      const recipe=catalog.recipes.get(plan.recipeId),info=readiness.get(plan.id);
+      const missing=Object.entries(info.missing||{}).map(([id,n])=>catalog.ingredients.get(id).name+' ×'+n).join('、');
+      const detail=info.ready?(info.projected?'预计可做':'可做一份'):info.reason||'缺 '+missing+(info.hours==null?'':' · 约 '+info.hours+' 小时');
+      const use=info.ready?button('use-plan',editing?'保存并使用':'使用预留','reserve-use','data-id="'+e(plan.id)+'" aria-label="使用预留 '+e(recipe.name)+'"'):'';
+      return '<article class="reserve-plan-card">'+button('remove-plan','×','quiet reserve-plan-remove','data-id="'+e(plan.id)+'" aria-label="移除'+e(recipe.name)+'预留"')+
+        image(recipe.image,'','')+'<h3>'+e(recipe.name)+'</h3><b>× '+plan.servings+'</b><small>'+e(detail)+'</small>'+use+'</article>';
+    }).join('')+'<button type="button" class="reserve-plan-add" data-dialog="reservePlanDialog" aria-haspopup="dialog"><span aria-hidden="true">+</span><strong>添加预留</strong></button>'+summary;
   }
   function mealStrategyFields(state){
     const target=state.settings.mealTargetId;
@@ -127,7 +152,7 @@ export function createGameViews(ctx) {
     };
   }
   return {
-    modal,reservePlanCards,foodMealRecipe,foodTiming,
+    modal,readyReservations,reservePlanCards,foodMealRecipe,foodTiming,
     gradeSummary(g){
       const {draft,state,catalog}=ctx.read(),species=catalog.pokemon.get(draft.speciesId);
       const scored=g.available&&g.score!=null;
@@ -235,11 +260,9 @@ export function createGameViews(ctx) {
       const {catalog,state,foodDraft}=ctx.read(),type=state.dishType,all=[...catalog.ingredients.values()],stock=all.filter(x=>(state.inventory[x.id]||0)>0),total=Object.values(state.inventory).reduce((a,x)=>a+x,0);
       const chips=stock.map(x=>ingredientCount(x,state.inventory[x.id])).join('');
       const bag=modal('inventoryDialog','食材背包','<label class="dialog-search-label"><input type="search" data-filter="bagInventory" placeholder="搜索食材" aria-label="搜索背包食材"></label><div id="bagInventory" class="bag-grid">'+all.map(x=>foodTile(x,'data-inventory',state.inventory[x.id]||0)).join('')+filterEmpty()+'</div>',button('save-inventory','保存库存','primary'));
-      const plans=reservePlanCards();
-      const reserve=modal('reserveDialog','自选预留','<div class="section-caption"><h3>按菜谱预留</h3></div><div id="reservePlanGrid" class="reserve-plan-grid" aria-live="polite">'+plans+'</div><details class="plain"><summary>按食材保留</summary><div class="bag-grid reserve-bag">'+all.map(x=>foodTile(x,'data-minimum',state.minimum[x.id]||0)).join('')+'</div></details>',button('clear-reserves','清除预留','quiet')+button('save-minimum','保存预留','primary'));
+      const reserve=modal('reserveDialog','自选预留','<div class="section-caption"><h3>按菜谱预留</h3>'+help('凑齐一份后，选菜旁会提示你。点「使用预留」安排这道菜，确认做饭后才减一份。手动保留的食材数量不变。','预留说明')+'</div><div id="reservePlanGrid" class="reserve-plan-grid" aria-live="polite"></div><details class="plain"><summary>按食材保留</summary><div class="bag-grid reserve-bag">'+all.map(x=>foodTile(x,'data-minimum',state.minimum[x.id]||0)).join('')+'</div></details>',button('clear-reserves','清除预留','quiet')+button('save-minimum','保存预留','primary'));
       const planEditor=modal('reservePlanDialog','添加菜谱预留','<div class="reserve-editor">'+select('reserveRecipe','菜谱',[...catalog.recipes.values()].sort((a,b)=>(a.order||0)-(b.order||0)),catalog.data.recipes[0].id)+number('reserveServings','份数',1,1,21)+'</div>','<button type="button" data-dialog-close>取消</button>'+button('add-plan','确认添加','primary'));
-      const currentPlans=state.plans.filter(x=>catalog.recipes.get(x.recipeId).type===type);
-      const mealOptions='<div class="meal-options">'+select('currentPlan','使用的预留计划',[{id:'',name:'未指定'},...currentPlans.map(x=>({id:x.id,name:catalog.recipes.get(x.recipeId).name+' ×'+x.servings}))],foodDraft.currentPlanId)+checkbox('avoidRecipe','避免追加成其他菜谱',foodDraft.avoidOtherRecipes)+'</div>';
+      const mealOptions='<div class="meal-options">'+checkbox('avoidRecipe','避免追加成其他菜谱',foodDraft.avoidOtherRecipes)+'</div>';
       const conditions=modal('foodConditions','本餐条件',mealStrategyFields(state)+ctx.capacityForm(mealOptions,timing.at),button('save-food-conditions','保存条件','primary'));
       const reserveCount=state.plans.length+Object.values(state.minimum).filter(n=>n>0).length;
       const levelRecipes=[...catalog.recipes.values()].sort((a,b)=>Number(b.type===type)-Number(a.type===type)||(a.order||0)-(b.order||0));
@@ -268,7 +291,7 @@ export function createGameViews(ctx) {
         '<div class="meal-choice-heading"><span>'+e(DISH_TYPES[type])+'</span><div>'+
         '<button type="button" class="quiet" data-dialog="recipeLevelsDialog">菜谱等级</button>'+
         '<button type="button" class="quiet" data-dialog="weekDialog">本周设置</button></div></div>'+
-        foodMealRecipe(forecast.mealLabel)+forecast.supply+preparation+'</section>';
+        foodMealRecipe(forecast.mealLabel)+'<div id="readyReservations" aria-live="polite">'+readyReservations()+'</div>'+forecast.supply+preparation+'</section>';
       return '<div class="game-topline"><h2>食材规划</h2>'+actions+'</div>'+
         '<div class="split game-split meal-layout">'+inventory+cooking+
         '<section class="game-panel result-panel" id="mealResult" tabindex="-1">'+result+'</section></div>'+

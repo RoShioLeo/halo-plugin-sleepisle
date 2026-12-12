@@ -111,20 +111,30 @@ export function planMeal(catalog,{inventory,recipeId,settings={},plans=[],minimu
     const plan=plans.find(x=>x.id===currentPlanId);
     if(!plan||plan.recipeId!==recipeId)throw new Error('本餐与选中的待做计划不一致');
   }
-  const capacity=potCapacity(settings),reserve=reserveInventory(catalog,inventory,plans,minimum,currentPlanId);
+  const capacity=potCapacity(settings);
+  // A serving can use its own stock before the whole batch is ready. Other
+  // recipes and explicit ingredient floors still constrain the main course.
+  const mainReserve=reserveInventory(catalog,inventory,currentPlanId?plans.filter(p=>p.recipeId!==recipeId):plans,minimum);
   const base=Object.fromEntries(recipe.ingredients.map(x=>[x.id,x.quantity]));
   const issues=[];
   if(recipe.quantity>capacity.total)issues.push('菜谱需要 '+recipe.quantity+' 个位置，本餐容量只有 '+capacity.total);
   for(const item of recipe.ingredients) {
     const stock=inventory[item.id]||0;
     if(stock<item.quantity)issues.push(catalog.ingredients.get(item.id).name+'缺少 '+(item.quantity-stock));
-    else if(stock-item.quantity<(reserve.protected[item.id]||0))issues.push(catalog.ingredients.get(item.id).name+'的本餐主料与预留冲突');
+    else if(stock-item.quantity<(mainReserve.protected[item.id]||0))issues.push(catalog.ingredients.get(item.id).name+'的本餐主料与预留冲突');
   }
   if(!issues.length&&avoidOtherRecipes){
     const competing=higherStrengthRecipe(catalog,recipe,recipeLevels,recipeLevel);
     if(competing)issues.push('按当前菜谱等级，这份主料会优先做成「'+competing.name+'」');
   }
-  if(issues.length)return {ok:false,issues,recipe,capacity,reserve};
+  // Calculate filler protection and remaining shortages after releasing just one serving.
+  let reserve=mainReserve;
+  if(currentPlanId){
+    const afterMain={...inventory};
+    for(const {id,quantity} of recipe.ingredients)afterMain[id]=Math.max(0,(inventory[id]||0)-quantity);
+    reserve=reserveInventory(catalog,afterMain,plans,minimum,currentPlanId);
+  }
+  if(issues.length)return {ok:false,issues,recipe,capacity,reserve,currentPlanId};
   const caps=Object.fromEntries([...catalog.ingredients.keys()].map(id=>{
     const kept=Math.max(reserve.protected[id]||0,extraReserve[id]||0);
     const available=(inventory[id]||0)-(base[id]||0)-kept;
