@@ -165,20 +165,27 @@ public final class AccountArchives {
     }
     private void validatePlanning(JsonNode plan){
         if(plan.path("kind").asText().equals("single")){
-            int fields=13+(plan.hasNonNull("forecastAt")?1:0)+(plan.has("selectionMode")?1:0)+(plan.has("manualPreparation")?1:0)+(plan.has("suggested")?1:0);
+            int fields=13+(plan.has("slotOffset")?1:0)+(plan.hasNonNull("previousAt")?1:0)+(plan.hasNonNull("forecastAt")?1:0)+(plan.has("selectionMode")?1:0)+(plan.has("manualPreparation")?1:0)+(plan.has("suggested")?1:0);
             if(!plan.isObject()||plan.size()!=fields)throw VisionClient.bad("已保存单餐格式无效");
+            if(plan.has("slotOffset"))whole(plan.path("slotOffset"),-840,840,"餐次时区");
             if(plan.has("selectionMode")&&!Set.of("auto","manual").contains(plan.path("selectionMode").asText()))throw VisionClient.bad("选菜模式无效");
             if(plan.has("manualPreparation")&&!plan.path("manualPreparation").isBoolean())throw VisionClient.bad("备餐方式无效");
             if(plan.has("suggested")&&!plan.path("suggested").isBoolean())throw VisionClient.bad("料理建议格式无效");
-            text(plan.path("id"),100,"单餐编号");instant(plan.path("createdAt"),"规划时间");instant(plan.path("slot"),"餐次标记");
+            text(plan.path("id"),100,"单餐编号");var created=instant(plan.path("createdAt"),"规划时间");var slot=instant(plan.path("slot"),"餐次标记");
             var recipe=plan.path("recipeId").asText();var data=find("recipes",recipe);
             if(!Set.of("mixed-curry","mixed-salad","mixed-dessert").contains(recipe)&&data==null)throw VisionClient.bad("规划料理无效");
             if(plan.hasNonNull("currentPlanId"))text(plan.path("currentPlanId"),100,"规划预留编号");
             if(!plan.has("currentPlanId")||!plan.path("avoidOtherRecipes").isBoolean()||!Set.of("planned","cooked").contains(plan.path("status").asText()))throw VisionClient.bad("单餐条件无效");
             decimal(plan.path("hours"),0,168);whole(plan.path("recipeLevel"),1,70,"菜谱等级");
             if(plan.hasNonNull("forecastAt")){
-                var at=instant(plan.path("forecastAt"),"备餐时间");var created=instant(plan.path("createdAt"),"规划时间");
+                var at=instant(plan.path("forecastAt"),"备餐时间");
                 if(at.isBefore(created)||at.toEpochMilli()-created.toEpochMilli()>604800000L)throw VisionClient.bad("备餐时间无效");
+            }
+            if(plan.hasNonNull("previousAt")){
+                var at=instant(plan.path("previousAt"),"上一餐时间");
+                if(plan.has("forecastAt")||plan.path("hours").asDouble()!=0||at.isBefore(slot)||at.isAfter(created)
+                    ||at.toEpochMilli()-slot.toEpochMilli()>=11*3600000L||created.toEpochMilli()-slot.toEpochMilli()>24*3600000L)
+                    throw VisionClient.bad("上一餐时间无效");
             }
             long capacity=whole(plan.path("capacity"),1,5000,"已保存锅容量");whole(plan.path("strength"),0,9007199254740991L,"料理收益");
             var used=plan.path("used");counts(used);long quantity=0;for(var value:used)quantity+=value.asLong();

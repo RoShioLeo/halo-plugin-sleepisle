@@ -1,5 +1,5 @@
 import {replaceSingleMeal,selectSingleMeal} from './single-meal.js';
-import {completedMealSlots} from './meal-planner.js';
+import {completedMealSlots,localMealSlot,previousMealWindow} from './meal-planner.js';
 import {planningPreparation,savedPreparation} from './preparation.js';
 
 export const mealRecipeChoice=plan=>plan?.kind==='single'?plan.status==='planned'&&plan.selectionMode==='auto'?'auto':plan.recipeId:'auto';
@@ -16,6 +16,8 @@ function inputs(state){
 export function refreshMealSelection(catalog,before,next,now=new Date()){
   const plan=next.mealPlanning;
   if(plan?.kind!=='single'||plan.status!=='planned'||plan.selectionMode!=='auto'||plan.id!==before.mealPlanning?.id||inputs(before)===inputs(next))return;
+  // Keep an unconfirmed recipe and its allocation available for a late cook.
+  if(!plan.suggested&&localMealSlot(plan)===previousMealWindow(now).key)return;
   // Incomplete team inputs must not prevent saving profiles or settings.
   try{
     const preparation=planningPreparation(catalog,next,savedPreparation(plan,now),now);

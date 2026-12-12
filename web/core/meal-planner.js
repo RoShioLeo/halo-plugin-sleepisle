@@ -12,13 +12,42 @@ export function mealWindow(now=new Date()) {
 export function validMealHours(hours) {
   return Array.isArray(hours)&&hours.length===3&&hours.every(Number.isInteger)&&hours[0]>=4&&hours[0]<12&&hours[1]>=12&&hours[1]<18&&(hours[2]>=18&&hours[2]<24||hours[2]>=0&&hours[2]<4);
 }
+export function previousMealWindow(now=new Date()){
+  return mealWindow(mealWindow(now).start.getTime()-1);
+}
+export function mealTimeInWindow(window,hour,minute=0){
+  const at=new Date(window.start);
+  if(window.index===2&&hour<4)at.setDate(at.getDate()+1);
+  at.setHours(hour,minute,0,0);
+  return at;
+}
 export function nextMealTime(window,hours) {
-  const next=mealWindow(window.end),at=new Date(next.start),hour=hours[next.index];
-  if(next.index===2&&hour<4)at.setDate(at.getDate()+1);
-  at.setHours(hour,0,0,0);return at;
+  const next=mealWindow(window.end);
+  return mealTimeInWindow(next,hours[next.index]);
+}
+// Keep the game date and meal when a phone changes zones. Actual inventory/confirmation
+// timestamps stay absolute. Older archives have no offset and retain their original key.
+export function localMealSlot(record){
+  const slot=record?.slot,offset=record?.slotOffset;
+  if(!Number.isInteger(offset)||Math.abs(offset)>840||!Number.isFinite(Date.parse(slot)))return slot;
+  const at=new Date(slot);
+  if(at.getTimezoneOffset()===offset)return slot;
+  const wall=new Date(at.getTime()-offset*60000);
+  return new Date(wall.getUTCFullYear(),wall.getUTCMonth(),wall.getUTCDate(),wall.getUTCHours(),wall.getUTCMinutes()).toISOString();
+}
+export function localMealTime(plan){
+  const at=plan.previousAt||plan.forecastAt||plan.createdAt;
+  const slot=localMealSlot(plan);
+  return slot===plan.slot?at:new Date(Date.parse(at)+(Date.parse(slot)-Date.parse(plan.slot))).toISOString();
 }
 export function completedMealSlots(state) {
-  return new Set([state.completedMeal,...(state.meals||[]).map(meal=>meal?.slot)].filter(Boolean));
+  const receipts=state.meals||[],latest=state.completedMeal;
+  const completed=new Set(receipts.map(localMealSlot).filter(Boolean));
+  if(latest&&!receipts.some(meal=>meal?.slot===latest)){
+    const plan=state.mealPlanning;
+    completed.add(plan?.status==='cooked'&&plan.slot===latest?localMealSlot(plan):latest);
+  }
+  return completed;
 }
 export function firstUncookedWindow(at,completed){
   let window=mealWindow(at);

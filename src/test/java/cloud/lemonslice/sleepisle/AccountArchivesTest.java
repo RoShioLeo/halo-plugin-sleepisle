@@ -132,6 +132,21 @@ class AccountArchivesTest {
         var manual=state.deepCopy();
         ((ObjectNode)manual.path("mealPlanning")).put("manualPreparation",true).put("hours",0).remove("forecastAt");
         assertTrue(archives.validate(manual).path("mealPlanning").path("manualPreparation").asBoolean());
+        var late=manual.deepCopy();
+        var latePlan=(ObjectNode)late.path("mealPlanning");
+        latePlan.put("slotOffset",-480).put("previousAt","2026-11-30T02:50:00.000Z").put("createdAt","2026-11-30T04:15:00.000Z");
+        assertEquals(latePlan,archives.validate(late).path("mealPlanning"));
+        latePlan.put("slotOffset",841);
+        assertThrows(ResponseStatusException.class,()->archives.validate(late));
+        latePlan.put("slotOffset",-480);
+        for(String invalid:new String[]{"bad","2026-11-29T19:00:00.000Z","2026-11-30T06:00:00.000Z"}){
+            var bad=late.deepCopy();((ObjectNode)bad.path("mealPlanning")).put("previousAt",invalid);
+            assertThrows(ResponseStatusException.class,()->archives.validate(bad));
+        }
+        latePlan.put("hours",1);
+        assertThrows(ResponseStatusException.class,()->archives.validate(late));
+        latePlan.put("hours",0).put("forecastAt","2026-11-30T04:30:00.000Z");
+        assertThrows(ResponseStatusException.class,()->archives.validate(late));
         for(String key:new String[]{"status","slot","recipeId","forecastAt","suggested"}){
             var bad=state.deepCopy();((ObjectNode)bad.path("mealPlanning")).put(key,"bad");assertThrows(ResponseStatusException.class,()->archives.validate(bad));
         }

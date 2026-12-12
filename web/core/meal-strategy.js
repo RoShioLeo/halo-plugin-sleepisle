@@ -1,4 +1,5 @@
 import {weekKey} from './week.js';
+import {localMealSlot} from './meal-planner.js';
 
 export const MEAL_STRATEGIES={balanced:'综合规划',energy:'能量优先',even:'均衡练级',target:'定向练级'};
 const MAX_LEVEL=70;
@@ -12,7 +13,7 @@ export function mealStrategy(catalog,state,now){
   const mode=selected==='target'&&!targetId?'balanced':selected;
   const counts={},week=weekKey(now);
   for(const meal of state.meals||[]){
-    const at=meal?.slot||meal?.time;
+    const at=localMealSlot(meal)||meal?.time;
     if(!at||!Number.isFinite(Date.parse(at))||weekKey(at)!==week)continue;
     const recipe=catalog.recipes.get(meal?.recipeId)||catalog.single('recipes',meal?.recipe||'');
     if(recipe)counts[recipe.id]=(counts[recipe.id]||0)+1;

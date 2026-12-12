@@ -15,7 +15,8 @@ function remainingSlots(settings,{now,at,hours,supply,completed},first) {
   for(let date=nextMealTime(first,mealHours);weekKey(date)===week;date=nextMealTime(mealWindow(date),mealHours)){
     const window=mealWindow(date);
     if(completed.has(window.key))continue;
-    const elapsed=hours+(date-at)/3600000;
+    // Backfilling a meal starts with today's real bag. Elapsed hours before now cannot arrive twice.
+    const elapsed=hours+Math.max(0,date-Math.max(now,at))/3600000;
     const arrivals=Object.fromEntries(daily.map(([id,rate])=>[id,arrivalCount(rate,elapsed)-arrivalCount(rate,hours)]));
     const additions=Object.fromEntries(daily.map(([id])=>[id,arrivals[id]-(previous[id]||0)]));
     const futureSettings={...settings,actualPot:null,skillBonus:0,eventPotBonus:0,sunday:window.sunday};

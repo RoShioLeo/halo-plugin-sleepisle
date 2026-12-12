@@ -1,4 +1,4 @@
-import {completedMealSlots,mealWindow,nextMealTime,validMealHours} from './meal-planner.js';
+import {completedMealSlots,localMealSlot,localMealTime,mealWindow,previousMealWindow,mealTimeInWindow,nextMealTime,validMealHours} from './meal-planner.js';
 import {consumeReservation} from './food.js';
 import {currentForecast,projectedInventory} from './week.js';
 
@@ -22,9 +22,24 @@ export function inventoryHours(state,at,now=at){
   return boundedHours(inventoryTime(state)??now.getTime(),at);
 }
 
-export function cookingTimeAt(value,now=new Date()){
+// The previous slot may be on yesterday's calendar date, including a dinner ending at 04:00.
+export function previousMealTime(state,now=new Date()){
+  const previous=previousMealWindow(now),plan=state.mealPlanning;
+  if(completedMealSlots(state).has(previous.key))return null;
+  if(plan?.status==='planned'&&localMealSlot(plan)===previous.key){
+    const at=new Date(localMealTime(plan));
+    if(at>=previous.start&&at<previous.end)return at.toISOString();
+  }
+  const hours=state.settings?.mealHours;
+  return mealTimeInWindow(previous,(validMealHours(hours)?hours:[8,12,18])[previous.index]).toISOString();
+}
+
+export function cookingTimeAt(value,now=new Date(),completed=new Set()){
   if(!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value))throw new Error('请选择料理时间');
   const [hour,minute]=value.split(':').map(Number);
+  const previous=previousMealWindow(now);
+  const candidate=mealTimeInWindow(previous,hour,minute);
+  if(!completed.has(previous.key)&&candidate>=previous.start&&candidate<previous.end)return candidate.toISOString();
   const at=new Date(now),currentMinute=new Date(now);
   currentMinute.setSeconds(0,0);
   at.setHours(hour,minute,0,0);
@@ -62,15 +77,21 @@ export function preparationTiming(state,{hours,forecastAt}={},now=new Date()){
   const start=inventoryTime(state)??nowMillis;
   const manualHours=hours==null?null:preparationHours(hours);
   const target=forecastAt?Date.parse(forecastAt):Math.min(start,nowMillis)+(manualHours??0)*HOUR;
-  const requestedAt=new Date(Math.max(nowMillis,target)),currentSlot=mealWindow(now).key;
-  const completed=completedMealSlots(state),skip=completed.has(mealWindow(requestedAt).key);
+  const currentSlot=mealWindow(now).key,previous=previousMealWindow(now);
+  const completed=completedMealSlots(state);
+  const previousMealDone=completed.has(previous.key),currentMealDone=completed.has(currentSlot);
+  const previousMeal=Boolean(forecastAt&&!previousMealDone&&target>=previous.start&&target<previous.end);
+  if(previousMeal)return {at:new Date(target),hours:0,future:false,laterMeal:false,previousMeal,previousMealDone,currentMealDone};
+  const requestedAt=new Date(Math.max(nowMillis,target)),skip=completed.has(mealWindow(requestedAt).key);
   const at=skip?nextUncookedMealTime(requestedAt,state.settings?.mealHours,completed):requestedAt;
   const manualDuration=skip&&manualHours!==0?null:manualHours;
-  return {at,hours:manualDuration??boundedHours(start,at),future:at>now,laterMeal:mealWindow(at).key!==currentSlot,currentMealDone:completed.has(currentSlot)};
+  return {at,hours:manualDuration??boundedHours(start,at),future:at>now,laterMeal:mealWindow(at).key!==currentSlot,previousMeal,previousMealDone,currentMealDone};
 }
 
 export function planningPreparation(catalog,state,draft,now){
   const timing=preparationTiming(state,draft,now);
+  if(timing.previousMeal)return {hours:0,forecastAt:null,previousAt:timing.at.toISOString(),manualPreparation:true};
+  if(draft.forecastAt&&Date.parse(draft.forecastAt)<mealWindow(now).start)throw new Error('这餐已确认或已超出上一餐，请重选餐次');
   const manual=draft.hours!=null;
   const canEstimate=!timing.hours||manual||currentForecast(catalog,state).available;
   const hours=canEstimate?timing.hours:0;
@@ -80,22 +101,27 @@ export function planningPreparation(catalog,state,draft,now){
 
 export function savedPreparation(plan,now=new Date()){
   if(plan?.status!=='planned')return {hours:null,forecastAt:null};
-  const forecastAt=Date.parse(plan.forecastAt)>now?plan.forecastAt:null;
+  const slot=localMealSlot(plan),at=localMealTime(plan);
+  if(!plan.suggested&&slot===previousMealWindow(now).key){
+    return {hours:0,forecastAt:mealWindow(at).key===slot?at:slot};
+  }
+  const forecastAt=plan.forecastAt&&Date.parse(at)>now?at:null;
   return {hours:plan.manualPreparation?plan.hours:null,forecastAt};
 }
 
 export function preparationDate(options,now){
-  return new Date(options.forecastAt||new Date(now).getTime()+(options.hours??0)*HOUR);
+  return new Date(options.previousAt||options.forecastAt||new Date(now).getTime()+(options.hours??0)*HOUR);
 }
 
 export function earlierMealUses(state,slot){
   const uses=new Map((state.plannedMealUses||[]).map(use=>[use.slot,use]));
   const plan=state.mealPlanning;
   if(plan?.kind==='single'){
-    uses.delete(plan.slot);
+    const target=localMealSlot(plan);
+    uses.delete(target);
     if(plan.status==='planned'&&!plan.suggested&&plan.strength>0){
-      const at=plan.forecastAt||plan.createdAt;
-      uses.set(plan.slot,{slot:plan.slot,at:at<plan.slot?plan.slot:at,used:plan.used,currentPlanId:plan.currentPlanId||null});
+      const at=plan.forecastAt?localMealTime(plan):plan.createdAt;
+      uses.set(target,{slot:target,at:at<target?target:at,used:plan.used,currentPlanId:plan.currentPlanId||null});
     }
   }
   const completed=completedMealSlots(state),recordedAt=inventoryTime(state);

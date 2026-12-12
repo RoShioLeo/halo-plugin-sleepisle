@@ -1,12 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {catalog,example,profile} from './helpers.mjs';
-import {calendarBrief} from '../web/calendar-view.js';
+import {calendarBrief,EventCalendarView} from '../web/calendar-view.js';
 import {calendarWindow} from '../web/core/calendar.js';
 import {createGameViews,exhaustedExtras} from '../web/game-view.js';
 import {createWeekViews} from '../web/week-view.js';
 import {grade} from '../web/core/math.js';
 import {initialState} from '../web/core/storage.js';
+
+test('the next event uses its own dated label and matching art, without fabricated icons',()=>{
+  const view=Object.assign(Object.create(EventCalendarView.prototype),{e:value=>value.replaceAll('<','&lt;')});
+  const entry=period('holiday','2026-12-21T04:00','2026-12-28T03:59');
+  entry.event.title='「佳节2026」';
+  const upcoming=view.briefEvent(entry,true);
+  assert.match(upcoming,/下一场<time [^>]*data-tone="rose"[^>]*>12\/21<\/time>/);
+  assert.match(upcoming,/calendar-holiday\.png/);assert.match(upcoming,/>佳节2026</);
+  const active=view.briefEvent(entry,false,2);
+  assert.match(active,/进行中/);assert.match(active,/\+1/);assert.doesNotMatch(active,/brief-date/);
+  entry.event.title='未知企划<img>';
+  assert.doesNotMatch(view.briefEvent(entry,true),/<img/);
+});
 
 const period=(id,start,end)=>({event:{id},period:{start:+new Date(start),end:+new Date(end),endsAt:end},key:id+start});
 test('compact calendar separates a running week, concurrent events and the nearest future announcement',()=>{

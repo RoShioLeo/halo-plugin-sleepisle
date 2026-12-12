@@ -40,9 +40,11 @@ test('only an explicit adjustment uses new filler and a selected missing recipe 
   assert.equal(materializeSingleMeal(catalog,state).ok,false);state.inventory.apple=20;
   assert.equal(materializeSingleMeal(catalog,state).ok,true);assert.equal(state.mealPlanning.recipeId,'FANCY_APPLE_CURRY');
 });
-test('clock changes never expire a selected actual-stock meal; a new bag can start the next cycle',async()=>{
+test('an unconfirmed meal survives its next slot and only a later cycle starts a new meal on bag updates',async()=>{
   const state=setup(),store=savedStore(state),noon=new Date(2026,10,30,13);
-  assert.equal(needsNewMeal(state,morning),false);assert.equal(needsNewMeal(state,noon),true);
+  assert.equal(needsNewMeal(state,morning),false);assert.equal(needsNewMeal(state,noon),false);
+  assert.equal(needsNewMeal(state,new Date(2026,10,30,18)),true);
+  assert.equal(needsNewMeal({...state,mealPlanning:{...state.mealPlanning,suggested:true}},noon),true);
   const cooked=await store.confirmMeal(0,materializeSingleMeal(catalog,state),noon);
   assert.equal(cooked.mealPlanning.status,'cooked');assert.equal(needsNewMeal(cooked,morning),true);
   assert.equal(cooked.completedMeal,mealWindow(morning).key);

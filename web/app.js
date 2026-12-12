@@ -4,13 +4,13 @@ import { grade, production,profileAtLevel } from './core/math.js';
 import {ingredientUses} from './core/uses.js';
 import {evaluateTeam} from './core/team.js';
 import {trainingAdvice,trainingContext,TRAINING_LEVEL_CAP} from './core/training-advice.js';
-import {completedMealSlots,mealWindow} from './core/meal-planner.js';
+import {completedMealSlots,localMealSlot,localMealTime,mealWindow,previousMealWindow} from './core/meal-planner.js';
 import { DISH_TYPES, getRecipe, mixedRecipe, potCapacity } from './core/food.js';
 import { Store, validateState } from './core/storage.js';
 import { mergeProfileEdits } from './core/profile-edits.js';
 import {replaceSingleMeal,selectSingleMeal,materializeSingleMeal,needsNewMeal} from './core/single-meal.js';
 import {mealRecipeChoice} from './core/meal-selection.js';
-import {cookingTimeAt,earlierMealUses,inventoryTime,inventoryHours,nextMealPreparation,preparationTiming,planningPreparation,savedPreparation} from './core/preparation.js';
+import {cookingTimeAt,earlierMealUses,inventoryTime,inventoryHours,nextMealPreparation,previousMealTime,preparationTiming,planningPreparation,savedPreparation} from './core/preparation.js';
 import { AccountStore,AccountTransport } from './core/account.js';
 import {bagSnapshot,confirmedRecipeLevels} from './core/recognition.js';
 import {recognizeCapture,recognizePokemonGroup,regroupPokemonBatch} from './core/capture-recognition.js';
@@ -232,19 +232,24 @@ function reservationForm() {
 function mealView(now=new Date()) {
   if(!meal)return '<h2>料理方案</h2>'+emptyState('img/mainskill/pot.png','待规划');
   const level='<div class="metric meal-level-metric">'+(catalog.recipes.has(meal.recipe.id)?countInput('currentRecipeLevel','当前菜谱等级',state.settings.recipeLevels[meal.recipe.id]||1,1,70,'inputmode="numeric"'):'<strong>—</strong>')+'<span>菜谱等级</span></div>';
-  const plan=state.mealPlanning,at=Date.parse(plan.forecastAt)>Date.parse(plan.createdAt)?plan.forecastAt:null,time=mealWindow(plan.slot).label;
-  const laterMeal=plan.slot>mealWindow(now).key;
-  const timing=time?'<span class="meal-time">'+e(time)+(at?' <time datetime="'+e(at)+'">'+e(new Date(at).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false}))+'</time>':'')+'</span>':'';
+  const plan=state.mealPlanning,slot=localMealSlot(plan),current=mealWindow(now).key;
+  const previousMeal=slot===previousMealWindow(now).key,laterMeal=slot>current;
+  const at=plan.previousAt||Date.parse(plan.forecastAt)>Date.parse(plan.createdAt)?localMealTime(plan):null;
+  const time=mealWindow(slot).label;
+  const title=meal.cooked?'已做这餐':previousMeal?'上一餐方案':laterMeal?'下一餐方案':slot<current?'历史方案':'本餐方案';
+  const date=new Date(slot);
+  const stamp=(previousMeal||laterMeal?date.getMonth()+1+'/'+date.getDate()+' ':'')+time;
+  const timing=time?'<span class="meal-time">'+e(stamp)+(at?' <time datetime="'+e(at)+'">'+e(new Date(at).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false}))+'</time>':'')+'</span>':'';
   const estimated=meal.hasEarlierMealUses?'<span class="meal-time">已计前餐用料</span>':meal.ok&&meal.projected?'<span class="meal-time">含预计食材</span>':'';
-  const heading='<div class="result-title"><div><div class="meal-title-line"><h2>'+(meal.cooked?'已做这餐':laterMeal?'下一餐方案':'本餐方案')+'</h2>'+timing+estimated+'</div><p class="recipe-name">'+e(meal.recipe.name)+'</p></div>'+image(meal.recipe.image,meal.recipe.name)+'</div>';
+  const heading='<div class="result-title"><div><div class="meal-title-line"><h2>'+title+'</h2>'+timing+estimated+'</div><p class="recipe-name">'+e(meal.recipe.name)+'</p></div>'+image(meal.recipe.image,meal.recipe.name)+'</div>';
   const metrics='<div class="metrics meal-metrics"><div class="metric"><strong>'+fmt(meal.strength)+'</strong><span>'+'预计收益'+(!meal.cooked?help('追加食材基础能量 '+fmt(meal.extraEnergy)+'。','追加食材收益'):'')+'</span></div><div class="metric"><strong>'+meal.usedQuantity+' / '+meal.capacity.total+'</strong><span>使用容量</span></div>'+level+'</div>';
   if(meal.cooked)return heading+metrics+'<h3 class="meal-section-title">已用食材</h3><div class="cooked-ingredients">'+Object.entries(meal.used).filter(([,n])=>n>0).map(([id,n])=>ingredientCount(catalog.ingredients.get(id),n)).join('')+'</div>';
   if(!meal.ok){
-    const elapsed=inventoryHours(state,now);
+    const elapsed=previousMeal?0:inventoryHours(state,now);
     const needed={...meal.used};
-    for(const use of earlierMealUses(state,plan.slot))for(const id of Object.keys(needed))needed[id]+=use.used[id]||0;
+    for(const use of earlierMealUses(state,slot))for(const id of Object.keys(needed))needed[id]+=use.used[id]||0;
     const wait=waitForIngredients(needed,state.inventory,currentForecast(catalog,state),elapsed);
-    return heading+notice(meal.issues,true)+(!wait.ready?'<p class="metadata">'+(wait.hours==null?'缺料暂无队伍供给':'预计还需 '+wait.hours+' 小时备齐')+'</p>':'')+'<div class="actions">'+button('adjust-meal','调整用料')+'<button type="button" data-import="inventory">更新背包</button></div>';
+    return heading+notice(meal.issues,true)+(!previousMeal&&!wait.ready?'<p class="metadata">'+(wait.hours==null?'缺料暂无队伍供给':'预计还需 '+wait.hours+' 小时备齐')+'</p>':'')+'<div class="actions">'+button('adjust-meal','调整用料')+'<button type="button" data-import="inventory">更新背包</button></div>';
   }
   const rows=ingredients().filter(x=>(meal.used[x.id]||0)>0);
   const depleted=exhaustedExtras(meal);
@@ -268,6 +273,7 @@ function renderFood(){
   recommendedRecipeId=plan?.status==='planned'&&plan.selectionMode==='auto'?plan.recipeId:null;
   $('content').innerHTML=gameViews.food(mealView(now),preparationTiming(state,foodDraft,now),now);
   $('mealResult').classList.toggle('has-meal',Boolean(meal));
+  syncSegment('.meal-timing');
   formDraft.remember();
 }
 function refreshFoodClock(){
@@ -275,6 +281,9 @@ function refreshFoodClock(){
 }
 function syncMeal(now=new Date()){
   meal=materializeSingleMeal(catalog,state,state.mealPlanning,now);
+  if(foodDraftPending&&foodDraft.forecastAt&&completedMealSlots(state).has(mealWindow(foodDraft.forecastAt).key)){
+    foodDraftPending=false;
+  }
   const plan=state.mealPlanning;
   if(!foodDraftPending&&plan?.kind==='single')Object.assign(foodDraft,{type:state.dishType,mealRecipe:mealRecipeChoice(plan),recipeLevel:state.settings.recipeLevels[plan.recipeId]||1,currentPlanId:plan.currentPlanId||'',avoidOtherRecipes:plan.avoidOtherRecipes,...savedPreparation(plan,now)});
 }
@@ -288,13 +297,16 @@ function editMealTime(forecastAt=null){
 }
 function refreshCookingTime(field,now){
   const timing=preparationTiming(state,foodDraft,now);
-  const forecast=gameViews.foodTiming(timing,now),date=$('cookingTimeDate'),prepare=$('prepareMealTime');
+  const forecast=gameViews.foodTiming(timing,now),date=$('cookingTimeDate');
   if(field.value!==forecast.clock)field.value=forecast.clock;
   field.defaultValue=forecast.clock;
-  date.textContent=forecast.date;date.hidden=!forecast.date;
+  date.textContent=forecast.date;
   document.querySelector('.cooking-time .help-popup').textContent=forecast.help;
-  prepare.dataset.action=forecast.prepareAction;
-  prepare.textContent=forecast.prepareLabel;prepare.hidden=timing.currentMealDone;
+  for(const choice of document.querySelectorAll('.meal-timing button')){
+    choice.setAttribute('aria-pressed',String(choice.dataset.action==='prepare-'+forecast.slot+'-meal'));
+  }
+  syncSegment('.meal-timing',true);
+  updatePotPreview();
   $('planMeal').textContent='规划'+forecast.mealLabel;
   document.querySelector('[data-choice-field="mealRecipe"]').outerHTML=gameViews.foodMealRecipe(forecast.mealLabel);
   $('capacityTotal').textContent=forecast.capacity;
@@ -562,10 +574,14 @@ async function action(name,target) {
     await mutate(s=>{s.minimum={};s.plans=[];});refreshReservePlans();document.querySelectorAll('[data-minimum]').forEach(field=>field.value='0');
     for(const saved of dialogSnapshots.get($('reserveDialog'))||[])if(saved.el.matches('[data-minimum]'))saved.value='0';
   }
-  else if(name==='prepare-next-meal'||name==='prepare-current-meal'){
-    const next=name==='prepare-next-meal'?nextMealPreparation(new Date(),state.settings.mealHours,completedMealSlots(state),state):null;
-    editMealTime(next?.at);
-    renderFood();
+  else if(['prepare-previous-meal','prepare-current-meal','prepare-next-meal'].includes(name)){
+    const now=new Date();
+    if(name==='prepare-previous-meal'){
+      const previous=previousMealTime(state,now);
+      if(!previous)throw new Error('上一餐已确认');
+      editMealTime(previous);
+    }else editMealTime(name==='prepare-next-meal'?nextMealPreparation(now,state.settings.mealHours,completedMealSlots(state),state).at:null);
+    refreshCookingTime($('cookingTime'),now);
   }
   else if(name==='plan-meal'){
     const recipeId=state.mealPlanning?.status==='cooked'&&!foodDraftPending?'auto':foodDraft.mealRecipe;
@@ -587,7 +603,12 @@ async function action(name,target) {
     await mutate(s=>{for(const [id,level]of levels){if(level===1)delete s.settings.recipeLevels[id];else s.settings.recipeLevels[id]=level;}});
     renderFood();status('菜谱等级已保存');
   }
-  else if(name==='confirm-meal'){const selected=meal;await persist(revision=>store.confirmMeal(revision,selected));renderFood();status('已记录这餐');}
+  else if(name==='confirm-meal'){
+    const selected=meal,slot=localMealSlot(state.mealPlanning);
+    await persist(revision=>store.confirmMeal(revision,selected));
+    if(!foodDraft.forecastAt&&slot===mealWindow().key)foodDraftPending=false;
+    renderFood();status('已记录这餐');
+  }
   else if(name==='save-team'){await teamSettings();teamResult=null;renderTeam();status('当前队伍和本周条件已保存');}
   else if(name==='save-team-conditions'){await teamSettings();teamResult=null;renderTeam();status('本周条件已保存');}
   else if(name==='save-food-conditions'){await foodSettings();await ensureFoodMeal();renderFood();status('本餐条件已保存');}
@@ -869,7 +890,7 @@ function updateWeekFields(id){
 }
 function updatePotPreview(){
   if(!$('potPreview'))return;
-  const sunday=mealWindow().sunday;
+  const sunday=mealWindow(preparationTiming(state,foodDraft).at).sunday;
   $('potSunday').hidden=!sunday;
   try{$('potPreview').textContent=potCapacity({basePot:nullable('basePot'),actualPot:nullable('actualPot'),skillBonus:nullable('skillBonus')||0,eventPotBonus:nullable('eventPotBonus')||0,sunday,goodCamp:state.settings.goodCamp}).total+' 个锅位';}
   catch{$('potPreview').textContent='请检查容量';}
@@ -997,7 +1018,7 @@ async function boot() {
   render();await restoreSavedPlanning();updateCaptureHelp();
   const aiReady=loadAiStatus().then(()=>{if(aiStatus.administrator&&new URLSearchParams(location.search).get('manage')==='calendar')calendarAdmin.open();});
   $('backupHelp').innerHTML=help('包含宝可梦、食材背包、自选预留、菜谱等级、队伍、本周条件、各岛设置和固定的本餐方案。恢复备份会替换当前存档，导入前会再次确认。','备份范围');
-  const tabResizeObserver=new ResizeObserver(()=>['.tabs','.grade-list','.recommend-modes','#shareCaptureKinds','#pokemonCaptureModes'].forEach(selector=>syncSegment(selector)));
+  const tabResizeObserver=new ResizeObserver(()=>['.tabs','.grade-list','.recommend-modes','.meal-timing','#shareCaptureKinds','#pokemonCaptureModes'].forEach(selector=>syncSegment(selector)));
   for(const selector of ['.tabs','#shareCaptureKinds','#pokemonCaptureModes'])tabResizeObserver.observe(document.querySelector(selector));
   document.addEventListener('toggle',event=>{if(event.target.id==='gradeDetails'&&event.target.open)syncSegment('.grade-list');},true);
   if(store instanceof AccountStore){
@@ -1114,7 +1135,7 @@ async function boot() {
         }
       } else if(event.target.id==='cookingTime'&&event.target.value){
         const now=new Date();
-        editMealTime(cookingTimeAt(event.target.value,now));
+        editMealTime(cookingTimeAt(event.target.value,now,completedMealSlots(state)));
         refreshCookingTime(event.target,now);
       } else if(event.target.id==='mealStrategy'){
         $('mealTargetField').hidden=!['balanced','target'].includes(event.target.value);

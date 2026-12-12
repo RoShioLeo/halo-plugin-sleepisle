@@ -1,6 +1,6 @@
 import { integer } from './catalog.js';
 import { consumeReservation,DEFAULT_BASE_POT,getRecipe } from './food.js';
-import { completedMealSlots,mealWindow } from './meal-planner.js';
+import { completedMealSlots,localMealSlot,mealWindow } from './meal-planner.js';
 import { materializeSingleMeal,sameCounts } from './single-meal.js';
 import { mergeProfileEdits } from './profile-edits.js';
 import { MAX_PLANNED_MEAL_USES,preparationHours,rebasePreparation } from './preparation.js';
@@ -49,14 +49,18 @@ function validatePlanning(catalog,plan) {
     if(Object.values(used).reduce((a,n)=>a+n,0)>capacity&&plan.status==='cooked')throw new Error('已做料理用料超出容量');
     const slot=recordedTime(plan.slot);if(!slot)throw new Error('已保存餐次无效');
     const forecastAt=recordedTime(plan.forecastAt,'备餐时间');
+    const previousAt=recordedTime(plan.previousAt,'上一餐时间');
+    if(previousAt&&(forecastAt||plan.hours!==0||previousAt<slot||Date.parse(previousAt)-Date.parse(slot)>=11*3600000||
+      Date.parse(previousAt)>Date.parse(plan.createdAt)||Date.parse(plan.createdAt)-Date.parse(slot)>24*3600000))throw new Error('上一餐时间无效');
     if(Object.hasOwn(plan,'selectionMode')&&!['auto','manual'].includes(plan.selectionMode))throw new Error('选菜模式无效');
     if(Object.hasOwn(plan,'manualPreparation')&&typeof plan.manualPreparation!=='boolean')throw new Error('备餐方式无效');
     if(Object.hasOwn(plan,'suggested')&&typeof plan.suggested!=='boolean')throw new Error('料理建议格式无效');
     if(forecastAt&&(Date.parse(forecastAt)<Date.parse(plan.createdAt)||Date.parse(forecastAt)-Date.parse(plan.createdAt)>168*3600000))throw new Error('备餐时间无效');
     return {kind:'single',id:plan.id,createdAt:plan.createdAt,slot,recipeId:recipe.id,
+      ...(Object.hasOwn(plan,'slotOffset')?{slotOffset:integer(plan.slotOffset,-840,840,'餐次时区')}:{}),
       currentPlanId:plan.currentPlanId||null,avoidOtherRecipes:plan.avoidOtherRecipes,hours:preparationHours(plan.hours),status:plan.status,used,
       recipeLevel:integer(plan.recipeLevel,1,70,'菜谱等级'),capacity,strength:integer(plan.strength,0,Number.MAX_SAFE_INTEGER,'料理收益'),
-      ...(plan.selectionMode?{selectionMode:plan.selectionMode}:{}),...(forecastAt?{forecastAt}:{}),
+      ...(plan.selectionMode?{selectionMode:plan.selectionMode}:{}),...(forecastAt?{forecastAt}:{}),...(previousAt?{previousAt}:{}),
       ...(plan.manualPreparation?{manualPreparation:true}:{}),...(plan.suggested?{suggested:true}:{})};
   }
   if(plan.kind!=null)throw new Error('已保存规划类型无效');
@@ -251,7 +255,7 @@ export class Store {
       if(!meal.ok)throw new Error('本餐方案不可执行');
       const single=s.mealPlanning?.kind==='single';
       if(meal.planId&&(!single||meal.planId!==s.mealPlanning.id))throw archiveChanged();
-      const currentSlot=mealWindow(now).key,slot=single?s.mealPlanning.slot:currentSlot;
+      const currentSlot=mealWindow(now).key,slot=single?localMealSlot(s.mealPlanning):currentSlot;
       if(slot>currentSlot)throw new Error('还未到该餐次');
       if(single){
         if(s.mealPlanning.status==='cooked')return false;
@@ -269,7 +273,7 @@ export class Store {
       if(single)Object.assign(s.mealPlanning,{status:'cooked',recipeLevel:meal.recipeLevel,capacity:meal.capacity.total,strength:meal.strength,
         currentPlanId:s.plans.some(p=>p.id===s.mealPlanning.currentPlanId)?s.mealPlanning.currentPlanId:null});
       s.inventoryRecordedAt=new Date(now).toISOString();
-      s.meals.push({id:uuid(),slot,time:s.inventoryRecordedAt,recipeId:meal.recipe.id,recipe:meal.recipe.name,used:meal.used});
+      s.meals.push({id:uuid(),slot,slotOffset:new Date(slot).getTimezoneOffset(),time:s.inventoryRecordedAt,recipeId:meal.recipe.id,recipe:meal.recipe.name,used:meal.used});
     });
   }
   importBackup(expected,input) {

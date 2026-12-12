@@ -1,5 +1,5 @@
 import {getRecipe,planMeal} from './food.js';
-import {completedMealSlots,firstUncookedWindow,mealWindow} from './meal-planner.js';
+import {completedMealSlots,localMealSlot,localMealTime,firstUncookedWindow,mealWindow,previousMealWindow} from './meal-planner.js';
 import {earlierMealUses,MAX_PLANNED_MEAL_USES,preparationDate,preparationState} from './preparation.js';
 import {currentForecast} from './week.js';
 import {selectWeekMeal} from './week-meal.js';
@@ -15,8 +15,10 @@ export function nextMealSlot(state,now=new Date()) {
 export function needsNewMeal(state,now=new Date()) {
   const saved=state.mealPlanning;
   if(saved?.kind!=='single'||saved.status==='cooked')return true;
-  if(Date.parse(saved.forecastAt)>now)return false;
-  return saved.slot!==nextMealSlot(state,now);
+  const slot=localMealSlot(saved);
+  if(saved.forecastAt&&Date.parse(localMealTime(saved))>now)return false;
+  if(!saved.suggested&&slot===previousMealWindow(now).key&&!completedMealSlots(state).has(slot))return false;
+  return slot!==nextMealSlot(state,now);
 }
 function args(state,options={}) {
   const currentPlanId=options.currentPlanId&&state.plans.some(p=>p.id===options.currentPlanId)?options.currentPlanId:null;
@@ -38,13 +40,16 @@ export function saveSingleMeal(catalog,state,result,options={},now=new Date(),id
   const recipe=result.recipe,recipeLevel=state.settings.recipeLevels[recipe.id]||1;
   const hours=options.hours||0;
   const forecastAt=options.forecastAt||hours>0?preparationDate(options,now).toISOString():null;
+  const previousAt=options.previousAt;
+  if(previousAt&&(forecastAt||hours||mealWindow(previousAt).key!==previousMealWindow(now).key||completedMealSlots(state).has(mealWindow(previousAt).key)))throw new Error('上一餐已确认或已过期');
   const selectionMode=options.selectionMode??(options.recipeId==='auto'?'auto':'manual');
   if(!['auto','manual'].includes(selectionMode))throw new Error('选菜模式无效');
-  return {kind:'single',id,createdAt:new Date(now).toISOString(),slot:nextMealSlot(state,forecastAt||now),recipeId:recipe.id,
+  const slot=nextMealSlot(state,previousAt||forecastAt||now);
+  return {kind:'single',id,createdAt:new Date(now).toISOString(),slot,slotOffset:new Date(slot).getTimezoneOffset(),recipeId:recipe.id,
     currentPlanId:(result.ok?result.currentPlanId:options.currentPlanId)||null,avoidOtherRecipes:options.avoidOtherRecipes!==false,hours,
     status:'planned',used:result.ok?{...result.used}:Object.fromEntries(recipe.ingredients.map(x=>[x.id,x.quantity])),
     recipeLevel,capacity:result.capacity.total,strength:result.ok?result.strength:0,selectionMode,
-    ...(forecastAt?{forecastAt}:{}),...(options.manualPreparation?{manualPreparation:true}:{}),...(options.suggested?{suggested:true}:{})};
+    ...(previousAt?{previousAt}:{}),...(forecastAt?{forecastAt}:{}),...(options.manualPreparation?{manualPreparation:true}:{}),...(options.suggested?{suggested:true}:{})};
 }
 export function replaceSingleMeal(catalog,state,result,options,now){
   const plan=saveSingleMeal(catalog,state,result,options,now);
@@ -55,11 +60,11 @@ export function replaceSingleMeal(catalog,state,result,options,now){
 export function materializeSingleMeal(catalog,state,saved=state.mealPlanning,now=new Date()) {
   if(saved?.kind!=='single')return null;
   if(saved.status==='cooked')return fixedMeal(catalog,state,saved);
-  const target=saved.slot;
+  const target=localMealSlot(saved);
   const stockAt=hours=>preparationState(catalog,state,{hours,forecastAt:target},now);
   const prepared=stockAt(0),actual=fixedMeal(catalog,prepared,saved);
   if(prepared.hasEarlierMealUses)Object.assign(actual,{projected:true,hasEarlierMealUses:true});
-  if(!saved.forecastAt||!saved.hours||actual.ok)return actual;
+  if(!saved.forecastAt||!saved.hours||actual.ok||target<mealWindow(now).key)return actual;
   try{
     const result=fixedMeal(catalog,stockAt(saved.hours),saved);
     return {...result,projected:true,hasEarlierMealUses:prepared.hasEarlierMealUses,forecastAt:saved.forecastAt,forecastHours:saved.hours};

@@ -84,20 +84,33 @@ html{scrollbar-gutter:stable}
 .week-summary-berries{display:flex;align-items:center;gap:4px}
 .week-summary-berries img{width:24px;height:26px;object-fit:contain}
 .week-agenda{display:contents}
-.agenda-toggle{display:block;line-height:1.5}
+.agenda-toggle{display:block;line-height:1.5;container-type:inline-size}
 .brief-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));padding:6px 0 4px;background:var(--paper);border-radius:14px}
 .brief-days>span{display:grid;justify-items:center;gap:2px}
 .brief-days b{display:grid;place-items:center;width:26px;height:26px;font-weight:600}
 .brief-days .past{color:var(--muted)}
 .brief-days [aria-current] b{border-radius:50%;background:#FFD36B;color:#5C4312}
-.agenda-row,.brief-running,.brief-next{display:flex;align-items:center;gap:6px;min-width:0}
-.agenda-row{min-height:38px;justify-content:space-between;gap:12px;font-size:13px;padding:2px 4px 0}
-.brief-running{font-weight:500}
+.agenda-row,.brief-running,.brief-next,.brief-timing{display:flex;align-items:center;gap:6px;min-width:0}
+.agenda-row{min-height:38px;gap:12px;font-size:13px;padding:2px 4px 0}
+.brief-running,.brief-next{font-weight:500}
+.brief-next{margin-left:auto}
+.brief-timing{flex:none;color:var(--isle-green);font-size:12px;line-height:18px;white-space:nowrap}
+.brief-date{flex:none;padding:1px 7px;border-radius:7px;background:var(--calendar-event-fill);color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
 .agenda-row img,.brief-icon{flex:none;width:22px;height:22px}
-.brief-running>span,.brief-next>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.brief-next{max-width:50%;color:var(--ink)}
-.brief-next svg{flex:none;transform:rotate(90deg);transition:transform .2s ease}
-.agenda-toggle[aria-expanded=true] .brief-next svg{transform:rotate(-90deg)}
+.brief-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.agenda-row>.ui-icon{flex:none;transform:rotate(90deg);transition:transform .2s ease}
+.brief-running+.ui-icon{margin-left:auto}
+.agenda-toggle[aria-expanded=true] .agenda-row>.ui-icon{transform:rotate(-90deg)}
+@container (max-width:360px){
+  .agenda-row{gap:8px;padding:6px 2px 0}
+  .brief-running,.brief-next{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 5px}
+  .agenda-row img,.brief-icon{grid-row:1/3;grid-column:1;width:26px;height:26px}
+  .brief-timing{grid-column:2/4;grid-row:1}
+  .brief-title{grid-column:2;grid-row:2}
+  .brief-running>b{grid-column:3;grid-row:2}
+  .brief-running>.brief-icon+.brief-title{grid-row:1/3}
+  .brief-date{padding-inline:5px}
+}
 .calendar-reveal{
   grid-column:1/-1;min-width:0;display:grid;grid-template-rows:1fr;
   transition:grid-template-rows .22s ease,visibility 0s
@@ -281,11 +294,14 @@ html{scrollbar-gutter:stable}
 #recipeSupplyDialog{width:min(680px,calc(100% - 24px))}.recipe-supply-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;font-size:12px;color:var(--muted)}.recipe-supply-heading>span:last-child{display:inline-flex;align-items:center;white-space:nowrap}
 .recipe-supply-list{display:grid;gap:8px;margin:0;padding:0;list-style:none}.recipe-supply-row{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 12px;border-radius:16px;background:var(--surface)}.recipe-supply-row>img{width:44px;height:44px;object-fit:contain}.recipe-supply-name{display:flex;flex-direction:column;gap:4px;min-width:0;line-height:1.5}.recipe-supply-name strong{font-size:14px;font-weight:500;overflow-wrap:anywhere}.recipe-supply-name small{color:var(--muted);font-size:12px}.recipe-supply-time{color:var(--accent);font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
 @media(max-width:380px){.recipe-supply-row{grid-template-columns:36px minmax(0,1fr) auto;gap:8px;padding:10px}.recipe-supply-row>img{width:36px;height:36px}}
-.forecast-preparation{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:24px}
-.forecast-preparation .cooking-time{margin:0;max-width:100%}
-.cooking-time>input{width:148px;min-height:46px;padding-inline:10px;border-radius:12px;font-variant-numeric:tabular-nums}
+.forecast-preparation{display:flex;align-items:flex-end;flex-wrap:wrap;gap:8px;margin-top:24px}
+.forecast-preparation .field{margin:0;min-width:0;max-width:100%}
+.forecast-preparation .cooking-time{flex:1 1 112px}
+.cooking-time>input{width:100%;min-width:0;min-height:46px;padding-inline:10px;border-radius:12px;font-variant-numeric:tabular-nums}
 .cooking-time .help-popup{white-space:pre-line}
-.forecast-preparation>button{min-height:46px;padding:8px 10px;font-size:13px;white-space:nowrap}
+.forecast-preparation .cooking-slot{flex:1.7 1 165px}
+.cooking-slot .meal-timing{margin:0}
+.cooking-slot .meal-timing button{min-height:36px;padding:4px;font-size:13px;white-space:nowrap}
 .capture-kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 .recipe-levels-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-top:16px}
 .recipe-level-tile{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;padding:12px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
@@ -425,13 +441,13 @@ button,.file-button{border-color:transparent;background:var(--surface)}
 .meal-timing button[aria-pressed=true],
 .recommend-modes button[aria-pressed=true]{border-color:transparent}
 .calendar-day.is-past{opacity:.5;filter:grayscale(1)}
-:is(.calendar-event,.calendar-week-choice)[data-tone=blue]{--calendar-event-fill:color-mix(in srgb,#79ADDE 34%,var(--paper))}
-:is(.calendar-event,.calendar-week-choice)[data-tone=violet]{--calendar-event-fill:color-mix(in srgb,#AA93CE 34%,var(--paper))}
-:is(.calendar-event,.calendar-week-choice)[data-tone=gold]{--calendar-event-fill:color-mix(in srgb,var(--accent) 25%,var(--paper))}
-:is(.calendar-event,.calendar-week-choice)[data-tone=green]{--calendar-event-fill:color-mix(in srgb,#84BD95 32%,var(--paper))}
-:is(.calendar-event,.calendar-week-choice)[data-tone=teal]{--calendar-event-fill:color-mix(in srgb,#6FB5B0 32%,var(--paper))}
-:is(.calendar-event,.calendar-week-choice)[data-tone=orange]{--calendar-event-fill:color-mix(in srgb,#E3A47F 32%,var(--paper))}
-:is(.calendar-event,.calendar-week-choice)[data-tone=rose]{--calendar-event-fill:color-mix(in srgb,#D495AB 32%,var(--paper))}
+:is(.calendar-event,.calendar-week-choice,.brief-date)[data-tone=blue]{--calendar-event-fill:color-mix(in srgb,#79ADDE 34%,var(--paper))}
+:is(.calendar-event,.calendar-week-choice,.brief-date)[data-tone=violet]{--calendar-event-fill:color-mix(in srgb,#AA93CE 34%,var(--paper))}
+:is(.calendar-event,.calendar-week-choice,.brief-date)[data-tone=gold]{--calendar-event-fill:color-mix(in srgb,var(--accent) 25%,var(--paper))}
+:is(.calendar-event,.calendar-week-choice,.brief-date)[data-tone=green]{--calendar-event-fill:color-mix(in srgb,#84BD95 32%,var(--paper))}
+:is(.calendar-event,.calendar-week-choice,.brief-date)[data-tone=teal]{--calendar-event-fill:color-mix(in srgb,#6FB5B0 32%,var(--paper))}
+:is(.calendar-event,.calendar-week-choice,.brief-date)[data-tone=orange]{--calendar-event-fill:color-mix(in srgb,#E3A47F 32%,var(--paper))}
+:is(.calendar-event,.calendar-week-choice,.brief-date)[data-tone=rose]{--calendar-event-fill:color-mix(in srgb,#D495AB 32%,var(--paper))}
 :is(.calendar-event,.calendar-week-choice)[data-tone],
 :is(.calendar-event,.calendar-week-choice)[data-tone]:hover:not(:disabled){background:var(--calendar-event-fill)}
 
@@ -967,5 +983,5 @@ button.team-choice[aria-pressed=true]{background:var(--sleep-mint);font-weight:6
   .team-result .member img{height:38px}
 }
 @media(prefers-reduced-motion:reduce){
-  .week-summary,.agenda-toggle,.brief-next svg,.calendar-reveal,.calendar-reveal[inert]{transition:none}
+  .week-summary,.agenda-toggle,.agenda-row>.ui-icon,.calendar-reveal,.calendar-reveal[inert]{transition:none}
 }

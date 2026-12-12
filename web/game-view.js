@@ -4,6 +4,7 @@ import { grade,actualFrequency,carryCapacity } from './core/math.js';
 import {calendarIcon} from './core/calendar.js';
 import {describeTeamEffects} from './core/team-event-rules.js';
 import { potCapacity,DISH_TYPES,mixedRecipe } from './core/food.js';
+import {mealWindow} from './core/meal-planner.js';
 import { mainSkillDetails,berryDetails,SPECIALTY_LABELS,SPECIALTY_ICONS } from './core/pokemon-details.js';
 import { specialtyBadge,ingredientCount,emptyState } from './picker.js';
 import {recipeSupplyDialog} from './recipe-supply-view.js';
@@ -113,13 +114,14 @@ export function createGameViews(ctx) {
     const duration=[hours&&hours+' 小时',rest&&rest+' 分钟'].filter(Boolean).join(' ')||'0 分钟';
     const start=recorded===null?'尚无背包记录，从当前时间算起':'上次背包更新 '+dateFormat.format(recorded)+' '+clockFormat.format(recorded);
     const prediction=forecast.available||!timing.hours?'预测时长 '+duration:'按已记录库存规划';
+    const slot=timing.previousMeal?'previous':timing.laterMeal?'next':'current';
+    const target=mealWindow(timing.at);
+    const mealLabel={previous:'上一餐',current:'本餐',next:'下一餐'}[slot];
     return {
       clock:clockFormat.format(timing.at),
-      date:timing.at.toDateString()===now.toDateString()?'':dateFormat.format(timing.at),
-      help:start+'\n'+prediction,
-      mealLabel:timing.laterMeal?'下一餐':'本餐',
-      prepareAction:timing.laterMeal?'prepare-current-meal':'prepare-next-meal',
-      prepareLabel:timing.laterMeal?'准备本餐':'准备下一餐',
+      date:dateFormat.format(target.start)+' '+target.label,
+      help:start+'\n'+(timing.previousMeal?'补做上一餐，只用背包现有食材。':prediction),
+      slot,mealLabel,
       capacity:potCapacity(preparationState(catalog,state,{forecastAt:timing.at},now).settings).total,
       supply:ctx.weekViews.supply(timing.hours,forecast)
     };
@@ -238,15 +240,19 @@ export function createGameViews(ctx) {
       const planEditor=modal('reservePlanDialog','添加菜谱预留','<div class="reserve-editor">'+select('reserveRecipe','菜谱',[...catalog.recipes.values()].sort((a,b)=>(a.order||0)-(b.order||0)),catalog.data.recipes[0].id)+number('reserveServings','份数',1,1,21)+'</div>','<button type="button" data-dialog-close>取消</button>'+button('add-plan','确认添加','primary'));
       const currentPlans=state.plans.filter(x=>catalog.recipes.get(x.recipeId).type===type);
       const mealOptions='<div class="meal-options">'+select('currentPlan','使用的预留计划',[{id:'',name:'未指定'},...currentPlans.map(x=>({id:x.id,name:catalog.recipes.get(x.recipeId).name+' ×'+x.servings}))],foodDraft.currentPlanId)+checkbox('avoidRecipe','避免追加成其他菜谱',foodDraft.avoidOtherRecipes)+'</div>';
-      const conditions=modal('foodConditions','本餐条件',mealStrategyFields(state)+ctx.capacityForm(mealOptions,now),button('save-food-conditions','保存条件','primary'));
+      const conditions=modal('foodConditions','本餐条件',mealStrategyFields(state)+ctx.capacityForm(mealOptions,timing.at),button('save-food-conditions','保存条件','primary'));
       const reserveCount=state.plans.length+Object.values(state.minimum).filter(n=>n>0).length;
       const levelRecipes=[...catalog.recipes.values()].sort((a,b)=>Number(b.type===type)-Number(a.type===type)||(a.order||0)-(b.order||0));
       const levels=modal('recipeLevelsDialog','菜谱等级','<div class="recipe-levels-toolbar"><label class="dialog-search-label"><input type="search" data-filter="recipeLevelsGrid" placeholder="搜索菜谱" aria-label="搜索菜谱等级"></label><button type="button" data-import="recipes">导入菜谱截图</button></div><div id="recipeLevelsGrid" class="recipe-levels-grid">'+levelRecipes.map(recipe=>'<article class="recipe-level-tile" data-filter-text="'+e(recipe.name+' '+(recipe.aliases||[]).join(' '))+'">'+image(recipe.image,'','')+'<strong>'+e(recipe.name)+'</strong><label class="recipe-level-input"><span>等级</span><input id="recipe-level-'+recipe.id+'" data-recipe-level="'+recipe.id+'" type="number" inputmode="numeric" min="1" max="70" value="'+(state.settings.recipeLevels[recipe.id]||1)+'" aria-label="'+e(recipe.name)+'等级"></label></article>').join('')+filterEmpty()+'</div>',button('save-recipe-levels','保存等级','primary'));
       const forecast=foodTiming(timing,now);
-      const prepare=button(forecast.prepareAction,forecast.prepareLabel,'','id="prepareMealTime"'+(timing.currentMealDone?' hidden':''));
+      const slotButton=(slot,label,done=false)=>button('prepare-'+slot+'-meal',label,'',
+        'aria-pressed="'+(slot===forecast.slot)+'"'+(done?' disabled title="这餐已确认"':''));
+      const prepare='<div class="field cooking-slot"><span class="field-caption" id="cookingTimeDate" aria-live="polite">'+e(forecast.date)+'</span>'+
+        '<div class="meal-timing" role="group" aria-label="选择餐次">'+slotButton('previous','上一餐',timing.previousMealDone)+
+        slotButton('current','本餐',timing.currentMealDone)+slotButton('next','下一餐')+'</div></div>';
       const clock='<div class="field cooking-time"><span class="field-caption"><label for="cookingTime">料理时间</label>'+
-        help(forecast.help,'食材预测说明')+'<small id="cookingTimeDate"'+(forecast.date?'':' hidden')+'>'+e(forecast.date)+'</small></span>'+
-        '<input id="cookingTime" type="time" step="60" value="'+e(forecast.clock)+'"></div>';
+        help(forecast.help,'食材预测说明')+'</span>'+
+        '<input id="cookingTime" type="time" step="60" aria-describedby="cookingTimeDate" value="'+e(forecast.clock)+'"></div>';
       const preparation='<div class="forecast-preparation">'+clock+prepare+'</div>'+
         button('plan-meal','规划'+forecast.mealLabel,'primary meal-plan-action','id="planMeal"');
       const actions='<div class="game-top-actions food-tools">'+
