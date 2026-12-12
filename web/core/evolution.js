@@ -7,6 +7,17 @@ export function evolutionTargets(catalog,p){
     .filter(s=>p.speciesId!=='848'||!p.nature||TOXEL_NATURE_FORMS[p.nature]===s.id);
 }
 
+// Editing an already evolved individual is different from previewing a future
+// evolution. Keep recorded levels and don't reuse a different form's panel.
+export function changeProfileSpecies(catalog,profile,speciesId){
+  if(speciesId===profile.speciesId)return profile;
+  const target=catalog.pokemon.get(speciesId);
+  if(!target)throw new Error('请确认宝可梦种类与形态');
+  const samePartner=evolutionTargets(catalog,profile).some(s=>s.id===speciesId);
+  const ingredients=profile.ingredients.map((id,i)=>target.ingredientOptions[i].some(x=>x.id===id)?id:null);
+  return catalog.profile({...profile,speciesId,ingredients,id:samePartner?profile.id:null,carry:null,observedFrequency:null});
+}
+
 // A comparison only: retain the individual, not an invented member in the player's box.
 export function evolveProfile(catalog,p,targetId){
   const target=evolutionTargets(catalog,p).find(s=>s.id===targetId);

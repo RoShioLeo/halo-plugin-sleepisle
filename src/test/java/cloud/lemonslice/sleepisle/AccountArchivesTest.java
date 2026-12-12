@@ -35,6 +35,15 @@ class AccountArchivesTest {
     Mono<ConfigMap> save(ConfigMap row){var saved=copy(row);saved.getMetadata().setVersion(versions.incrementAndGet());rows.put(saved.getMetadata().getName(),saved);return Mono.just(copy(saved));}
     ObjectNode initial()throws Exception{return (ObjectNode)mapper.readTree(Files.readString(Path.of("tests/account-state.json")));}
     ObjectNode request(Access.Identity actor,long revision,ObjectNode state){var result=mapper.createObjectNode();result.put("accountId",AccountArchives.accountId(actor));result.put("expectedRevision",revision);result.set("state",state);return result;}
+    @Test void panelOverrideVersionIsOptionalAndSurvivesAccountSaves()throws Exception{
+        var legacy=initial();
+        assertFalse(archives.validate(legacy).has("panelOverridesVersion"));
+        var updated=legacy.deepCopy().put("panelOverridesVersion",1);
+        archives.write(alice,request(alice,0,updated)).block();
+        assertEquals(1,archives.read(alice).block().state().path("panelOverridesVersion").asInt());
+        assertThrows(ResponseStatusException.class,()->archives.validate(updated.deepCopy().put("panelOverridesVersion",2)));
+        assertThrows(ResponseStatusException.class,()->archives.validate(updated.deepCopy().put("panelOverridesVersion","1")));
+    }
     @Test void usersHavePrivateDocumentsSelectedOnlyByPrincipal()throws Exception{
         assertNull(archives.read(alice).block().state());var state=initial();state.putObject("inventory").put("tail",4);
         var saved=archives.write(alice,request(alice,0,state)).block();assertEquals(1,saved.revision());assertEquals(4,saved.state().path("inventory").path("tail").asInt());

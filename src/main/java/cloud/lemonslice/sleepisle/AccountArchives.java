@@ -79,8 +79,9 @@ public final class AccountArchives {
     ObjectNode validate(JsonNode input) {
         if(!input.isObject()||!input.path("schemaVersion").isIntegralNumber()||input.path("schemaVersion").asInt()!=1)throw VisionClient.bad("存档格式不受支持");
         var result=mapper.createObjectNode();
-        for(String key:Set.of("schemaVersion","revision","profiles","inventory","inventoryRecordedAt","plans","minimum","currentTeam","settings","favorites","dishType","appliedImports","meals","islandId","islands","week","completedMeal","mealPlanning","plannedMealUses"))
+        for(String key:Set.of("schemaVersion","panelOverridesVersion","revision","profiles","inventory","inventoryRecordedAt","plans","minimum","currentTeam","settings","favorites","dishType","appliedImports","meals","islandId","islands","week","completedMeal","mealPlanning","plannedMealUses"))
             if(input.has(key))result.set(key,input.get(key));
+        if(result.has("panelOverridesVersion"))whole(result.path("panelOverridesVersion"),1,1,"面板数据版本");
         array(result.path("profiles"),500,"宝可梦");var ids=new HashSet<String>();
         for(var p:result.path("profiles")) {
             String id=text(p.path("id"),100,"个体编号");if(!ids.add(id))throw VisionClient.bad("个体编号重复");

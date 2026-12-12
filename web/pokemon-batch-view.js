@@ -97,7 +97,9 @@ export function renderPokemonBatch(target,{rows,catalog,photos,e,monImage,select
           rows[Number(field.closest('[data-pokemon-row]').dataset.pokemonRow)].include=field.checked;updateSelection();
         }else if(field.id==='batchSpecies'&&field.value){
           const row=rows[active.i];
+          const changed=active.profile&&active.profile.speciesId!==field.value;
           active.profile=active.profile?profileValues(active.profile,field.value):profileFromSpecies(row,field.value);
+          if(changed)Object.assign(active.profile,{carry:null,observedFrequency:null});
           active.container.querySelector('.batch-pokemon-values').innerHTML=profileFields(active.profile);
           active.container.querySelector('[data-finish-profile]').disabled=false;
         }

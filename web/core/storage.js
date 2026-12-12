@@ -9,7 +9,7 @@ import {refreshMealSelection} from './meal-selection.js';
 import {MEAL_STRATEGIES} from './meal-strategy.js';
 export const STORAGE_KEY='lemonslice-sleepisle-v1';
 export function initialState() {
-  return {schemaVersion:1,revision:0,profiles:[],inventory:{},inventoryRecordedAt:null,plans:[],minimum:{},currentTeam:[],islandId:'greengrass',islands:{},week:{key:weekKey(),expertBonus:'berry'},
+  return {schemaVersion:1,panelOverridesVersion:1,revision:0,profiles:[],inventory:{},inventoryRecordedAt:null,plans:[],minimum:{},currentTeam:[],islandId:'greengrass',islands:{},week:{key:weekKey(),expertBonus:'berry'},
     settings:{basePot:DEFAULT_BASE_POT,actualPot:null,skillBonus:0,eventPotBonus:0,sunday:false,goodCamp:false,areaBonus:0,energyMultiplier:1.8,collectionHours:3,threshold:80,recipeLevels:{},teamMode:'balanced',mealHours:[8,12,18],goPlusEnabled:false,goPlusLevel:1,mealStrategy:'balanced',mealTargetId:null},
     favorites:[],dishType:'curry',appliedImports:[],meals:[],completedMeal:null,mealPlanning:null,plannedMealUses:[]};
 }
@@ -96,11 +96,16 @@ export function invalidateMealPlanning(before,next,catalog) {
 export function validateState(catalog,input) {
   if(input?.schemaVersion!==1)throw new Error('备份格式或版本不受支持');
   const next=initialState();
+  // Old imports copied both screenshot fields into permanent overrides. Reset
+  // them on read; the next normal save records the migration with the archive.
+  const legacyPanels=!Object.hasOwn(input,'panelOverridesVersion');
+  if(!legacyPanels&&input.panelOverridesVersion!==next.panelOverridesVersion)throw new Error('面板数据版本不受支持');
   next.revision=Number.isSafeInteger(input.revision)&&input.revision>=0?input.revision:0;
   if(!Array.isArray(input.profiles)||input.profiles.length>500)throw new Error('宝可梦数量超出限制');
   next.profiles=input.profiles.map(x=>{
     const p=catalog.profile(x);
     if(typeof p.id!=='string'||p.id.length>100)throw new Error('个体编号无效');
+    if(legacyPanels){p.carry=null;p.observedFrequency=null;}
     return p;
   });
   if(new Set(next.profiles.map(x=>x.id)).size!==next.profiles.length)throw new Error('个体编号重复');

@@ -1,13 +1,8 @@
-import { UNLOCKS,integer } from './catalog.js';
+import { integer } from './catalog.js';
+import { UNLOCKS, effects, frequency, carryCapacity } from './panel.js';
 import {helperEventEffects} from './team-event-rules.js';
 export const MODEL_VERSION='efficiency-1';
-export function effects(catalog, subskills, level) {
-  const value={speed:0,ingredient:0,skill:0,berries:0,carry:0,helpingBonus:0,skillLevel:0,energyBonus:0};
-  subskills.forEach((id,i)=>{
-    if(id && level>=UNLOCKS[i]) for(const [key,n] of Object.entries(catalog.subskills.get(id).effects))value[key]+=n;
-  });
-  return value;
-}
+export { effects, frequency, carryCapacity };
 const berryYield=(species,fx)=>(species.specialty==='Berries'||species.specialty==='All'?2:1)+fx.berries;
 export function berriesPerHelp(catalog,p,level=p.level){return berryYield(catalog.pokemon.get(p.speciesId),effects(catalog,p.subskills,level));}
 export function missingFor(catalog,p,level,production=false) {
@@ -21,12 +16,6 @@ export function missingFor(catalog,p,level,production=false) {
     catalog.ingredientSlots(p,level).forEach(x=>{if(x.active&&!x.id)reasons.push('缺少第 '+x.slot+' 食材槽');});
   }
   return reasons;
-}
-export function frequency(catalog,p,level=p.level,teamHelpingBonus=0,externalFactor=1) {
-  const s=catalog.pokemon.get(p.speciesId),n=catalog.natures.get(p.nature),e=effects(catalog,p.subskills,level);
-  let ribbon=1;
-  if(s.evolutionLeft>0 && p.ribbon>=2)ribbon = s.evolutionLeft>=2 ? (p.ribbon>=4?0.75:0.89) : (p.ribbon>=4?0.88:0.95);
-  return Math.max(1,Math.floor(s.frequency*(1-(level-1)*0.002)*n.speed*(1-Math.min(0.35,e.speed+0.05*(e.helpingBonus+teamHelpingBonus)))*ribbon*externalFactor));
 }
 // A recorded panel interval is the individual's baseline, before external team/camp modifiers.
 // Keep grading on the common catalog baseline and discard overrides for level projections.
@@ -121,13 +110,6 @@ export function profileAtLevel(catalog,p,level) {
   if(p.carry!=null)projected.carry=Math.max(1,p.carry+future.carry-current.carry);
   if(p.skillLevel!=null)projected.skillLevel=Math.max(1,Math.min(8,p.skillLevel+future.skillLevel-current.skillLevel));
   return projected;
-}
-export function carryCapacity(catalog,p,settings={}) {
-  if(p.carry)return p.carry;
-  const s=catalog.pokemon.get(p.speciesId);if(!s?.available||!Number.isFinite(s.carry)||!p.level)return null;
-  const expert=settings.expert,main=Boolean(expert?.mainBerry&&expert.mainBerry===s.berry);
-  const inferred=s.carry+5*Math.max(0,s.evolutionCount)+([0,1,3,6,8][p.ribbon]||0)+effects(catalog,p.subskills,p.level).carry+(main?expert.carry||0:0);
-  return Math.ceil(inferred*(settings.goodCamp?1.2:1));
 }
 export function production(catalog,p,settings={},otherHelpingBonus=0,extraEnergyFactor=1,otherEnergyBonus=0) {
   const missing=missingFor(catalog,p,p.level||1,true);

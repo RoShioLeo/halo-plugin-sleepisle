@@ -1,6 +1,7 @@
 import { Catalog, UNLOCKS, INGREDIENT_UNLOCKS, normalizeName } from './core/catalog.js';
 import {chevronRightIcon,cloudDownloadIcon,folderIcon,loadingDots} from './icons.js';
 import { grade, production,profileAtLevel } from './core/math.js';
+import {changeProfileSpecies} from './core/evolution.js';
 import {ingredientUses} from './core/uses.js';
 import {evaluateTeam} from './core/team.js';
 import {trainingAdvice,trainingContext,TRAINING_LEVEL_CAP} from './core/training-advice.js';
@@ -945,6 +946,8 @@ document.addEventListener('close',event=>{
   try {
     if(dialog.hasAttribute('data-profile-dialog')&&page==='judge'){
       const next=readProfile();
+      $('carry').value=next.carry??'';
+      $('observedFrequency').value=next.observedFrequency??'';
       if(JSON.stringify(next)!==JSON.stringify(draft)){draft=next;judged=false;renderJudge();}
     }
     else if(dialog.id==='teamLocks'){
@@ -1152,8 +1155,8 @@ async function boot() {
       } else if(page==='judge'&&(['level','skillLevel','nature','ribbon'].includes(event.target.id)||/^(sub|ing)\d$/.test(event.target.id))){
         draft=readProfile();judged=false;renderJudge();
       } else if(event.target.id==='species'){
-        const id=val('species'),s=catalog.pokemon.get(id),old=readProfileForSpecies();
-        draft=catalog.profile({...old,speciesId:id,id:null,ingredients:old.ingredients.map((x,i)=>s.ingredientOptions[i].some(y=>y.id===x)?x:null)});
+        draft=changeProfileSpecies(catalog,readProfileForSpecies(),val('species'));
+        if(!draft.id)profileBaseline=null;
         judged=false;renderJudge();
       } else if(event.target.id==='dishType'){
         const type=val('dishType');await perform(async()=>{await mutate(s=>s.dishType=type);Object.assign(foodDraft,{type,mealRecipe:'auto',recipeLevel:1,currentPlanId:''});await ensureFoodMeal();renderFood();});

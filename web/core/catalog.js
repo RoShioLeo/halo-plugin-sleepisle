@@ -1,4 +1,5 @@
-export const UNLOCKS = [10, 25, 50, 70, 80];
+import {omitMatchingPanelValues} from './panel.js';
+export {UNLOCKS} from './panel.js';
 export const INGREDIENT_UNLOCKS = [1, 30, 60];
 export const normalizeName = s => String(s ?? '').normalize('NFKC').toLowerCase().replace(/[\s·•_\-()（）:：]/g, '');
 export const integer = (value, min, max, label) => {
@@ -46,14 +47,14 @@ export class Catalog {
     const sleepHours=input.sleepHours==null||input.sleepHours===''?null:Number(input.sleepHours);
     if(sleepHours!==null&&(!Number.isFinite(sleepHours)||sleepHours<0||sleepHours>100000))throw new Error('共同睡眠时间无效');
     if(sleepHours!==null&&sleepHours<([0,200,500,1000,2000][input.ribbon||0]||0))throw new Error('共同睡眠时间低于所选缎带的要求');
-    return {id:input.id||null,speciesId:species.id,nickname:String(input.nickname||'').trim().slice(0,40),gender,sleepHours,
+    return omitMatchingPanelValues(this,{id:input.id||null,speciesId:species.id,nickname:String(input.nickname||'').trim().slice(0,40),gender,sleepHours,
       nature:nature?.id||null,subskills,ingredients,
       level:input.level==null||input.level===''?null:integer(input.level,1,100,'等级'),
       skillLevel:input.skillLevel==null||input.skillLevel===''?null:integer(input.skillLevel,1,8,'主技能等级'),
       carry:input.carry==null||input.carry===''?null:integer(input.carry,1,200,'携带上限'),
       observedFrequency:input.observedFrequency==null||input.observedFrequency===''?null:integer(input.observedFrequency,1,30000,'帮忙间隔'),
       shiny:Boolean(input.shiny),ribbon:input.ribbon?integer(input.ribbon,0,4,'缎带'):0,eligible:input.eligible!==false,
-      notes:String(input.notes||'').slice(0,300)};
+      notes:String(input.notes||'').slice(0,300)});
   }
   ingredientSlots(profile, level=profile.level) {
     const species=this.pokemon.get(profile.speciesId);
