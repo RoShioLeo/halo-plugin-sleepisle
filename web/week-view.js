@@ -19,8 +19,17 @@ export function createWeekViews(ctx){
     return '<div class="berry-selection-count"><span id="weekBerryCount">'+favorites.length+' / 3</span></div><div class="week-berry-grid">'+tiles+'</div><div id="weekPrimaryBerries">'+primaryFields(id,favorites,favorites[0])+'</div>';
   }
   function summary(){
-    const {state}=ctx.read(),island=islandById(state.islandId),review=state.week.key!==weekKey();
-    return '<button type="button" class="week-summary" data-dialog="weekDialog" aria-label="编辑本周小岛"><span class="week-land-art">'+image(island.image,'','')+'</span><span class="week-summary-copy"><small>本周小岛</small><strong>'+e(island.name)+'</strong><span title="岛屿加成">+'+state.settings.areaBonus+'%'+(state.settings.goodCamp?image('img/misc/camp.png','好露营券生效','week-camp-badge'):'')+'</span></span><span class="week-summary-icons"><span class="week-dish-icon" title="'+e(DISH_TYPES[state.dishType])+'">'+image(mixedRecipe(state.dishType).image,'','')+'<small>'+e(DISH_TYPES[state.dishType])+'</small></span><span class="week-summary-berries">'+(state.favorites.length?berryImages(state.favorites):'<small>树果待选</small>')+'</span></span>'+(review?'<span class="week-review">本周待更新</span>':'')+'</button>';
+    const {state}=ctx.read(),island=islandById(state.islandId),monday=weekKey(),review=state.week.key!==monday;
+    const start=new Date(monday+'T12:00'),end=new Date(start);end.setDate(start.getDate()+6);
+    const date=d=>d.getMonth()+1+'/'+d.getDate();
+    const camp=state.settings.goodCamp?image('img/misc/camp.png','好露营券生效','week-camp-badge'):'';
+    return '<button type="button" class="week-summary" data-dialog="weekDialog" aria-label="编辑本周小岛">'+
+      '<span class="week-land-art">'+image(island.image,'','')+'</span>'+
+      '<span class="week-summary-copy"><span class="week-name"><strong>'+e(island.name)+'</strong><b title="岛屿加成">+'+state.settings.areaBonus+'%</b>'+camp+'</span>'+
+      '<small>'+(review?'本周待更新':'本周小岛')+' <span>'+date(start)+' – '+date(end)+'</span></small></span>'+
+      '<span class="week-summary-icons"><span class="week-dish-icon">'+image(mixedRecipe(state.dishType).image,'','')+
+      '<small>'+e(DISH_TYPES[state.dishType])+'</small></span><span class="week-summary-berries">'+
+      (state.favorites.length?berryImages(state.favorites):'<small>树果待选</small>')+'</span></span></button>';
   }
   function dialogs(){
     const {state}=ctx.read(),island=islandById(state.islandId);
@@ -29,10 +38,22 @@ export function createWeekViews(ctx){
   }
   function page(){
     const {state}=ctx.read();
-    const cards=ISLANDS.map(island=>{const saved=state.islands[island.id]||{areaBonus:0,currentTeam:[],favorites:[]},active=island.id===state.islandId;
-      return '<article class="island-card'+(active?' current':'')+'"><div class="island-card-art">'+image(island.image,'','')+(active?'<span>本周</span>':'')+'</div><div class="island-card-content"><h3>'+e(island.name)+'</h3><div class="preset-berries">'+(island.random?(saved.favorites.length?berryImages(saved.favorites):'<span class="metadata">每周选择树果</span>'):berryImages(island.berries))+'</div>'+number('islandBonus-'+island.id,'营地加成 %',saved.areaBonus,0,200,'data-island-bonus="'+island.id+'"')+'<div class="island-saved-team">'+saved.currentTeam.map(id=>state.profiles.find(x=>x.id===id)).filter(Boolean).map(p=>monImage(p,'')).join('')+'</div>'+button('choose-island',active?'编辑本周':'设为本周',active?'quiet':'','data-id="'+island.id+'"')+'</div></article>';
+    const cards=ISLANDS.map(island=>{
+      const id=island.id,active=id===state.islandId,saved=state.islands[id];
+      const bonus=(active?state.settings.areaBonus:saved?.areaBonus)??0;
+      const fruits=island.random?(active?state.favorites:saved?.favorites||[]):island.berries;
+      const team=(active?state.currentTeam:saved?.currentTeam||[]).map(key=>state.profiles.find(p=>p.id===key)).filter(Boolean);
+      return '<article class="island-entry'+(active?' current':'')+'">'+
+        '<div class="island-row">'+image(island.image,'','island-art')+
+        '<div class="island-identity"><h3>'+e(island.name)+'</h3><div class="island-berries">'+
+        (fruits.length?berryImages(fruits):'<small>每周选择树果</small>')+'</div></div>'+
+        '<button type="button" class="bonus-trigger" aria-expanded="false" aria-controls="bonusEditor-'+id+'" data-bonus-toggle="'+id+'">'+
+        '<span class="visually-hidden">'+e(island.name)+'营地加成</span><b>+'+bonus+'%</b>'+chevronRightIcon+'</button></div>'+
+        '<div class="bonus-editor" id="bonusEditor-'+id+'" hidden>'+number('islandBonus-'+id,'营地加成 %',bonus,0,200,'data-island-bonus="'+id+'"')+'</div>'+
+        '<div class="island-bottom"><div class="island-saved-team">'+team.map(p=>monImage(p,'')).join('')+'</div>'+
+        button('choose-island',active?'编辑本周':'设为本周','quiet','data-id="'+id+'" aria-label="'+e(island.name)+(active?'，编辑本周':'，设为本周')+'"')+'</div></article>';
     }).join('');
-    return '<div class="game-topline"><h2>岛屿管理</h2></div><div class="island-grid">'+cards+'</div>';
+    return '<div class="game-topline"><h2>岛屿管理</h2></div><div class="island-list">'+cards+'</div>';
   }
   function supply(hours=0,forecast){
     const {catalog,state}=ctx.read();

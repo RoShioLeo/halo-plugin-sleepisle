@@ -33,7 +33,7 @@ export class PicturePicker {
     this.enrich=enrich;this.fields=new Map();this.active=null;
     this.dialog=document.createElement('dialog');this.dialog.id='picturePicker';this.dialog.className='game-dialog picture-picker';
     this.dialog.setAttribute('aria-labelledby','pickerTitle');
-    this.dialog.innerHTML='<header class="dialog-heading"><div><p class="eyebrow">SLEEPISLE COLLECTION</p><h2 id="pickerTitle">选择</h2></div><button type="button" class="dialog-close" aria-label="关闭选择">×</button></header><div class="picker-toolbar"><label class="picker-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input type="search" id="pickerSearch" aria-label="搜索候选" autocomplete="off" placeholder="搜索名称"></label><span id="pickerCount" class="metadata" aria-live="polite"></span></div><div class="picker-grid" id="pickerGrid"></div>';
+    this.dialog.innerHTML='<header class="dialog-heading"><h2 id="pickerTitle">选择</h2><button type="button" class="dialog-close" aria-label="关闭选择">×</button></header><div class="picker-toolbar"><label class="picker-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input type="search" id="pickerSearch" aria-label="搜索候选" autocomplete="off" placeholder="搜索名称"></label><span id="pickerCount" class="metadata" aria-live="polite"></span></div><div class="picker-grid" id="pickerGrid"></div>';
     document.body.append(this.dialog);
     this.dialog.querySelector('.dialog-close').onclick=()=>this.dialog.close();
     this.dialog.querySelector('#pickerSearch').oninput=()=>this.render();

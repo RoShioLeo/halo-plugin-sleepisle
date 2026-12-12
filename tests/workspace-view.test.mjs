@@ -1,0 +1,92 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {catalog,example,profile} from './helpers.mjs';
+import {calendarBrief} from '../web/calendar-view.js';
+import {calendarWindow} from '../web/core/calendar.js';
+import {createGameViews,exhaustedExtras} from '../web/game-view.js';
+import {createWeekViews} from '../web/week-view.js';
+import {grade} from '../web/core/math.js';
+import {initialState} from '../web/core/storage.js';
+
+const period=(id,start,end)=>({event:{id},period:{start:+new Date(start),end:+new Date(end),endsAt:end},key:id+start});
+test('compact calendar separates a running week, concurrent events and the nearest future announcement',()=>{
+  const week=period('week','2026-12-07T04:00','2026-12-14T03:59:59');
+  const past=period('past','2026-12-08T04:00','2026-12-11T03:59');
+  const holiday=period('holiday','2026-12-21T04:00','2026-12-28T03:59');
+  const moon=period('moon','2026-12-23T04:00','2026-12-26T03:59');
+  const model={entries:[moon,past,holiday,week]};
+  const at=date=>calendarBrief(model,new Date(date));
+  assert.equal(at('2026-12-10T20:00').count,2);
+  assert.deepEqual(at('2026-12-12T04:00'),{current:week,count:1,next:holiday});
+  assert.equal(at('2026-12-14T03:59:59.900').current,week);
+  assert.equal(at('2026-12-14T04:00').current,undefined);
+  assert.equal(at('2026-12-28T03:59:59').current,holiday);
+  assert.equal(at('2026-12-28T04:00').count,0);
+});
+
+test('the calendar still offers this week with no announcements',()=>{
+  const now=new Date('2026-12-12T04:00');
+  const model=calendarWindow({enabled:true,events:[]},now);
+  assert.equal(model.visibleWeeks[0].days.length,7);
+  assert.deepEqual(calendarBrief(model,now),{current:undefined,count:0,next:undefined});
+});
+
+test('the planning notice shows only the last units consumed as extras, including mixed uses',()=>{
+  const meal={ok:true,base:{milk:3,honey:7},extra:{milk:2,tail:4,leek:1},remaining:{milk:0,honey:0,tail:0,leek:7}};
+  assert.deepEqual(exhaustedExtras(meal),[['milk',2],['tail',4]]);
+  assert.deepEqual(exhaustedExtras({...meal,projected:true}),[['milk',2],['tail',4]]);
+  assert.deepEqual(exhaustedExtras({...meal,cooked:true}),[]);
+  assert.deepEqual(exhaustedExtras({...meal,ok:false}),[]);
+  assert.deepEqual(exhaustedExtras(null),[]);
+});
+
+function context(state=initialState()){
+  const empty=()=>'';
+  const ctx={read:()=>({catalog,state,draft:example,teamType:'curry',currentTeamReport:{available:true,score:100}}),
+    e:String,fmt:(n,d=0)=>n.toFixed(d),image:empty,monImage:empty,help:empty,number:empty,
+    button:(action,label,cls,extra)=>'<button '+extra+'>'+label+'</button>'};
+  return ctx;
+}
+test('the verdict uses the selected level, the actual threshold and no invented score',()=>{
+  const state=initialState(),ui=createGameViews(context(state));
+  const current=grade(catalog,example,example.level);
+  assert.match(ui.gradeSummary(current),/85\.6/);
+  assert.match(ui.gradeSummary(current),/建议留用/);
+  state.settings.threshold=90;
+  assert.match(ui.gradeSummary(current),/低于留用线/);
+  assert.match(ui.gradeSummary(grade(catalog,example,60)),/预览 Lv.60/);
+  assert.match(ui.gradeSummary({level:40,available:true,score:null}),/按用途比较/);
+  assert.match(ui.gradeSummary({level:40,available:false}),/待补资料/);
+});
+
+test('team comparison keeps one detail view and rechecks current membership after applying another plan',()=>{
+  const state=initialState();
+  state.profiles=['9','6','181'].map(id=>profile(id));
+  const teams=state.profiles.map((p,i)=>({ids:[p.id],members:[{profile:p}],score:120-i*10,
+    berryEnergy:10,skillEnergy:20,cookingEnergy:70,ingredients:{},cooking:{meals:[]}}));
+  state.currentTeam=teams[2].ids;
+  const ui=createGameViews(context(state));
+  const second=ui.teamResults({teams},1);
+  assert.equal(second.match(/data-team-choice=/g).length,3);
+  assert.equal(second.match(/id="chosenTeam"/g).length,1);
+  assert.match(second,/data-team-choice="1" aria-pressed="true"/);
+  assert.match(second,/data-index="1">设为当前队伍/);
+  assert.match(second,/\+10/);
+  assert.match(second,/换上.*喷火龙/);
+  state.currentTeam=teams[1].ids;
+  const applied=ui.teamResults({teams},1,true);
+  assert.match(applied,/data-index="1" disabled>已是当前队伍/);
+  assert.doesNotMatch(applied,/class="team-swaps"/);
+  assert.match(applied,/class="team-breakdown" open/);
+});
+
+test('bonus controls remain independent and the active island reflects the current settings',()=>{
+  const state=initialState();state.settings.areaBonus=60;
+  state.islands.cyan={areaBonus:25,currentTeam:[],favorites:[]};
+  const html=createWeekViews(context(state)).page();
+  assert.match(html,/data-bonus-toggle="greengrass".*?<b>\+60%<\/b>/);
+  assert.match(html,/data-bonus-toggle="cyan".*?<b>\+25%<\/b>/);
+  const ids=Array.from(html.matchAll(/aria-controls="(bonusEditor-[^"]+)"/g),m=>m[1]);
+  assert.equal(ids.length,new Set(ids).size);
+  for(const id of ids)assert.ok(html.includes('id="'+id+'" hidden'));
+});

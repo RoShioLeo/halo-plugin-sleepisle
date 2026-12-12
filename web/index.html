@@ -38,10 +38,12 @@
     <img src="img/sleepisle.svg" data-light-asset="img/sleepisle.svg" data-dark-asset="img/sleepisle-dark.svg" width="56" height="56" alt="">
     <div><p class="eyebrow">SLEEPISLE LAB</p><h1>眠岛研究所</h1><p class="muted">与宝可梦一起，共享安逸的夜晚</p></div>
   </div>
-    <aside id="weekSummary" aria-label="本周小岛"></aside>
   </div>
   <aside id="weekReminder" class="week-reminder" role="status" hidden><img src="img/misc/island.png" alt=""><span>新的一周开始了，更新小岛、料理和树果吧。</span><button type="button" data-dialog="weekDialog">更新本周信息</button></aside>
-  <section id="eventCalendar" class="event-calendar" aria-labelledby="calendarTitle" hidden></section>
+  <div class="week-overview">
+    <aside id="weekSummary" aria-label="本周小岛"></aside>
+    <section id="eventCalendar" class="week-agenda" aria-label="活动日历" hidden></section>
+  </div>
   <div class="archive-bar">
     <div id="archiveStatus"></div>
     <a id="archiveLogin" href="/login?redirect_uri=/tools/sleepisle/" hidden>登录账号</a>
@@ -118,7 +120,7 @@
     </div>
   </main>
   <footer class="source-credit">
-    <span>SleepIsle Lab · <span id="appVersion">v0.3.11 build 40</span> · <a href="https://github.com/RoShioLeo/halo-plugin-sleepisle" target="_blank" rel="noopener noreferrer">Source code</a> · <a href="LICENSE" rel="license">MIT License</a></span>
+    <span>SleepIsle Lab · <span id="appVersion">v0.4.0 build 41</span> · <a href="https://github.com/RoShioLeo/halo-plugin-sleepisle" target="_blank" rel="noopener noreferrer">Source code</a> · <a href="LICENSE" rel="license">MIT License</a></span>
     <span class="footer-note">非官方学习工具 · <a href="NOTICE.txt">资料与素材来源</a> · © Pokémon</span>
   </footer>
 </div>
