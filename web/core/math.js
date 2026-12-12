@@ -1,4 +1,5 @@
 import { UNLOCKS,integer } from './catalog.js';
+import {helperEventEffects} from './team-event-rules.js';
 export const MODEL_VERSION='efficiency-1';
 export function effects(catalog, subskills, level) {
   const value={speed:0,ingredient:0,skill:0,berries:0,carry:0,helpingBonus:0,skillLevel:0,energyBonus:0};
@@ -133,12 +134,14 @@ export function production(catalog,p,settings={},otherHelpingBonus=0,extraEnergy
   if(missing.length)return {available:false,missing};
   const s=catalog.pokemon.get(p.speciesId),r=rates(catalog,p,p.level,otherHelpingBonus);
   const expert=settings.expert,main=Boolean(expert?.mainBerry&&expert.mainBerry===s.berry),favored=(settings.favorites||[]).includes(s.berry);
-  const event=settings.teamEventEffects?.[s.specialty];
+  const event=helperEventEffects(settings.teamEventEffects,s);
   const external=(settings.goodCamp?1/1.2:1)*(expert?(main?expert.mainSpeed:favored?1:expert.offSpeed):1);
   r.frequency=actualFrequency(catalog,p,otherHelpingBonus,external);
   if(expert&&favored&&expert.bonus==='skill')r.skill=Math.min(1,r.skill*1.25);
   if(event?.skillTriggerMultiplier)r.skill=Math.min(1,r.skill*event.skillTriggerMultiplier);
-  const ingredientBonus=expert&&favored&&expert.bonus==='ingredient'?(s.specialty==='Ingredients'?1.5:1):0;
+  r.berryCount+=event?.berryBonus||0;
+  const expertIngredients=expert&&favored&&expert.bonus==='ingredient'?(s.specialty==='Ingredients'?1.5:1):0;
+  const ingredientBonus=expertIngredients+(event?.ingredientBonus||0);
   const slots=catalog.ingredientSlots(p).filter(x=>x.active).map(x=>({...x,count:x.count+ingredientBonus}));
   const nature=catalog.natures.get(p.nature),sleepBonus=effects(catalog,p.subskills,p.level).energyBonus+otherEnergyBonus;
   // The manual average is calibrated to a neutral nature after full sleep.
@@ -146,9 +149,11 @@ export function production(catalog,p,settings={},otherHelpingBonus=0,extraEnergy
   const waking=wakingEnergy(nature,sleepBonus,effects(catalog,p.subskills,p.level).energyBonus>0),sleepFactor=energyMean(waking)/energyMean(100);
   const energyMultiplier=Math.min(1/0.45,Math.max(1,(Number(settings.energyMultiplier)||1.8)*sleepFactor*extraEnergyFactor));
   const helpsPerDay=86400/r.frequency*energyMultiplier;
-  const avgFood=slots.reduce((a,x)=>a+x.count,0)/slots.length;
+  const extras=Object.entries(event?.extraIngredient||{}).filter(([id])=>catalog.ingredients.has(id));
+  const avgFood=slots.reduce((a,x)=>a+x.count,0)/slots.length+extras.reduce((sum,[,count])=>sum+count,0);
   const avgBag=(1-r.ingredient)*r.berryCount+r.ingredient*avgFood;
-  const carry=carryCapacity(catalog,p,settings);
+  const baseCarry=carryCapacity(catalog,p,settings);
+  const carry=p.carry ? baseCarry : Math.ceil(baseCarry*(event?.carryMultiplier||1))+(event?.carryBonus||0);
   const dayInterval=Math.max(0.5,Number(settings.collectionHours)||3);
   // Standard scenario: 8.5-hour night without collection; remaining time has regular collection.
   const productiveFraction=(15.5/24)*Math.min(1,carry/(helpsPerDay/24*dayInterval*avgBag))+
@@ -156,6 +161,7 @@ export function production(catalog,p,settings={},otherHelpingBonus=0,extraEnergy
   const activeHelps=helpsPerDay*productiveFraction;
   const ingredients={};
   for(const slot of slots)ingredients[slot.id]=(ingredients[slot.id]||0)+activeHelps*r.ingredient/slots.length*slot.count;
+  for(const [id,count] of extras)ingredients[id]=(ingredients[id]||0)+activeHelps*r.ingredient*count;
   const berries=helpsPerDay*(1-r.ingredient)*r.berryCount+(helpsPerDay-activeHelps)*r.ingredient*r.berryCount;
   const pity=s.specialty==='Skills'?Math.ceil(142000/s.frequency):78;
   const pityRate=r.skill>0?r.skill/(1-(1-r.skill)**(pity+1)):0;
@@ -168,6 +174,9 @@ export function production(catalog,p,settings={},otherHelpingBonus=0,extraEnergy
   const triggers=15.5/dayInterval*stored(dayInterval)+stored(8.5);
   const skillBonus=(main?1:0)+(event?.skillLevelBonus||0);
   const effect=skillEffect(catalog,skillBonus?{...p,skillLevel:Math.min(8,p.skillLevel+skillBonus)}:p);
+  const field=settings.teamEventEffects?.field;
+  if(effect.kind==='shards' && field?.shardMultiplier)effect.amount*=field.shardMultiplier;
+  if(effect.kind==='ingredients' && field?.skillIngredientMultiplier)effect.amount*=field.skillIngredientMultiplier;
   const directSkillEnergy=effect.kind==='strength'?triggers*effect.amount*(1+(Number(settings.areaBonus)||0)/100):0;
   return {available:true,rates:r,helpsPerDay,productiveFraction,ingredients,berries,triggers,effect,
     berryEnergy:berries*berryEnergy(catalog,s,p.level,settings.favorites||[],Number(settings.areaBonus)||0,expert?.bonus==='berry'?2.4:2),

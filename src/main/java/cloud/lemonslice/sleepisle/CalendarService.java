@@ -59,7 +59,13 @@ public class CalendarService {
                 var data=resource.getData()==null?null:resource.getData().get("payload");
                 if(data==null||data.length()>6000000)return;
                 var value=CalendarSource.JSON.readTree(data);
-                if(value.isObject()&&value.path("schemaVersion").asInt()==1&&value.path("articles").isArray()&&value.path("articles").size()<=60){snapshot=(ObjectNode)value;}
+                if(value.isObject()&&value.path("schemaVersion").asInt()==1&&value.path("articles").isArray()&&value.path("articles").size()<=60){
+                    for(var article:value.path("articles")) {
+                        if(article instanceof ObjectNode row && row.path("teamRuleVersion").asInt()!=CalendarTeamRules.VERSION)
+                            CalendarTeamRules.compile(row,null);
+                    }
+                    snapshot=(ObjectNode)value;
+                }
             }catch(Exception ignored){LOG.warn("Calendar cache could not be decoded; keeping the in-memory data");}
         }).then().onErrorResume(error->Mono.empty()).cache();
         return loading;

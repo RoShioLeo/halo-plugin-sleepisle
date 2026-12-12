@@ -13,6 +13,7 @@
 | [版本号规则](versioning.md) | 次版本、修订号与 build 的升级范围 |
 | [验收记录](verification.md) | 自动测试、页面检查与未验证项 |
 | [活动日历](event-calendar.md) | 四周 banner、活动修正、官方来源、字镜存档与 AI 整理 |
+| [活动组队加成](team-events.md) | 佳节 2026、近一年公告复盘、可计算的加成和公告整理工具 |
 | [AI 服务](ai-services.md) | 模型建议、后台图片 / 公告测试、错误提示与请求兼容 |
 | [安卓分享导入](android-share.md) | 安装到桌面、截图分享、多图预览、暂存与登录衔接 |
 

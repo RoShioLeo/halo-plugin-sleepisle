@@ -1,6 +1,8 @@
 import { UNLOCKS,INGREDIENT_UNLOCKS } from './core/catalog.js';
 import {chevronRightIcon,loadingDots} from './icons.js';
 import { grade,actualFrequency,carryCapacity } from './core/math.js';
+import {calendarIcon} from './core/calendar.js';
+import {describeTeamEffects} from './core/team-event-rules.js';
 import { potCapacity,DISH_TYPES,mixedRecipe } from './core/food.js';
 import { mainSkillDetails,berryDetails,SPECIALTY_LABELS,SPECIALTY_ICONS } from './core/pokemon-details.js';
 import { specialtyBadge,ingredientCount,emptyState } from './picker.js';
@@ -138,7 +140,7 @@ export function createGameViews(ctx) {
       return '<div class="team-loading" role="status" aria-live="polite" aria-busy="true"><div class="team-loading-art" aria-hidden="true">'+(members.length?members.map(p=>monImage(p,'')).join(''):image('img/misc/team.png','',''))+'</div><strong>正在搭配队伍</strong><span>比较树果、食材与料理收益</span>'+loadingDots+'</div>';
     },
     teamResults(result) {
-      const {catalog,state,currentTeamReport}=ctx.read(),mode=state.settings.teamMode;
+      const {catalog,state,currentTeamReport,teamType}=ctx.read(),mode=state.settings.teamMode;
       const objective=mode==='berries'?'树果能量':mode==='ingredients'?'食材基础能量':'总能量';
       const name=p=>p.nickname||catalog.pokemon.get(p.speciesId).name;
       const member=id=>state.profiles.find(p=>p.id===id);
@@ -158,7 +160,12 @@ export function createGameViews(ctx) {
       return html+result.teams.map((team,i)=>{
         const added=team.ids.filter(id=>!state.currentTeam.includes(id)),removed=state.currentTeam.filter(id=>!team.ids.includes(id)),isCurrent=!added.length&&!removed.length;
         const recipes=new Map();for(const meal of team.cooking.meals){const item=recipes.get(meal.id)||{...meal,count:0};item.count+=meal.servings??1;recipes.set(meal.id,item);}
-        const meals=[...recipes.values()].map(meal=>{const recipe=catalog.recipes.get(meal.id)||mixedRecipe(state.dishType),count=meal.count<.01?'<0.01':ctx.fmt(Math.floor(meal.count*100+1e-7)/100,2);return '<span class="team-meal">'+image(recipe.image,'','')+'<span>'+e(meal.name)+'</span><b>×'+e(count)+'</b></span>';}).join('');
+        const meals=[...recipes.values()].map(meal=>{
+          const recipe=catalog.recipes.get(meal.id)||mixedRecipe(teamType);
+          const count=meal.count<.01?'<0.01':ctx.fmt(Math.floor(meal.count*100+1e-7)/100,2);
+          return '<span class="team-meal">'+image(recipe.image||'img/mainskill/pot.png','','')+
+            '<span>'+e(meal.name)+'</span><b>×'+e(count)+'</b></span>';
+        }).join('');
         const difference=!isCurrent&&currentTeamReport?.available?Math.round(team.score-currentTeamReport.score):0;
         const delta=difference===0?'':'<span class="team-delta '+(difference<0?'negative':'')+'" aria-label="相对当前队伍'+(difference>0?'增加':'减少')+ctx.fmt(Math.abs(difference))+'">'+(difference>0?'+':'−')+ctx.fmt(Math.abs(difference))+'</span>';
         const metric=(src,label,value)=>'<div>'+image(src,'','')+'<span><small>'+label+'</small><b>'+ctx.fmt(value)+'</b></span></div>';
@@ -211,27 +218,26 @@ export function createGameViews(ctx) {
       return '<div class="game-topline"><h2>食材规划</h2><div class="game-top-actions"><button type="button" class="game-entry" data-import="inventory">'+icon('ingredients')+'<span>更新背包</span><small>'+total+'</small></button>'+opener('reserveDialog',reserveCount?'预留 · '+reserveCount:'预留',icon('stockpile_strength'))+'</div></div><div class="stock-preview">'+(chips||'<span class="stock-empty">'+icon('ingredients')+(inventoryTime(state)===null?'未记录背包':'背包为空')+'</span>')+'</div><div class="split game-split"><section class="game-panel cooking-sheet"><input type="hidden" id="dishType" value="'+type+'"><div class="meal-choice-heading"><span>'+e(DISH_TYPES[type])+'</span><div><button type="button" class="quiet" data-dialog="recipeLevelsDialog">菜谱等级</button><button type="button" class="quiet" data-dialog="weekDialog">本周设置</button></div></div>'+foodMealRecipe(forecast.mealLabel)+opener('foodConditions',forecast.capacity,icon('pot'))+forecast.supply+preparation+'</section><section class="game-panel result-panel" id="mealResult">'+result+'</section></div>'+bag+reserve+planEditor+conditions+levels+recipeSupplyDialog({...ctx,modal},now);
     },
     team(result) {
-      const {catalog,state,locked,teamTarget,currentTeamReport,teamActivity,hasTeamResult}=ctx.read();
+      const {catalog,state,locked,teamTarget,teamType,currentTeamReport,teamActivity,hasTeamResult}=ctx.read();
       const options=[{id:'',name:'选择队员'},...state.profiles.map(p=>({id:p.id,name:p.nickname||catalog.pokemon.get(p.speciesId).name}))];
       const slots=Array.from({length:5},(_,i)=>'<div class="team-slot"><small>'+(i===0?'队长':'位置 '+(i+1))+'</small>'+select('member'+i,i===0?'队长':'队员 '+(i+1),i===0?[{id:'',name:'选择队长'},...options.slice(1)]:options,state.currentTeam[i]||'')+'</div>').join('');
       const lockBody=state.profiles.filter(p=>p.eligible).map(p=>'<label class="collect-tile lock-tile"><input type="checkbox" data-locked="'+e(p.id)+'"'+(locked.has(p.id)?' checked':'')+'>'+monImage(p,'')+'<strong>'+e(p.nickname||catalog.pokemon.get(p.speciesId).name)+'</strong><small>Lv.'+(p.level||'?')+'</small></label>').join('');
       const locks=modal('teamLocks','锁定伙伴',lockBody?'<div class="collect-grid">'+lockBody+'</div>':emptyState('img/misc/team.png',state.profiles.length?'暂无参选伙伴':'盒子暂无伙伴'),'<button type="button" class="primary" data-dialog-close>完成</button>');
-      const goals=modal('teamGoals','目标料理',select('targetRecipe','目标料理',[{id:'',name:'未指定'},...recipeChoices(state.dishType,false)],teamTarget),'<button type="button" class="primary" data-dialog-close>完成</button>');
+      const goals=modal('teamGoals','目标料理',select('targetRecipe','目标料理',[{id:'',name:'未指定'},...recipeChoices(teamType,false)],teamTarget),'<button type="button" class="primary" data-dialog-close>完成</button>');
       const objective=state.settings.teamMode==='berries'?'树果能量':state.settings.teamMode==='ingredients'?'食材基础能量':'总能量';
-      const skill=teamActivity?.effects.Skills;
-      const skillBoost=[skill?.skillTriggerMultiplier?'触发概率 ×'+skill.skillTriggerMultiplier:'',
-        skill?.skillLevelBonus?'主技能等级 +'+skill.skillLevelBonus:''].filter(Boolean).join(' · ');
+      const info=teamActivity?.labels.length?describeTeamEffects(teamActivity.effects,catalog):'';
       const activity=teamActivity?.labels.length?'<span class="team-context-chip team-activity">'+
-        (teamActivity.labels.includes('技能周')?image('img/misc/calendar-skill-week.png','',''):'')+
-        e(teamActivity.labels.join(' · '))+(skillBoost?help('技能及复合专精 · '+skillBoost,'活动加成'):'')+'</span>':'';
+        image(calendarIcon({title:teamActivity.labels[0]}),'','')+
+        e(teamActivity.labels.join(' · '))+(info?help(info,'活动加成'):'')+'</span>':'';
       const sources=[currentTeamReport?.members?.length?'当前队伍':'',currentTeamReport?.goPlus?'睡帽皮卡丘':''].filter(Boolean);
       const currentEnergy=currentTeamReport?.available?'<span class="current-team-energy"><strong>'+ctx.fmt(currentTeamReport.score)+'</strong><small>'+objective+' / 日</small>'+help('按'+sources.join('和')+'的稳定产出估算。','当前队伍能量说明')+'</span>':currentTeamReport?.missing?help(currentTeamReport.missing.join('；'),'队伍收益待核对'):'';
       const modes='<div class="recommend-modes">'+[['balanced','综合'],['berries','树果'],['ingredients','食材']].map(([id,label])=>button('team-mode',label,'','data-value="'+id+'" aria-pressed="'+(state.settings.teamMode===id)+'"')).join('')+'</div>';
       const goPlus='<div class="go-plus-controls"><div>'+checkbox('goPlusEnabled','GO Plus+',state.settings.goPlusEnabled)+help('睡帽皮卡丘作为额外帮手，按友好度计入树果和食材；不占五人位置，不计转补给站奖励。','GO Plus+ 计算说明')+'</div>'+(state.settings.goPlusEnabled?'<div class="go-plus-level"><label for="goPlusLevel">友好度</label>'+ctx.countInput('goPlusLevel','GO Plus+ 友好度',state.settings.goPlusLevel,1,20)+'</div>':'')+'</div>';
       const rerun='<div class="actions main-actions" id="rerunTeam"'+(hasTeamResult?'':' hidden')+'>'+button('recommend','重新推荐','primary')+'</div>';
-      const dish='<span class="team-context-chip">'+image(mixedRecipe(state.dishType).image,'','')+e(DISH_TYPES[state.dishType])+'</span>';
+      const dish='<span class="team-context-chip">'+image(mixedRecipe(teamType).image||'img/mainskill/pot.png','','')+
+        e(teamType==='all'?'所有料理':DISH_TYPES[teamType])+'</span>';
       const header='<div class="game-topline"><h2>组队推荐</h2><div class="game-top-actions team-context">'+activity+dish+'</div></div>';
-      return header+'<section class="game-panel"><input type="hidden" id="teamType" value="'+state.dishType+'"><div class="team-strategy">'+modes+help('综合比较树果、主技能与三餐能量；树果方向比较树果能量；食材方向比较普通帮忙食材的基础能量。锁定伙伴会保留在推荐中。')+'<button type="button" class="quiet team-goal-entry" data-dialog="teamGoals"'+(state.settings.teamMode==='berries'?' hidden':'')+'>'+e(teamTarget?catalog.recipes.get(teamTarget).name:'目标料理')+'</button></div><div class="section-caption current-team-caption"><div class="current-team-heading"><h3>本周队伍</h3>'+currentEnergy+'</div><div class="team-heading-actions">'+opener('teamLocks','锁定伙伴',image('img/misc/team.png','','game-icon'))+'</div></div><div class="current-team-slots">'+slots+'</div>'+goPlus+rerun+'</section><section id="teamResults" class="game-team-results">'+result+'</section>'+goals+locks;
+      return header+'<section class="game-panel"><input type="hidden" id="teamType" value="'+teamType+'"><div class="team-strategy">'+modes+help('综合比较树果、主技能与三餐能量；树果方向比较树果能量；食材方向比较普通帮忙食材的基础能量。锁定伙伴会保留在推荐中。')+'<button type="button" class="quiet team-goal-entry" data-dialog="teamGoals"'+(state.settings.teamMode==='berries'?' hidden':'')+'>'+e(teamTarget?catalog.recipes.get(teamTarget).name:'目标料理')+'</button></div><div class="section-caption current-team-caption"><div class="current-team-heading"><h3>本周队伍</h3>'+currentEnergy+'</div><div class="team-heading-actions">'+opener('teamLocks','锁定伙伴',image('img/misc/team.png','','game-icon'))+'</div></div><div class="current-team-slots">'+slots+'</div>'+goPlus+rerun+'</section><section id="teamResults" class="game-team-results">'+result+'</section>'+goals+locks;
     },
     box() {
       const {catalog,state,boxFilters,boxSearch}=ctx.read();

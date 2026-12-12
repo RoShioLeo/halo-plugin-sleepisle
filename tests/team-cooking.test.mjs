@@ -6,8 +6,125 @@ import {recipeEnergy} from '../web/core/food.js';
 import {sustainableCooking} from '../web/core/team-cooking.js';
 import {evaluateTeam,recommendTeams} from '../web/core/team.js';
 import {production,skillEffect} from '../web/core/math.js';
+import {activeTeamRules,normalizeTeamRules,teamEventSettings,describeTeamEffects} from '../web/core/team-event-rules.js';
 
 const juice='STALWART_VEGETABLE_JUICE';
+const holidayRule={
+  id:'holiday',label:'佳节',islands:['greengrass','greengrass-ex'],
+  periods:[{startsAt:'2026-12-21T04:00',endsAt:'2026-12-28T03:59',timeBasis:'local'}]
+};
+const holidayHelpers={...holidayRule,pokemonType:'ice',modifiers:[
+  {type:'ingredientBonus',value:1},{type:'skillTriggerMultiplier',value:1.25},{type:'skillLevelBonus',value:3}
+]};
+const holidayField={...holidayRule,scope:'field',modifiers:[
+  {type:'favoriteBerry',value:'rawst'},{type:'shardMultiplier',value:2}
+]};
+function holidayFeed(...extra){
+  return {enabled:true,events:[{teamRules:normalizeTeamRules([holidayHelpers,holidayField,...extra])}]};
+}
+test('holiday follows local game days, type and island, with two player-selected berries',()=>{
+  const feed=holidayFeed(),at=new Date(2026,11,21,4);
+  const before=activeTeamRules(feed,'greengrass',new Date(2026,11,21,3,59,59));
+  const active=activeTeamRules(feed,'greengrass',at);
+  assert.deepEqual(before.effects,{});
+  assert.deepEqual(activeTeamRules(feed,'snowdrop',at).effects,{});
+  assert.deepEqual(activeTeamRules({...feed,enabled:false},'greengrass',at).effects,{});
+  assert.deepEqual(activeTeamRules(feed,'greengrass-ex',new Date(2026,11,28,3,59,59,999)),active);
+  assert.deepEqual(activeTeamRules(feed,'greengrass',new Date(2026,11,28,4)).effects,{});
+  const base={favorites:['oran','leppa'],expert:{mainBerry:'oran',mainSpeed:0.9,offSpeed:1.15}};
+  const settings=teamEventSettings(base,active);
+  assert.deepEqual(settings.favorites,['oran','leppa','rawst']);
+  assert.equal(settings.expert.mainBerry,'oran');
+  assert.deepEqual(base.favorites,['oran','leppa']);
+  assert.deepEqual(teamEventSettings(base,active,false).favorites,['rawst']);
+  assert.equal(teamEventSettings(base,active,false).expert.mainBerry,null);
+  assert.deepEqual(teamEventSettings({favorites:['wiki','chesto','pecha']},active).favorites,['rawst']);
+  const notice=describeTeamEffects(active.effects,catalog);
+  assert.match(notice,/冰属性/);
+  assert.match(notice,/莓莓果/);
+  const explicit=activeTeamRules(holidayFeed({...holidayField,islands:['greengrass-ex'],
+    modifiers:[{type:'mainBerry',value:'rawst'}]}),'greengrass-ex',at);
+  assert.equal(teamEventSettings(base,explicit).expert.mainBerry,'rawst');
+});
+
+test('ice bonuses count food drops before inventory saturation and cap skill level without mutating a partner',()=>{
+  const active=activeTeamRules(holidayFeed(),'greengrass',new Date(2026,11,23,12));
+  const settings=teamEventSettings({favorites:[]},active);
+  const members=['365','460','471'].map(id=>profile(id,{carry:200,level:30,skillLevel:6}));
+  const original=structuredClone(members);
+  for (const mon of members) {
+    const plain=production(catalog,mon),boosted=production(catalog,mon,settings);
+    const total=r=>Object.values(r.ingredients).reduce((a,n)=>a+n,0);
+    close(assert,total(boosted)-total(plain),plain.helpsPerDay*plain.rates.ingredient);
+    close(assert,boosted.rates.skill,plain.rates.skill*1.25);
+    assert.deepEqual(boosted.effect,skillEffect(catalog,{...mon,skillLevel:8}));
+    assert.ok(boosted.berryEnergy>plain.berryEnergy);
+    const smallBag={...mon,carry:5};
+    assert.ok(production(catalog,smallBag,settings).productiveFraction<production(catalog,smallBag).productiveFraction);
+  }
+  const fire=profile('6');
+  assert.deepEqual(production(catalog,fire,settings),production(catalog,fire));
+  assert.deepEqual(members,original);
+});
+
+test('type and specialty bonuses take the largest applicable value for each helper',()=>{
+  const feed=holidayFeed({...holidayRule,specialties:['Skills','All'],modifiers:[
+    {type:'skillTriggerMultiplier',value:1.5},{type:'skillLevelBonus',value:2}
+  ]});
+  const activity=activeTeamRules(feed,'greengrass',new Date(2026,11,25,12));
+  const settings=teamEventSettings({favorites:[],basePot:51},activity);
+  const ice=profile('471',{skillLevel:1}),other=profile('181',{skillLevel:1});
+  const boosted=production(catalog,ice,settings);
+  close(assert,boosted.rates.skill,production(catalog,ice).rates.skill*1.5);
+  assert.deepEqual(boosted.effect,skillEffect(catalog,{...ice,skillLevel:4}));
+  assert.deepEqual(production(catalog,other,settings).effect,skillEffect(catalog,{...other,skillLevel:3}));
+  const profiles=[ice,other,profile('6'),profile('460'),profile('365'),profile('3')];
+  const report=recommendTeams(catalog,{profiles,currentTeam:profiles.slice(0,5).map(p=>p.id),settings});
+  close(assert,report.baseline.score,evaluateTeam(catalog,profiles.slice(0,5),settings,'curry').score);
+  for(const team of report.teams){
+    const exact=evaluateTeam(catalog,profiles.filter(p=>team.ids.includes(p.id)),settings,'curry');
+    close(assert,team.delta,exact.score-report.baseline.score);
+  }
+});
+
+test('unsupported scopes and values cannot broaden a bonus',()=>{
+  for(const bad of [
+    {...holidayHelpers,pokemonType:'future'},
+    {...holidayHelpers,pokemonType:'ice',specialties:['All']},
+    {...holidayHelpers,islands:['made-up']},
+    {...holidayField,modifiers:[{type:'favoriteBerry',value:'invalid'},{type:'skillLevelBonus',value:7}]},
+    {...holidayHelpers,modifiers:[{type:'ingredientBonus',value:1.25},{type:'skillTriggerMultiplier',value:90}]}
+  ])assert.deepEqual(normalizeTeamRules([bad]),[]);
+});
+
+test('specialty events affect estimated carry, berries and foods without counting random skill items as stable supply',()=>{
+  const settings={teamEventEffects:{
+    Berries:{carryMultiplier:1.5,berryBonus:1},
+    Ingredients:{carryBonus:10,ingredientBonus:1,extraIngredient:{nut:1}},
+    field:{skillIngredientMultiplier:1.5}
+  }};
+  const berry=profile('365',{carry:null}),base=production(catalog,berry),event=production(catalog,berry,settings);
+  assert.equal(event.carry,Math.ceil(base.carry*1.5));
+  assert.equal(event.rates.berryCount,base.rates.berryCount+1);
+  const food=profile('9',{carry:null}),regular=production(catalog,food),boosted=production(catalog,food,settings);
+  assert.equal(boosted.carry,regular.carry+10);
+  close(assert,boosted.ingredients.nut,boosted.helpsPerDay*boosted.productiveFraction*boosted.rates.ingredient);
+  assert.equal(production(catalog,{...food,carry:31},settings).carry,31);
+  assert.equal(boosted.effect.amount,regular.effect.amount*1.5);
+  assert.deepEqual(boosted.ingredients,production(catalog,food,{teamEventEffects:{Ingredients:settings.teamEventEffects.Ingredients}}).ingredients);
+});
+
+test('team meals use the event pot and distinguish recipe energy from extra ingredients',()=>{
+  const c=smallCatalog();
+  const settings={basePot:2,goodCamp:true,teamEventEffects:{field:{
+    potMultiplier:2,potBonus:2,cookingMultiplier:1.25,
+    recipeIngredientMultiplier:{milk:1.5},fillerIngredientMultiplier:{apple:1.5}
+  }}};
+  const plan=sustainableCooking(c,{apple:3,milk:1},settings,'all','APPLE_MILK');
+  assert.equal(plan.capacity,9);
+  close(assert,plan.targetMeals,1);
+  close(assert,plan.energy,(recipeEnergy(c,c.recipes.get('APPLE_MILK'))*1.5+c.ingredients.get('apple').energy*1.5)*1.25);
+});
 test('skill week boosts eligible helpers before daily triggers are estimated and caps the skill effect',()=>{
   const skill=profile('181',{skillLevel:5}),food=profile('6'),all=profile('491',{skillLevel:2});
   const event={skillTriggerMultiplier:1.5,skillLevelBonus:3};

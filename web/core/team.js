@@ -1,6 +1,6 @@
 import { effects, production,energyMean,wakingEnergy } from './math.js';
-import { higherStrengthRecipe,recipeEnergy } from './food.js';
-import {ordinaryCookingCapacity,sustainableCooking} from './team-cooking.js';
+import {higherStrengthRecipe} from './food.js';
+import {ordinaryCookingCapacity,sustainableCooking,teamRecipeEnergy} from './team-cooking.js';
 import {goPlusProduction} from './go-plus.js';
 export function forecastTeam(catalog,members,settings={}) {
   const bonus=members.reduce((a,p)=>a+effects(catalog,p.subskills,p.level||1).helpingBonus,0);
@@ -43,7 +43,7 @@ export function recommendTeams(catalog,{profiles,currentTeam=[],locked=[],exclud
   const mode=settings.teamMode||'balanced';
   if(!['balanced','berries','ingredients'].includes(mode))throw new Error('推荐方向无效');
   if(mode==='berries')targetId=null;
-  if(targetId&&catalog.recipes.get(targetId)?.type!==type)throw new Error('目标料理不属于本周料理类型');
+  if(targetId&&(!catalog.recipes.has(targetId)||(type!=='all'&&catalog.recipes.get(targetId).type!==type)))throw new Error('目标料理不属于本周料理类型');
   const capacity=ordinaryCookingCapacity(settings),target=catalog.recipes.get(targetId);
   let blockedTarget=null;
   if(target?.quantity>capacity)blockedTarget={name:target.name,required:target.quantity,capacity};
@@ -80,12 +80,13 @@ export function recommendTeams(catalog,{profiles,currentTeam=[],locked=[],exclud
     [...pool].filter(x=>effects(catalog,x.profile.subskills,x.profile.level).helpingBonus).sort((a,b)=>rawValue(b)-rawValue(a)).slice(0,2).forEach(add);
     for(const id of [...locked,...currentTeam])add(pool.find(x=>x.profile.id===id));
     const shortlist=[...selected.values()],cache=new Map(),recipes=[...catalog.recipes.values()].filter(r=>
-      r.type===type&&r.quantity<=capacity&&(!targetId||r.id===targetId)&&!higherStrengthRecipe(catalog,r,settings.recipeLevels));
+      (type==='all'||r.type===type)&&r.quantity<=capacity&&(!targetId||r.id===targetId)&&!higherStrengthRecipe(catalog,r,settings.recipeLevels));
     function value(members){
       const id=key(members);if(cache.has(id))return cache.get(id);
       const report=forecastTeam(catalog,members,settings),ingredient=Object.entries(report.ingredients).reduce((s,[id,n])=>s+n*catalog.ingredients.get(id).energy,0);
       let potential=0;
-      for(const recipe of recipes){const fit=Math.min(1,...recipe.ingredients.map(x=>(report.ingredients[x.id]||0)/(x.quantity*3)));potential=Math.max(potential,fit*recipeEnergy(catalog,recipe,settings.recipeLevels?.[recipe.id]||1)*3);}
+      for(const recipe of recipes){const fit=Math.min(1,...recipe.ingredients.map(x=>(report.ingredients[x.id]||0)/(x.quantity*3)));potential=Math.max(potential,fit*teamRecipeEnergy(catalog,recipe,settings)*3);}
+      potential*=settings.teamEventEffects?.field?.cookingMultiplier||1;
       const score=mode==='berries'?report.berryEnergy:mode==='ingredients'?ingredient+(targetId?potential:0):report.berryEnergy+report.skillEnergy+potential;
       cache.set(id,score);return score;
     }

@@ -117,6 +117,7 @@ public class CalendarSource {
         }
         addOfficialPeriods(article, body, positions);
         if(article.path("periods").isEmpty())article.withArray("reviewIssues").add("活动期间尚未确认");
+        CalendarTeamRules.compile(article,null);
         return article;
     }
     private static void addOfficialPeriods(ObjectNode article, String body, List<int[]> positions) {
@@ -191,18 +192,29 @@ public class CalendarSource {
             if(!duplicate){String label=phase.path("name").asText("活动");addPeriod(out.withArray("unconfirmedPeriods").addObject(),"ai"+out.withArray("unconfirmedPeriods").size(),label.substring(0,Math.min(40,label.length())),start,end);out.withArray("reviewIssues").add("AI 补充时段待核对，未加入日历");}
         }
         if(result.path("reviewIssues").isArray())for(var issue:result.path("reviewIssues"))if(issue.isTextual()&&issue.asText().length()<=160&&out.withArray("reviewIssues").size()<12)out.withArray("reviewIssues").add(issue.asText());
+        CalendarTeamRules.compile(out,result.get("teamActions"));
         return out;
     }
     static boolean isCalendarActivity(JsonNode article){
+        // Some full campaign announcements (e.g. Valentine's Day) are filed under Information.
+        String title=article.path("rawTitle").asText();
+        boolean declared=title.matches("^[【〖](?:活動|企畫|企劃)[】〗].+");
+        if(declared && "information".equals(article.path("category").asText()) && !article.path("teamRules").isEmpty()
+            && !Pattern.compile("限定包|禮包|組合包|禮盒").matcher(title).find())return true;
         if(java.util.Set.of("information","maintenance","update","notice","product","goods").contains(article.path("category").asText("").toLowerCase(java.util.Locale.ROOT)))return false;
         return !Pattern.compile("限定包|礼包|禮包|组合包|組合包|礼盒|禮盒").matcher(article.path("title").asText("")+" "+article.path("rawTitle").asText("")).find();
     }
     static ObjectNode publicArticle(ObjectNode article){
-        var copy=JSON.createObjectNode();for(String key:List.of("id","title","rawTitle","category","summary","source","periods","islands","bonuses","reviewIssues","unconfirmedPeriods","extraction","teamRules"))if(article.has(key))copy.set(key,article.get(key));
-        if(article.has("originalBody")||article.has("body")){
-            copy.remove("teamRules");
-            var rules=CalendarTeamRules.fromOfficial(article);
-            if(!rules.isEmpty())copy.set("teamRules",rules);
+        var copy=JSON.createObjectNode();for(String key:List.of("id","title","rawTitle","category","summary","source","periods","islands","bonuses","reviewIssues","unconfirmedPeriods","extraction"))if(article.has(key))copy.set(key,article.get(key));
+        if (article.path("teamRules").isArray() && !article.path("teamRules").isEmpty()) {
+            var published=copy.putArray("teamRules");
+            for (var rule:article.path("teamRules")) {
+                var visible=(ObjectNode)rule.deepCopy();
+                if (article.has("displayTitle") && !"skill-week".equals(rule.path("id").asText()))
+                    visible.put("label",CalendarTeamRules.label(article));
+                published.add(visible);
+            }
+            if ("information".equals(copy.path("category").asText())) copy.put("category","campaign");
         }
         return copy;
     }

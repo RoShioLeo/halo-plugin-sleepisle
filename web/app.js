@@ -20,7 +20,7 @@ import { ArchiveSync } from './archive-sync.js';
 import { createGameViews,subskillTone } from './game-view.js';
 import { createWeekViews } from './week-view.js';
 import { EventCalendarView } from './calendar-view.js';
-import {activeTeamRules} from './core/team-event-rules.js';
+import {activeTeamRules,teamEventSettings} from './core/team-event-rules.js';
 import { CalendarAdmin } from './calendar-admin.js';
 import { SPECIALTY_LABELS,SPECIALTY_ICONS } from './core/pokemon-details.js';
 import { ISLANDS,islandById,switchIsland,rememberIsland,weekKey,weekNeedsUpdate,currentForecast,forecastSettings,waitForIngredients,potExpansionPresets } from './core/week.js';
@@ -208,7 +208,7 @@ function capacityForm(extra='',now=new Date()) {
   return '<div class="pot-controls">'+inputs+presets+summary+advanced+'</div>';
 }
 function recipeChoices(type,withMixed=true) {
-  const list=[...catalog.recipes.values()].filter(r=>r.type===type).sort((a,b)=>(a.order||0)-(b.order||0));
+  const list=[...catalog.recipes.values()].filter(r=>type==='all'||r.type===type).sort((a,b)=>(a.order||0)-(b.order||0));
   return withMixed?[mixedRecipe(type),...list]:list;
 }
 function renderInventory() {
@@ -341,7 +341,12 @@ async function restoreSavedPlanning(){
   syncMeal();if(page==='food'){await ensureFoodMeal();renderFood();}
 }
 const teamActivityFor=s=>activeTeamRules(eventCalendar?.feed,s.islandId);
-const teamForecastSettings=(s,activity=teamActivityFor(s))=>({...forecastSettings(s),teamEventEffects:activity.effects});
+const teamForecastSettings=(s,activity=teamActivityFor(s))=>teamEventSettings(forecastSettings(s),activity,!weekNeedsUpdate(s));
+const currentTeamDish=(s,settings)=>settings.teamEventEffects.field?.dishType||s.dishType;
+function updateTeamDish(settings=teamForecastSettings(state)){
+  teamType=currentTeamDish(state,settings);
+  if(teamTarget&&teamType!=='all'&&catalog.recipes.get(teamTarget)?.type!==teamType)teamTarget='';
+}
 function teamRecommendationKey(s,settings=teamForecastSettings(s)){
   const {favorites,expert,areaBonus,basePot,goodCamp,goPlusEnabled,goPlusLevel,teamMode,energyMultiplier,collectionHours,recipeLevels,teamEventEffects}=settings;
   return JSON.stringify([s.dishType,s.currentTeam,s.profiles,favorites,expert,areaBonus,basePot,goodCamp,
@@ -350,9 +355,10 @@ function teamRecommendationKey(s,settings=teamForecastSettings(s)){
 function renderTeam(slide=false){
   teamActivity=teamActivityFor(state);
   const settings=teamForecastSettings(state,teamActivity);
+  updateTeamDish(settings);
   if(teamResult&&teamResultKey!==teamRecommendationKey(state,settings))teamResult=null;
   const members=state.currentTeam.map(id=>state.profiles.find(p=>p.id===id)).filter(Boolean);
-  currentTeamReport=members.length||settings.goPlusEnabled?evaluateTeam(catalog,members,settings,state.dishType,teamTarget||null):null;
+  currentTeamReport=members.length||settings.goPlusEnabled?evaluateTeam(catalog,members,settings,teamType,teamTarget||null):null;
   $('content').innerHTML=gameViews.team(teamView());syncSegment('.recommend-modes',slide);formDraft.remember();
 }
 function refreshTeamActivity(){
@@ -429,7 +435,7 @@ function acceptArchive(next){
   if(next.revision<=state.revision)return false;
   if(teamRecommendationKey(next)!==teamRecommendationKey(state)){teamResult=null;teamWorker?.terminate();teamWorker=null;}
   state=next;locked=new Set([...locked].filter(id=>state.profiles.some(p=>p.id===id)));
-  teamType=state.dishType;if(teamTarget&&catalog.recipes.get(teamTarget)?.type!==teamType)teamTarget='';
+  updateTeamDish();
   remoteRenderPending=true;flushArchiveRender();return true;
 }
 function refreshReservePlans(){
@@ -564,6 +570,10 @@ async function action(name,target) {
     if(teamWorker)teamWorker.terminate();
     const worker=new Worker(new URL('team-worker.js',import.meta.url),{type:'module'});teamWorker=worker;
     const settings=teamForecastSettings(state),key=teamRecommendationKey(state,settings);
+    const type=currentTeamDish(state,settings);
+    if(targetId&&type!=='all'&&catalog.recipes.get(targetId)?.type!==type){
+      worker.terminate();teamWorker=null;renderTeam();status('活动料理已切换，请重新选择目标料理');return;
+    }
     $('teamResults').innerHTML=gameViews.teamLoading();animateReveal($('teamResults'));
     worker.onmessage=event=>{
       worker.terminate();if(teamWorker!==worker)return;teamWorker=null;
@@ -574,7 +584,7 @@ async function action(name,target) {
       if(teamResult.teams.length)status('队伍推荐已完成');
     };
     worker.onerror=()=>{worker.terminate();if(teamWorker===worker){teamWorker=null;status('队伍计算失败，请重试',true);if($('teamResults'))$('teamResults').innerHTML=teamView();}};
-    worker.postMessage({catalog:catalog.data,args:{profiles:state.profiles,currentTeam:state.currentTeam,locked:[...locked],settings,type:state.dishType,targetId}});
+    worker.postMessage({catalog:catalog.data,args:{profiles:state.profiles,currentTeam:state.currentTeam,locked:[...locked],settings,type,targetId}});
   }
   else if(name==='use-recommended'){
     const result=teamResult?.teams[Number(target.dataset.index)],key=teamResultKey;
@@ -1006,7 +1016,7 @@ async function boot() {
           if(foodDraft.mealRecipe!=='auto'&&getRecipe(catalog,foodDraft.mealRecipe)?.type!==foodDraft.type){foodDraft.mealRecipe='auto';foodDraft.recipeLevel=1;}
           await perform(()=>ensureFoodMeal());
         }
-        if(page==='team'){teamType=state.dishType;if(teamTarget&&catalog.recipes.get(teamTarget)?.type!==teamType)teamTarget='';}
+        if(page==='team')updateTeamDish();
         render(changed);status('');
       }
       else await perform(()=>action(target.dataset.action,target));

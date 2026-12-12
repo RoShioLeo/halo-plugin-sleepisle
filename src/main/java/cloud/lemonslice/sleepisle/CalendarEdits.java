@@ -42,7 +42,22 @@ final class CalendarEdits {
         var out=CalendarSource.publicArticle(article).deepCopy();
         if(edit.isObject()){
             if(!edit.path("title").asText().isBlank())out.put("title",edit.path("title").asText());
-            if(edit.path("overridePeriods").asBoolean())out.set("periods",edit.path("periods").deepCopy());
+            if(edit.path("overridePeriods").asBoolean()){
+                var corrected=edit.path("periods");
+                out.set("periods",corrected.deepCopy());
+                if(out.has("teamRules")){
+                    var rules=out.putArray("teamRules");
+                    for(var item:article.path("teamRules")){
+                        var rule=(ObjectNode)item.deepCopy();
+                        int week=rule.path("week").asInt();
+                        if(week==0)rule.set("periods",corrected.deepCopy());
+                        else if(week<=corrected.size() && corrected.size()==article.path("periods").size())
+                            rule.putArray("periods").add(corrected.get(week-1).deepCopy());
+                        else continue;
+                        rules.add(rule);
+                    }
+                }
+            }
             out.put("extraction","manual");
         }
         return out;
