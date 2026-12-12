@@ -15,7 +15,7 @@ test('the next event uses its own dated label and matching art, without fabricat
   const options={upcoming:true,now:new Date('2026-12-12T23:00')};
   const upcoming=view.briefEvent(entry,options);
   assert.match(upcoming,/下一场<time [^>]*data-tone="rose"[^>]*>2 周后<\/time>/);
-  assert.match(upcoming,/title="12(?:月|\/)21日?\s+04:00 开始"/);
+  assert.match(upcoming,/title="12\/21 开始"/);
   assert.match(upcoming,/calendar-holiday\.png/);assert.match(upcoming,/>佳节2026</);
   const active=view.briefEvent(entry,{count:2});
   assert.match(active,/进行中/);assert.match(active,/\+1/);assert.doesNotMatch(active,/brief-date/);
@@ -38,18 +38,21 @@ test('week-long previews count game weeks from Monday 04:00, including hidden an
   assert.equal(upcomingEventLabel(midweek.period,new Date('2026-12-14T04:00')),'本周');
 });
 
-test('short previews use the first local minute, even if the event crosses a week boundary',()=>{
+test('short previews omit the local 04:00 rollover and keep other starting times',()=>{
   const view=Object.assign(Object.create(EventCalendarView.prototype),{e:String});
   const now=new Date('2026-12-12T18:00');
   for(const [name,start,end,expected] of [
-    ['好眠日','2026-12-23T04:00','2026-12-26T03:59','12/23 04:00'],
-    ['新月日','2026-12-13T22:05','2026-12-16T03:59:59','12/13 22:05'],
-    ['短期企划','2026-12-21T04:00','2026-12-28T03:58','12/21 04:00']
+    ['好眠日','2026-12-23T04:00','2026-12-26T03:59','12/23'],
+    ['新月日','2026-12-13T04:00:00','2026-12-16T03:59:59','12/13'],
+    ['早间企划','2026-12-13T04:01','2026-12-16T03:59:59','12/13 04:01'],
+    ['夜间企划','2026-12-13T22:05','2026-12-16T03:59:59','12/13 22:05'],
+    ['短期企划','2026-12-21T04:00','2026-12-28T03:58','12/21']
   ]){
     const entry=period(name,start,end);
     entry.event.title=name;
     const html=view.briefEvent(entry,{upcoming:true,now});
     assert.ok(html.includes('>'+expected+'</time>'));
+    assert.ok(html.includes('title="'+expected+' 开始"'));
     assert.ok(html.includes('datetime="'+new Date(start).toISOString()+'"'));
   }
 });
@@ -62,7 +65,7 @@ test('local seven-day events span DST changes while UTC durations use elapsed ti
     const local=period('spring','2026-03-02T04:00','2026-03-09T03:59');
     assert.equal(upcomingEventLabel({...local.period,timeBasis:'local'},now),'下周');
     const utc=period('short','2026-03-02T09:00Z','2026-03-09T07:59Z');
-    assert.equal(upcomingEventLabel({...utc.period,timeBasis:'utc'},now),'3/2 04:00');
+    assert.equal(upcomingEventLabel({...utc.period,timeBasis:'utc'},now),'3/2');
   }finally{
     if(original==null)delete process.env.TZ;else process.env.TZ=original;
   }

@@ -92,13 +92,17 @@ export function calendarEndExclusive({end,endsAt}){
   return end+(/T\d\d:59Z?$/.test(endsAt)?60000:/:\d\d:59Z?$/.test(endsAt)?1000:0);
 }
 
+export function previewStartLabel(start){
+  const day=(start.getMonth()+1)+'/'+start.getDate();
+  if(start.getHours()===4&&start.getMinutes()===0)return day;
+  const clock=[start.getHours(),start.getMinutes()].map(n=>String(n).padStart(2,'0')).join(':');
+  return day+' '+clock;
+}
+
 export function upcomingEventLabel(period,now){
   const start=new Date(period.start);
   const fullWeek=period.timeBasis==='utc'?period.start+7*86400000:advance(start,7).getTime();
-  if(calendarEndExclusive(period)<fullWeek){
-    const clock=[start.getHours(),start.getMinutes()].map(n=>String(n).padStart(2,'0')).join(':');
-    return (start.getMonth()+1)+'/'+start.getDate()+' '+clock;
-  }
+  if(calendarEndExclusive(period)<fullWeek)return previewStartLabel(start);
   // Compare Monday date keys, so hidden weeks, year changes and DST don't affect the count.
   const weeks=(Date.parse(weekKey(start))-Date.parse(weekKey(now)))/(7*86400000);
   return weeks>1?weeks+' 周后':calendarWeekLabel(weeks);

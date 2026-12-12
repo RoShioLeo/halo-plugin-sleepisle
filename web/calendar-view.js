@@ -1,4 +1,4 @@
-import { normalizeCalendarFeed,calendarWindow,calendarEndExclusive,upcomingEventLabel,calendarEventAppearance,calendarArticleBlocks,officialArticle,calendarWeekLabel,OFFICIAL_NEWS } from './core/calendar.js';
+import { normalizeCalendarFeed,calendarWindow,calendarEndExclusive,previewStartLabel,upcomingEventLabel,calendarEventAppearance,calendarArticleBlocks,officialArticle,calendarWeekLabel,OFFICIAL_NEWS } from './core/calendar.js';
 import { refreshOfficialCalendar } from './core/calendar-sync.js';
 import {externalLinkIcon,chevronRightIcon,loadingDots} from './icons.js';
 
@@ -81,7 +81,7 @@ export class EventCalendarView {
     const {icon,tone}=calendarEventAppearance(entry.event);
     const start=new Date(entry.period.start);
     const date=upcoming?'<time class="brief-date" datetime="'+start.toISOString()+'" data-tone="'+tone+'" title="'+
-      this.e(formatTime(start))+' 开始">'+upcomingEventLabel(entry.period,now)+'</time>':'';
+      this.e(previewStartLabel(start))+' 开始">'+upcomingEventLabel(entry.period,now)+'</time>':'';
     const label=upcoming?'下一场':'进行中';
     return '<span class="'+(upcoming?'brief-next':'brief-running')+'">'+
       '<span class="brief-timing">'+label+date+'</span>'+this.icon(icon)+
