@@ -87,6 +87,23 @@ export function normalizeCalendarFeed(input){
 function dayAt(key){const [y,m,d]=key.split('-').map(Number);return new Date(y,m-1,d,4);}
 function advance(date,n){const next=new Date(date);next.setDate(next.getDate()+n);return next;}
 function keyOf(date){return date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0');}
+// The published final minute (03:59) or second (03:59:59) belongs to the event.
+export function calendarEndExclusive({end,endsAt}){
+  return end+(/T\d\d:59Z?$/.test(endsAt)?60000:/:\d\d:59Z?$/.test(endsAt)?1000:0);
+}
+
+export function upcomingEventLabel(period,now){
+  const start=new Date(period.start);
+  const fullWeek=period.timeBasis==='utc'?period.start+7*86400000:advance(start,7).getTime();
+  if(calendarEndExclusive(period)<fullWeek){
+    const clock=[start.getHours(),start.getMinutes()].map(n=>String(n).padStart(2,'0')).join(':');
+    return (start.getMonth()+1)+'/'+start.getDate()+' '+clock;
+  }
+  // Compare Monday date keys, so hidden weeks, year changes and DST don't affect the count.
+  const weeks=(Date.parse(weekKey(start))-Date.parse(weekKey(now)))/(7*86400000);
+  return weeks>1?weeks+' 周后':calendarWeekLabel(weeks);
+}
+
 export function calendarWindow(feed,now=new Date(),maxLanes=3){
   const start=dayAt(weekKey(now)),end=advance(start,CALENDAR_WEEKS*7);
   // Game days run from local 04:00 to the following 04:00; weeks remain Monday-based.

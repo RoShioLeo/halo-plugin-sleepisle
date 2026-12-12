@@ -1,4 +1,4 @@
-import { normalizeCalendarFeed,calendarWindow,calendarEventAppearance,calendarArticleBlocks,officialArticle,calendarWeekLabel,OFFICIAL_NEWS } from './core/calendar.js';
+import { normalizeCalendarFeed,calendarWindow,calendarEndExclusive,upcomingEventLabel,calendarEventAppearance,calendarArticleBlocks,officialArticle,calendarWeekLabel,OFFICIAL_NEWS } from './core/calendar.js';
 import { refreshOfficialCalendar } from './core/calendar-sync.js';
 import {externalLinkIcon,chevronRightIcon,loadingDots} from './icons.js';
 
@@ -11,10 +11,8 @@ const formatTime=value=>{
 export function calendarBrief(model,now) {
   const running=[],upcoming=[];
   for(const entry of model.entries){
-    const {start,end,endsAt}=entry.period;
-    const until=end+(/T\d\d:59Z?$/.test(endsAt)?60000:/:\d\d:59Z?$/.test(endsAt)?1000:0);
-    if(start>+now)upcoming.push(entry);
-    else if(+now<until)running.push(entry);
+    if(entry.period.start>+now)upcoming.push(entry);
+    else if(+now<calendarEndExclusive(entry.period))running.push(entry);
   }
   running.sort((a,b)=>a.period.end-b.period.end);
   upcoming.sort((a,b)=>a.period.start-b.period.start);
@@ -63,9 +61,9 @@ export class EventCalendarView {
     this.signature=signature;
     const e=this.e,first=model.visibleWeeks[0].days[0],last=model.visibleWeeks.at(-1).days.at(-1),todayKey=model.days.find(d=>d.today)?.key||'';
     const crossYear=first.key.slice(0,4)!==last.key.slice(0,4),range=(crossYear?first.key.slice(0,4)+'/':'')+first.month+'/'+first.day+' — '+(crossYear?last.key.slice(0,4)+'/':'')+last.month+'/'+last.day;
-    const active=current?this.briefEvent(current,false,count):
+    const active=current?this.briefEvent(current,{count}):
       '<span class="brief-running"><span class="brief-icon">'+ICON+'</span><span class="brief-title">活动日历</span></span>';
-    const upcoming=next?this.briefEvent(next,true):'';
+    const upcoming=next?this.briefEvent(next,{upcoming:true,now}):'';
     const brief='<button type="button" class="agenda-toggle" data-agenda-toggle aria-controls="calendarFull" aria-expanded="'+Boolean(this.expanded)+'">'+
       '<span class="brief-days">'+model.weeks[0].days.map((d,i)=>'<span'+(d.today?' aria-current="date"':d.key<todayKey?' class="past"':'')+'><small>'+WEEKDAYS[i]+'</small><b>'+d.day+'</b></span>').join('')+'</span>'+
       '<span class="agenda-row">'+active+upcoming+chevronRightIcon+'</span></button>';
@@ -79,11 +77,11 @@ export class EventCalendarView {
         return '<button type="button" class="calendar-event '+(['campaign','event'].includes(s.event.category)?s.event.category:'other')+'" data-tone="'+tone+'" data-calendar-entry="'+e(s.key)+'" style="grid-column:'+(s.start+1)+' / '+(s.end+1)+';grid-row:'+(s.lane+1)+'" aria-label="查看活动：'+e(s.event.title)+'">'+this.icon(icon)+'<span>'+e(title)+'</span></button>';
       }).join('')+'</div></div>'+(week.overflow.length?'<button type="button" class="calendar-more quiet" data-calendar-week="'+week.index+'">'+calendarWeekLabel(week.index)+'还有 '+week.overflow.length+' 项活动</button>':'')+'</div>').join('')+'</div></div></div>';
   }
-  briefEvent(entry,upcoming,count=1){
+  briefEvent(entry,{upcoming=false,count=1,now=new Date()}={}){
     const {icon,tone}=calendarEventAppearance(entry.event);
     const start=new Date(entry.period.start);
-    const day=[start.getFullYear(),String(start.getMonth()+1).padStart(2,'0'),String(start.getDate()).padStart(2,'0')].join('-');
-    const date=upcoming?'<time class="brief-date" datetime="'+day+'" data-tone="'+tone+'">'+(start.getMonth()+1)+'/'+start.getDate()+'</time>':'';
+    const date=upcoming?'<time class="brief-date" datetime="'+start.toISOString()+'" data-tone="'+tone+'" title="'+
+      this.e(formatTime(start))+' 开始">'+upcomingEventLabel(entry.period,now)+'</time>':'';
     const label=upcoming?'下一场':'进行中';
     return '<span class="'+(upcoming?'brief-next':'brief-running')+'">'+
       '<span class="brief-timing">'+label+date+'</span>'+this.icon(icon)+

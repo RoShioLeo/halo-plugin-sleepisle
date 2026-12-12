@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {catalog,example,profile} from './helpers.mjs';
 import {calendarBrief,EventCalendarView} from '../web/calendar-view.js';
-import {calendarWindow} from '../web/core/calendar.js';
+import {calendarWindow,upcomingEventLabel} from '../web/core/calendar.js';
 import {createGameViews,exhaustedExtras} from '../web/game-view.js';
 import {createWeekViews} from '../web/week-view.js';
 import {grade} from '../web/core/math.js';
@@ -12,16 +12,61 @@ test('the next event uses its own dated label and matching art, without fabricat
   const view=Object.assign(Object.create(EventCalendarView.prototype),{e:value=>value.replaceAll('<','&lt;')});
   const entry=period('holiday','2026-12-21T04:00','2026-12-28T03:59');
   entry.event.title='「佳节2026」';
-  const upcoming=view.briefEvent(entry,true);
-  assert.match(upcoming,/下一场<time [^>]*data-tone="rose"[^>]*>12\/21<\/time>/);
+  const options={upcoming:true,now:new Date('2026-12-12T23:00')};
+  const upcoming=view.briefEvent(entry,options);
+  assert.match(upcoming,/下一场<time [^>]*data-tone="rose"[^>]*>2 周后<\/time>/);
+  assert.match(upcoming,/title="12(?:月|\/)21日?\s+04:00 开始"/);
   assert.match(upcoming,/calendar-holiday\.png/);assert.match(upcoming,/>佳节2026</);
-  const active=view.briefEvent(entry,false,2);
+  const active=view.briefEvent(entry,{count:2});
   assert.match(active,/进行中/);assert.match(active,/\+1/);assert.doesNotMatch(active,/brief-date/);
   entry.event.title='未知企划<img>';
-  assert.doesNotMatch(view.briefEvent(entry,true),/<img/);
+  assert.doesNotMatch(view.briefEvent(entry,options),/<img/);
 });
 
 const period=(id,start,end)=>({event:{id},period:{start:+new Date(start),end:+new Date(end),endsAt:end},key:id+start});
+
+test('week-long previews count game weeks from Monday 04:00, including hidden and cross-year weeks',()=>{
+  for(const end of ['2027-01-11T03:59','2027-01-11T03:59:59','2027-01-11T04:00','2027-01-18T03:59']){
+    const entry=period('weekly','2027-01-04T04:00',end);
+    const label=now=>upcomingEventLabel(entry.period,new Date(now));
+    assert.equal(label('2026-12-20T10:00'),'3 周后');
+    assert.equal(label('2026-12-28T03:59:59'),'2 周后');
+    assert.equal(label('2026-12-28T04:00'),'下周');
+    assert.equal(label('2027-01-04T03:59'),'下周');
+  }
+  const midweek=period('weekly','2026-12-16T10:00','2026-12-23T10:00');
+  assert.equal(upcomingEventLabel(midweek.period,new Date('2026-12-14T04:00')),'本周');
+});
+
+test('short previews use the first local minute, even if the event crosses a week boundary',()=>{
+  const view=Object.assign(Object.create(EventCalendarView.prototype),{e:String});
+  const now=new Date('2026-12-12T18:00');
+  for(const [name,start,end,expected] of [
+    ['好眠日','2026-12-23T04:00','2026-12-26T03:59','12/23 04:00'],
+    ['新月日','2026-12-13T22:05','2026-12-16T03:59:59','12/13 22:05'],
+    ['短期企划','2026-12-21T04:00','2026-12-28T03:58','12/21 04:00']
+  ]){
+    const entry=period(name,start,end);
+    entry.event.title=name;
+    const html=view.briefEvent(entry,{upcoming:true,now});
+    assert.ok(html.includes('>'+expected+'</time>'));
+    assert.ok(html.includes('datetime="'+new Date(start).toISOString()+'"'));
+  }
+});
+
+test('local seven-day events span DST changes while UTC durations use elapsed time',()=>{
+  const original=process.env.TZ;
+  try{
+    process.env.TZ='America/New_York';
+    const now=new Date('2026-03-01T11:00');
+    const local=period('spring','2026-03-02T04:00','2026-03-09T03:59');
+    assert.equal(upcomingEventLabel({...local.period,timeBasis:'local'},now),'下周');
+    const utc=period('short','2026-03-02T09:00Z','2026-03-09T07:59Z');
+    assert.equal(upcomingEventLabel({...utc.period,timeBasis:'utc'},now),'3/2 04:00');
+  }finally{
+    if(original==null)delete process.env.TZ;else process.env.TZ=original;
+  }
+});
 test('compact calendar separates a running week, concurrent events and the nearest future announcement',()=>{
   const week=period('week','2026-12-07T04:00','2026-12-14T03:59:59');
   const past=period('past','2026-12-08T04:00','2026-12-11T03:59');
