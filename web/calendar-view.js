@@ -33,7 +33,7 @@ export class EventCalendarView {
       if(toggle){
         this.expanded=!this.expanded;
         toggle.setAttribute('aria-expanded',String(this.expanded));
-        this.root.querySelector('#calendarFull').hidden=!this.expanded;
+        this.root.querySelector('#calendarFull').toggleAttribute('inert',!this.expanded);
       }
       const target=event.target.closest('[data-calendar-entry]');
       if(target)this.open(target.dataset.calendarEntry);
@@ -69,14 +69,15 @@ export class EventCalendarView {
     const brief='<button type="button" class="agenda-toggle" data-agenda-toggle aria-controls="calendarFull" aria-expanded="'+Boolean(this.expanded)+'">'+
       '<span class="brief-days">'+model.weeks[0].days.map((d,i)=>'<span'+(d.today?' aria-current="date"':d.key<todayKey?' class="past"':'')+'><small>'+WEEKDAYS[i]+'</small><b>'+d.day+'</b></span>').join('')+'</span>'+
       '<span class="agenda-row"><span class="brief-running">'+active+'</span><span class="brief-next"><span>'+e(upcoming)+'</span>'+chevronRightIcon+'</span></span></button>';
-    this.root.innerHTML=brief+'<div id="calendarFull" class="event-calendar"'+(this.expanded?'':' hidden')+'>'+
+    this.root.innerHTML=brief+'<div id="calendarFull" class="calendar-reveal"'+(this.expanded?'':' inert')+'>'+
+      '<div class="calendar-clip"><div class="event-calendar">'+
       '<div class="calendar-heading"><div class="calendar-title"><span class="calendar-emblem">'+ICON+'</span><div><div class="calendar-title-line"><h2 id="calendarTitle">活动日历</h2>'+this.help('每日 04:00 换日，每周周一 4:00 轮换岛屿。','日历说明')+'</div><span class="calendar-range">'+range+'</span></div></div><a href="'+OFFICIAL_NEWS+'" target="_blank" rel="noopener noreferrer">官方公告 '+externalLinkIcon+'</a></div>'+
       model.visibleWeeks.map((week,row)=>
       '<div class="calendar-sheet'+(row?' calendar-sheet-compact':'')+'"><div class="calendar-week-label"><strong>'+calendarWeekLabel(week.index)+'</strong><span>'+week.days[0].month+'/'+week.days[0].day+' — '+week.days.at(-1).month+'/'+week.days.at(-1).day+'</span></div><div class="calendar-week" style="--calendar-lanes:'+week.lanes+'"><div class="calendar-days">'+week.days.map((d,i)=>'<div class="calendar-day'+(d.today?' is-today':d.key<todayKey?' is-past':'')+(i>4?' is-weekend':'')+'" title="'+d.month+'月'+d.day+'日 星期'+WEEKDAYS[i]+'"'+(d.today?' aria-current="date"':'')+'>'+(row?'':'<small>'+WEEKDAYS[i]+'</small>')+'<span>'+d.day+'</span></div>').join('')+'</div><div class="calendar-tracks">'+week.segments.map(s=>{
         const title=s.event.title.match(/「([^」]+)」/)?.[1]||s.event.title;
         const {icon,tone}=calendarEventAppearance(s.event);
         return '<button type="button" class="calendar-event '+(['campaign','event'].includes(s.event.category)?s.event.category:'other')+'" data-tone="'+tone+'" data-calendar-entry="'+e(s.key)+'" style="grid-column:'+(s.start+1)+' / '+(s.end+1)+';grid-row:'+(s.lane+1)+'" aria-label="查看活动：'+e(s.event.title)+'">'+this.icon(icon)+'<span>'+e(title)+'</span></button>';
-      }).join('')+'</div></div>'+(week.overflow.length?'<button type="button" class="calendar-more quiet" data-calendar-week="'+week.index+'">'+calendarWeekLabel(week.index)+'还有 '+week.overflow.length+' 项活动</button>':'')+'</div>').join('')+'</div>';
+      }).join('')+'</div></div>'+(week.overflow.length?'<button type="button" class="calendar-more quiet" data-calendar-week="'+week.index+'">'+calendarWeekLabel(week.index)+'还有 '+week.overflow.length+' 项活动</button>':'')+'</div>').join('')+'</div></div></div>';
   }
   icon(path){return path?'<img class="calendar-event-icon" src="'+path+'" alt="">':'';}
   articleBody(detail){

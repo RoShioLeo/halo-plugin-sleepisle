@@ -50,16 +50,30 @@
 
 /* Compact values and inline game controls. */
 .number-stepper{display:inline-grid;grid-template-columns:36px minmax(44px,76px) 36px;align-items:center;width:max-content;max-width:100%;border:1px solid var(--input-border);border-radius:12px;overflow:hidden;background:var(--paper)}.number-stepper button{padding:0;min-width:0;min-height:44px;border:0;border-radius:0;font-size:20px}.number-stepper input:not([type=checkbox]){width:100%;min-width:0;padding:4px;text-align:center;border:0;border-radius:0;background:transparent;-moz-appearance:textfield}.number-stepper input::-webkit-inner-spin-button{appearance:none}.quick-levels .number-stepper input{min-height:44px;font-size:20px}.number-stepper button:hover{background:var(--surface)}.frequency-summary{display:flex;flex-direction:column;gap:8px;font-size:14px}.frequency-summary strong{font-size:20px}.partner-meta:empty{display:none}.card-grade{min-width:44px}.dialog-body>p:first-child{margin-top:0}.picker-option.ribbon-option>img{width:72px;height:72px}
-/* The weekly island is shared across all tool modules. */
-/* The island and the short calendar share one surface. The full calendar spans both columns. */
+/* The week controls keep their bounds while only the calendar below expands. */
+html{scrollbar-gutter:stable}
 .brand-row .brand{min-width:0;padding:24px 0}
 .brand-row .brand>div{min-width:0}
 .brand-row .brand>img{flex:none}
-.week-overview{display:grid;grid-template-columns:minmax(300px,2fr) minmax(0,3fr);align-items:center;gap:12px 24px;
-  padding:12px 16px;margin-bottom:12px;background:var(--sleep-mint);border-radius:22px;border:1px solid var(--sleep-outline);box-shadow:var(--sleep-shadow)}
-.week-overview:has(.week-agenda[hidden]){grid-template-columns:1fr}
-.week-summary{display:flex;width:100%;min-width:0;gap:12px;justify-content:flex-start;padding:0;text-align:left;background:transparent;border:0;border-radius:14px}
-.week-summary:hover:not(:disabled),.agenda-toggle:hover:not(:disabled){background:color-mix(in srgb,var(--paper) 32%,transparent)}
+.week-overview{
+  --week-pad:12px;
+  display:grid;grid-template-columns:minmax(320px,2fr) minmax(0,3fr);align-items:stretch;column-gap:4px;
+  padding:4px;margin-bottom:12px;background:var(--sleep-mint);border-radius:22px;
+  border:1px solid var(--sleep-outline);box-shadow:var(--sleep-shadow)
+}
+.week-overview:has(.week-agenda[hidden]){grid-template-columns:minmax(0,1fr)}
+#weekSummary{display:grid;min-width:0}
+.week-summary,.agenda-toggle{
+  width:100%;min-width:0;padding:8px var(--week-pad);border:0;border-radius:17px;text-align:left;
+  background:transparent;transition:background-color .15s ease
+}
+.week-summary{display:flex;gap:12px;justify-content:flex-start}
+.week-overview :is(.week-summary,.agenda-toggle):hover:not(:disabled){background:transparent}
+@media(hover:hover){
+  .week-overview :is(.week-summary,.agenda-toggle):hover:not(:disabled){background:color-mix(in srgb,var(--paper) 48%,transparent)}
+}
+.week-overview :is(.week-summary,.agenda-toggle):active:not(:disabled){background:color-mix(in srgb,var(--paper) 68%,transparent)}
+.week-overview :is(.week-summary,.agenda-toggle):focus-visible{outline-offset:-2px}
 .week-land-art{display:grid;place-items:center;flex:none}
 .week-land-art img{width:76px;height:76px;object-fit:contain}
 .week-summary-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px;line-height:1.4}
@@ -70,7 +84,7 @@
 .week-summary-berries{display:flex;align-items:center;gap:4px}
 .week-summary-berries img{width:24px;height:26px;object-fit:contain}
 .week-agenda{display:contents}
-.agenda-toggle{display:block;width:100%;min-width:0;padding:0;border:0;background:transparent;border-radius:14px;text-align:left;line-height:1.5}
+.agenda-toggle{display:block;line-height:1.5}
 .brief-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));padding:6px 0 4px;background:var(--paper);border-radius:14px}
 .brief-days>span{display:grid;justify-items:center;gap:2px}
 .brief-days b{display:grid;place-items:center;width:26px;height:26px;font-weight:600}
@@ -84,10 +98,15 @@
 .brief-next{max-width:50%;color:var(--ink)}
 .brief-next svg{flex:none;transform:rotate(90deg);transition:transform .2s ease}
 .agenda-toggle[aria-expanded=true] .brief-next svg{transform:rotate(-90deg)}
-.agenda-toggle[aria-expanded=true] .brief-days{display:none}
-.week-agenda .event-calendar{grid-column:1/-1;min-width:0;padding:0;border:0;margin:0;border-radius:0;box-shadow:none}
+.calendar-reveal{
+  grid-column:1/-1;min-width:0;display:grid;grid-template-rows:1fr;
+  transition:grid-template-rows .22s ease,visibility 0s
+}
+.calendar-reveal[inert]{grid-template-rows:0fr;visibility:hidden;transition-delay:0s,.22s}
+.calendar-clip{min-height:0;overflow:hidden}
+.week-agenda .event-calendar{min-width:0;padding:8px var(--week-pad);border:0;margin:0;border-radius:0;box-shadow:none}
 @media(max-width:960px){
-  .week-overview{gap:8px 12px}
+  .week-overview{--week-pad:8px}
   .week-land-art img{width:60px;height:60px}
   .week-summary{gap:8px}
   .week-summary-copy>small span{display:none}
@@ -97,12 +116,11 @@
   .brand-row .brand{padding:16px 0}
   .brand-row .brand h1{margin:2px 0 4px}
   .brand-row .brand .muted{font-size:12px}
-  .week-overview{grid-template-columns:minmax(0,1fr);padding:8px 12px 4px;gap:4px;margin-bottom:8px}
-  .week-summary{padding:0 0 4px}
+  .week-overview{grid-template-columns:minmax(0,1fr);margin-bottom:8px}
+  .week-summary,.agenda-toggle{padding-block:6px}
   .week-land-art img{width:66px;height:66px}
   .week-summary-copy>small span{display:inline}
   .week-overview .week-dish-icon>img{width:32px;height:32px}
-  .week-agenda .event-calendar{padding-bottom:8px}
   .archive-bar:not([hidden]){margin-bottom:4px}
   .shell>.workspace-bar{position:sticky;top:0;z-index:5;background:var(--paper);padding:4px 0}
   .workspace-bar .tabs button{min-height:56px;gap:2px;padding-block:4px}
@@ -110,7 +128,7 @@
   html{scroll-padding-top:80px}
 }
 @media(max-width:375px){
-  .week-overview{padding-inline:8px}
+  .week-overview{--week-pad:6px}
   .week-land-art img{width:50px;height:56px}
   .week-summary-copy>small span{display:none}
   .week-name{gap:2px 4px}
@@ -948,4 +966,6 @@ button.team-choice[aria-pressed=true]{background:var(--sleep-mint);font-weight:6
   .team-result .member-name{max-width:3em}
   .team-result .member img{height:38px}
 }
-@media(prefers-reduced-motion:reduce){.brief-next svg{transition:none}}
+@media(prefers-reduced-motion:reduce){
+  .week-summary,.agenda-toggle,.brief-next svg,.calendar-reveal,.calendar-reveal[inert]{transition:none}
+}
