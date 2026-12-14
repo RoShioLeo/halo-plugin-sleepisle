@@ -92,6 +92,29 @@ test('the calendar still offers this week with no announcements',()=>{
   assert.deepEqual(calendarBrief(model,now),{current:undefined,count:0,next:undefined});
 });
 
+test('the compact calendar only shows actual events and keeps the date toggle when empty',()=>{
+  const entry=period('holiday','2026-12-21T04:00','2026-12-28T03:59');
+  const holiday={...entry.event,title:'「佳节2026」',periods:[entry.period]};
+  const view=Object.assign(Object.create(EventCalendarView.prototype),{
+    root:{},e:String,help:()=>'',feed:{enabled:true,events:[holiday]},
+  });
+  const toggleAt=instant=>{
+    view.render(new Date(instant));
+    return view.root.innerHTML.split('</button>')[0];
+  };
+  const upcoming=toggleAt('2026-12-14T04:00');
+  assert.doesNotMatch(upcoming,/活动日历|brief-running/);
+  assert.match(upcoming,/下一场.*下周.*佳节2026/);
+  const running=toggleAt('2026-12-21T04:00');
+  assert.match(running,/进行中.*佳节2026/);
+  assert.doesNotMatch(running,/brief-next/);
+  const empty=toggleAt('2026-12-28T04:00');
+  assert.doesNotMatch(empty,/agenda-row|brief-running|brief-next/);
+  assert.match(empty,/aria-controls="calendarFull"/);
+  assert.match(empty,/brief-days/);
+  assert.match(empty,/aria-current="date"/);
+});
+
 test('the planning notice shows only the last units consumed as extras, including mixed uses',()=>{
   const meal={ok:true,base:{milk:3,honey:7},extra:{milk:2,tail:4,leek:1},remaining:{milk:0,honey:0,tail:0,leek:7}};
   assert.deepEqual(exhaustedExtras(meal),[['milk',2],['tail',4]]);
