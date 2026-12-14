@@ -298,8 +298,6 @@ html{scrollbar-gutter:stable}
 
 @media(max-width:480px){.berry-card{gap:10px;padding:12px;border-radius:18px}.berry-figure{width:52px;height:52px}.berry-figure>img{width:42px;height:42px}.berry-card-copy>strong{font-size:14px}.berry-quantity{min-width:56px;font-size:22px}.partner-picker [data-picker=species]>.specialty-tag{right:10px}.partner-card-berry{gap:4px}.partner-card-berry>b{padding:1px 4px}}
 
-.usage-panel{margin:24px 0;padding:16px;border:1px solid var(--sleep-outline);border-radius:20px;background:var(--sleep-mint)}.usage-advice{font-size:14px;margin:8px 0 16px}.usage-list{display:grid;gap:16px}.usage-item>div{display:flex;align-items:center;justify-content:space-between;gap:8px}.usage-item strong{white-space:nowrap;font-size:14px}.usage-item p{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:12px;flex-wrap:wrap}.usage-recipe-icon{width:28px;height:28px;object-fit:contain}
-
 .meal-horizon{margin-bottom:24px}.horizon-total{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:16px 0}.horizon-total>strong{font-size:28px;color:var(--accent)}.horizon-total>span{font-size:12px;color:var(--muted)}.horizon-total>b{font-size:12px;padding:4px 8px;border-radius:12px;background:var(--sleep-mint)}.meal-timeline{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.planned-meal{display:flex;align-items:center;flex-direction:column;gap:8px;padding:12px 8px;border-radius:20px;border:1px solid var(--sleep-outline);background:var(--sleep-mint);text-align:center;min-width:0}.planned-meal:first-child{background:var(--sleep-honey)}.planned-meal-head{display:flex;align-items:center;flex-direction:column;gap:4px;font-size:14px}.planned-meal small{font-size:12px;color:var(--muted)}.planned-recipe-art{width:56px;height:56px;object-fit:contain}.planned-meal>strong{font-size:14px;overflow-wrap:anywhere}.planned-meal>div{display:flex;align-items:center;gap:8px;font-size:12px;flex-wrap:wrap;justify-content:center}.planned-meal>div b{color:var(--accent)}.held-food{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:16px;font-size:12px}.meal-times{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:16px}.meal-times input{min-width:0;width:100%;padding:8px}.meal-times .field{min-width:0}@media(max-width:480px){.meal-timeline{grid-template-columns:1fr}.planned-meal{display:grid;grid-template-columns:56px minmax(0,1fr);text-align:left;align-items:center;padding:12px}.planned-meal-head{grid-column:1/-1;flex-direction:row;justify-content:space-between}.planned-meal>img{grid-row:2/4}.planned-meal>div{justify-content:flex-start}.planned-meal>small{grid-column:2}.horizon-total>strong{font-size:24px}}
 
 .planned-meal{color:var(--ink)}.planned-meal:hover:not(:disabled){border-color:var(--accent);background:color-mix(in srgb,var(--sleep-mint) 70%,var(--paper))}.reserve-readiness{margin-top:16px;padding:12px 16px;border-radius:16px;background:var(--surface);font-size:12px}.reserve-readiness p{margin:4px 0}.reserve-readiness small{color:var(--muted)}
@@ -462,7 +460,6 @@ button,.file-button{border-color:transparent;background:var(--surface)}
 .berry-card,
 .berry-quantity,
 .berry-figure,
-.usage-panel,
 .planned-meal,
 .calendar-admin-choice,
 .supply-recipes,
@@ -560,7 +557,7 @@ button.team-choice[aria-pressed=true]{background:var(--sleep-mint);font-weight:6
 .team-swap-side>small{flex:none;color:var(--muted);font-size:13px}
 .team-swap-side>div{overflow-wrap:anywhere;font-size:14px}
 .team-breakdown,.meal-items{margin-top:16px}
-:is(.team-breakdown,.meal-items,.training-grade)>summary{font-size:14px;line-height:24px;min-height:44px;padding:10px 12px;cursor:pointer;border-radius:12px;background:var(--surface);font-weight:500}
+:is(.team-breakdown,.meal-items)>summary{font-size:14px;line-height:24px;min-height:44px;padding:10px 12px;cursor:pointer;border-radius:12px;background:var(--surface);font-weight:500}
 :is(.team-breakdown,.meal-items,.training-grade)>summary:hover{color:var(--accent)}
 .team-breakdown .team-section-title{line-height:20px}
 .team-energy{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:16px}.team-energy>div{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;background:var(--surface)}.team-energy img{width:32px;height:32px;object-fit:contain}.team-energy span{display:flex;flex-direction:column;min-width:0}.team-energy small{font-size:12px;color:var(--muted)}.team-energy b{font-size:16px;font-variant-numeric:tabular-nums}
@@ -765,10 +762,14 @@ button.team-choice[aria-pressed=true]{background:var(--sleep-mint);font-weight:6
 .meal-level-metric .number-stepper>input{font-size:24px;font-weight:600;color:var(--ink);min-width:0;background:transparent}
 .meal-level-metric .number-stepper>button{min-height:44px;padding:0;font-size:18px;background:transparent}
 .meal-section-title{margin:20px 0 8px;font-size:14px;font-weight:600}.cooked-ingredients{margin:0}
-.usage-panel .usage-list{gap:12px}.usage-item{padding:12px;border-radius:16px;background:var(--paper)}
-.usage-item>.usage-item-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}.usage-item-heading>strong{font-size:14px}
-.usage-item>.usage-details{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:8px}
-.usage-detail{display:flex;align-items:center;gap:8px;min-width:0;padding:8px;border-radius:12px;background:var(--surface)}
+.usage-panel{margin:20px 0}
+.usage-panel>.section-caption{margin:0 0 6px}
+.usage-advice{font-size:13px;margin:0 0 12px;color:var(--muted)}
+.usage-list{display:grid;gap:8px}
+.usage-item{padding:12px 14px;border-radius:14px;background:var(--sleep-mint)}
+.usage-item-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px}
+.usage-details{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,158px),1fr));gap:10px;margin-top:8px}
+.usage-detail{display:flex;align-items:center;gap:8px;min-width:0}
 .usage-detail>img{width:36px;height:36px;object-fit:contain;flex:none}.usage-detail>span{display:flex;flex-direction:column;gap:2px;min-width:0}
 .usage-detail small,.usage-detail>span>span{font-size:12px;color:var(--muted);line-height:18px}.usage-detail strong{font-size:14px;line-height:20px;white-space:normal;overflow-wrap:anywhere}
 .usage-reserve{display:block;font-size:12px;margin-top:8px;color:var(--accent)}
@@ -778,7 +779,7 @@ button.team-choice[aria-pressed=true]{background:var(--sleep-mint);font-weight:6
 
 .week-summary-icons{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}.week-dish-icon{display:flex;align-items:center;justify-content:center;flex:none}.week-dish-icon>img{width:40px;height:40px;object-fit:contain}.week-summary-icons .week-summary-berries{padding-left:0}
 
-.training-card{display:grid;gap:8px;margin-top:16px;padding:16px;border-radius:20px;background:var(--sleep-mint)}
+.training-card{display:grid;gap:6px;margin:16px 0}
 .training-heading{display:flex;align-items:center;gap:8px;min-width:0;font-size:14px}
 .training-heading>.training-badge{margin-left:auto;flex:none}
 .training-badge{display:inline-flex;align-items:center;justify-content:center;border-radius:10px;padding:4px 8px;background:var(--paper);color:var(--muted);font-size:12px;line-height:1.3}
@@ -788,11 +789,24 @@ button.team-choice[aria-pressed=true]{background:var(--sleep-mint);font-weight:6
 .training-detail,.evolution-materials{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;color:var(--muted);line-height:1.6}
 .inline-help:has(>.ingredient-count){width:auto;height:auto;margin:0}
 .inline-help:has(>.ingredient-count)>.help-popup:popover-open{pointer-events:none}
-.training-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,138px),1fr));gap:8px;margin-top:4px}
-.training-actions>.game-entry{width:100%;min-height:44px;gap:6px;padding:8px 10px;background:var(--paper);border:0;box-shadow:none}
-.training-actions>.game-entry>.game-icon{width:26px;height:26px;flex:none}
-.training-actions>.game-entry>span:not(.entry-arrow){white-space:nowrap;font-size:13px}
-.training-grade{margin-top:16px}.training-grade[open]>.grade-list{margin-top:12px}
+.training-actions{margin-top:8px}
+.training-actions>.game-entry,.training-grade>summary{
+  display:flex;align-items:center;gap:10px;width:100%;min-height:48px;
+  padding:10px 0;border:0;border-radius:0;background:transparent;box-shadow:none;
+  font-size:14px;line-height:22px;font-weight:500;cursor:pointer;list-style:none
+}
+.training-actions>.game-entry+.game-entry,.training-grade{border-top:1px solid var(--line)}
+.training-actions>.game-entry:hover:not(:disabled){background:transparent;color:var(--accent)}
+:is(.training-actions,.training-grade) .game-icon{width:24px;height:24px;flex:none}
+.training-grade>summary::-webkit-details-marker{display:none}
+.training-grade[open]>summary .entry-arrow{transform:rotate(90deg)}
+.training-grade>.grade-list{margin-top:4px}
+.training-grade>:last-child{margin-bottom:0}
+.training-grade .metrics{margin:12px 0 16px;gap:0}
+.training-grade .metric{background:transparent;border:0;border-radius:0;padding:2px 4px}
+.training-grade .metric+.metric{border-left:1px solid var(--line)}
+.training-grade .metric strong{line-height:1.35;font-size:20px}
+.judged .result-panel{padding-bottom:12px}
 #trainingSkills{width:min(520px,calc(100% - 24px))}
 .training-skill-panel{display:grid;gap:8px;padding:12px;background:var(--surface);border-radius:16px}
 .training-skill-panel+.training-skill-panel{margin-top:12px}
@@ -940,20 +954,18 @@ button.team-choice[aria-pressed=true]{background:var(--sleep-mint);font-weight:6
 .result-heading h2{margin:0}
 .result-heading>span,.grade-preview,.grade-caption{font-size:12px;color:var(--muted)}
 .grade-preview{display:block;margin-top:8px}
-.grade-summary{display:flex;align-items:center;gap:12px;background:var(--sleep-mint);padding:12px 16px;border-radius:18px}
+.grade-summary{display:flex;align-items:center;gap:12px;background:var(--sleep-mint);padding:12px 16px;border-radius:14px}
 .grade-summary>img{width:clamp(64px,20%,96px);height:80px;object-fit:contain}
 .grade-subject{display:grid;gap:4px;overflow-wrap:anywhere;min-width:0}
 .grade-subject strong{font-size:18px;line-height:1.35}
 @media(min-width:761px){
   .grade-summary>img{display:none}
-  .grade-summary{padding-inline:20px}
 }
-.grade-verdict{display:flex;flex-direction:column;text-align:center;flex:none;gap:4px;margin-left:auto;font-size:13px;color:var(--isle-green)}
+.grade-verdict{display:flex;flex-direction:column;text-align:right;flex:none;max-width:52%;gap:4px;margin-left:auto;font-size:13px;color:var(--isle-green)}
+.grade-missing{margin:10px 0 0;color:var(--accent);font-size:13px;line-height:1.6;overflow-wrap:anywhere}
 .grade-verdict.below{color:var(--ink)}
 .grade-verdict strong{font-size:28px;line-height:1.15}
 .grade-caption{display:flex;justify-content:center;align-items:center;gap:4px;margin-top:12px}
-.judged .training-card{padding:0;background:transparent}
-.training-card .training-actions>.game-entry{background:var(--surface)}
 .meal-layout>.stock-preview{grid-column:1/-1;margin:0}
 .food-tools .game-entry small{font-variant-numeric:tabular-nums;color:var(--ink)}
 .food-tools .game-entry small:empty,.game-team-results:empty{display:none}

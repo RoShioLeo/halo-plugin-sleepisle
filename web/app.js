@@ -151,11 +151,14 @@ function readProfile(overrideSpecies=null) {
     subskills:UNLOCKS.map((_,i)=>val('sub'+i)||null),ingredients:INGREDIENT_UNLOCKS.map((_,i)=>val('ing'+i)||null),
     eligible:draft?.eligible!==false,gender:val('gender')||null,sleepHours:nullable('sleepHours'),notes:draft?.notes||''});
 }
-function productionView(p,level) {
+function productionView(p,level,reportedMissing=[]) {
   const projected=profileAtLevel(catalog,p,level),r=production(catalog,projected,forecastSettings(state));
-  if(!r.available)return notice(['Lv.'+level+' 日均预估待补齐：'+r.missing.join('、')]);
+  if(!r.available){
+    const missing=r.missing.filter(reason=>!reportedMissing.includes(reason));
+    return missing.length?'<p class="grade-missing">Lv.'+level+' '+e(missing.join('、'))+'</p>':'';
+  }
   return '<h3>Lv.'+level+' 日均估算 '+help('平均帮忙倍率 '+fmt(state.settings.energyMultiplier,2)+'；白天每 '+fmt(state.settings.collectionHours,1)+' 小时收取，夜间按 8.5 小时不收取估算。'+(level!==p.level?'预览按目标等级解锁食材与副技能；面板携带量和主技能等级按副技能差额调整，不假设进化或种子投入。':''))+'</h3>'+
-    '<div class="metrics"><div class="metric"><strong>'+fmt(r.rates.frequency)+'</strong><span>面板间隔 / 秒</span></div><div class="metric"><strong>'+fmt(r.triggers,2)+'</strong><span>预计技能次数 / 日</span></div><div class="metric"><strong>'+fmt(r.berries,1)+'</strong><span>预计树果 / 日</span></div></div>'+
+    '<div class="metrics"><div class="metric"><strong>'+fmt(r.rates.frequency)+'</strong><span>面板间隔 / 秒</span></div><div class="metric"><strong>'+fmt(r.triggers,2)+'</strong><span>技能次数 / 日</span></div><div class="metric"><strong>'+fmt(r.berries,1)+'</strong><span>树果 / 日</span></div></div>'+
     '<div class="section-caption"><h3>普通帮忙食材 / 日</h3></div><div class="ingredient-count-list">'+Object.entries(r.ingredients).map(([id,n])=>ingredientCount(catalog.ingredients.get(id),fmt(n,1))).join('')+'</div>'+
     '<p class="metadata">'+e(r.effect.name)+' · Lv.'+projected.skillLevel+' · '+(r.effect.amount==null?'特殊效果':fmt(r.effect.amount,1))+' / 次 '+help('日均估算不保证每餐前收齐；暂未折算的特殊技能会单独提示。')+'</p>'+notice(r.warning?[r.warning]:[]);
 }
@@ -187,12 +190,13 @@ function gradeView(detailsOpen) {
   if(g.available){
     if(g.score!==null)details+='<div class="grade-caption">同种效率 '+help('以同种、同等级的最高效率为 100。切换等级查看数值，培养建议按实际等级判断。','评分说明')+'</div>';
     details+='<div class="metrics">'+Object.entries({berry:'树果效率',ingredient:'食材效率',skill:'技能效率'}).map(([id,label])=>'<div class="metric"><strong>'+fmt(g.scores[id],1)+'</strong><span>'+label+'</span></div>').join('')+'</div>'+
-      usesView(draft,evalLevel)+productionView(draft,evalLevel);
-  }else details+=notice(g.missing,true);
+      usesView(draft,evalLevel)+productionView(draft,evalLevel,advice.missing);
+  }
   const heading='<div class="result-heading"><h2>培养建议</h2><span>留用线 '+state.settings.threshold+'</span></div>';
   const preview=g.level!==draft.level&&draft.level?'<span class="grade-preview">培养建议按 Lv.'+draft.level+' 计算</span>':'';
-  return heading+gameViews.gradeSummary(g)+preview+gameViews.trainingAdvice(advice)+
-    '<details class="plain training-grade" id="gradeDetails"'+(detailsOpen||!g.available?' open':'')+'><summary>评分与产出</summary>'+details+'</details>';
+  const summary='<summary>'+image('img/misc/calendar-rate-up.png','','game-icon')+'评分与产出<span class="entry-arrow" aria-hidden="true">'+chevronRightIcon+'</span></summary>';
+  return heading+gameViews.gradeSummary(g,advice)+preview+gameViews.trainingAdvice(advice)+
+    '<details class="training-grade" id="gradeDetails"'+(detailsOpen?' open':'')+'>'+summary+details+'</details>';
 }
 function renderJudge(slide=false){
   const detailsOpen=$('gradeDetails')?.open;

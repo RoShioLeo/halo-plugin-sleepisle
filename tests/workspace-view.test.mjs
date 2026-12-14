@@ -6,6 +6,7 @@ import {calendarWindow,upcomingEventLabel} from '../web/core/calendar.js';
 import {createGameViews,exhaustedExtras} from '../web/game-view.js';
 import {createWeekViews} from '../web/week-view.js';
 import {grade} from '../web/core/math.js';
+import {trainingAdvice} from '../web/core/training-advice.js';
 import {initialState} from '../web/core/storage.js';
 
 test('the next event uses its own dated label and matching art, without fabricated icons',()=>{
@@ -141,6 +142,21 @@ test('the verdict uses the selected level, the actual threshold and no invented 
   assert.match(ui.gradeSummary(grade(catalog,example,60)),/预览 Lv.60/);
   assert.match(ui.gradeSummary({level:40,available:true,score:null}),/按用途比较/);
   assert.match(ui.gradeSummary({level:40,available:false}),/待补资料/);
+});
+
+test('missing fields appear once across the training summary and advice, including preview requirements',()=>{
+  const draft=catalog.profile({speciesId:'9',level:1,skillLevel:1});
+  const ctx=context();
+  const ui=createGameViews({...ctx,read:()=>({...ctx.read(),draft})});
+  const advice=trainingAdvice(catalog,draft);
+  const panel=level=>ui.gradeSummary(grade(catalog,draft,level),advice)+ui.trainingAdvice(advice);
+  const current=panel(1);
+  assert.equal(current.match(/缺少性格/g)?.length,1);
+  assert.doesNotMatch(current,/补齐资料|待补资料/);
+  assert.match(current,/data-dialog="trainingSkills"/);
+  const preview=panel(60);
+  assert.equal(preview.match(/缺少性格/g)?.length,1);
+  assert.match(preview,/Lv\.50 副技能/);
 });
 
 test('team comparison keeps one detail view and rechecks current membership after applying another plan',()=>{

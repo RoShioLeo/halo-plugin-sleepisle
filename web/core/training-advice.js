@@ -155,7 +155,7 @@ export function trainingAdvice(catalog,p,context=trainingContext(catalog),{confi
   const report=production(catalog,p,settings),onTeam=p.id&&currentTeam.includes(p.id);
   if(!report.available){
     const available=catalog.pokemon.get(p.speciesId).available;
-    return {tier:'missing',role,upgrades,routes,action:available?'补齐资料':'图鉴参数待补',
+    return {tier:'missing',role,upgrades,routes,missing:report.missing,action:available?'补齐资料':'图鉴参数待补',
       note:available?report.missing.slice(0,3).join('、'):null};
   }
 

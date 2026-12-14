@@ -153,14 +153,22 @@ export function createGameViews(ctx) {
   }
   return {
     modal,readyReservations,reservePlanCards,foodMealRecipe,foodTiming,
-    gradeSummary(g){
+    gradeSummary(g,advice){
       const {draft,state,catalog}=ctx.read(),species=catalog.pokemon.get(draft.speciesId);
       const scored=g.available&&g.score!=null;
-      const description=!g.available?'待补资料':!scored?'按用途比较':g.score>=state.settings.threshold?'建议留用':'低于留用线';
+      const missing=[...new Set([...(g.missing||[]),...(advice?.missing||[])])];
+      const singleIssue=!g.available&&missing.length===1;
+      let description='待补资料';
+      if(singleIssue)description=missing[0];
+      if(g.available)description=!scored?'按用途比较':g.score>=state.settings.threshold?'建议留用':'低于留用线';
+      const reason=missing.length>1&&missing.every(text=>text.startsWith('缺少'))
+        ? '缺少'+missing.map(text=>text.slice(2)).join('、')
+        : missing.join('、');
+      const issues=reason&&!singleIssue?'<p class="grade-missing">'+e(reason)+'</p>':'';
       const level=g.level===draft.level?'Lv.'+g.level:'预览 Lv.'+g.level;
       return '<div class="grade-summary">'+monImage(draft,'')+
         '<div class="grade-subject"><strong>'+e(draft.nickname||species.name)+'</strong><small>'+level+' · '+e(SPECIALTY_LABELS[species.specialty]||'复合')+'</small></div>'+
-        '<div class="grade-verdict'+(!scored||g.score<state.settings.threshold?' below':'')+'">'+(scored?'<strong>'+ctx.fmt(g.score,1)+'</strong>':'')+'<span>'+description+'</span></div></div>';
+        '<div class="grade-verdict'+(!scored||g.score<state.settings.threshold?' below':'')+'">'+(scored?'<strong>'+ctx.fmt(g.score,1)+'</strong>':'')+'<span>'+e(description)+'</span></div></div>'+issues;
     },
     trainingAdvice(advice){
       const {catalog,draft}=ctx.read();
@@ -172,9 +180,10 @@ export function createGameViews(ctx) {
       const note=advice.note?detail(advice.note,advice.slot):'';
       const later=advice.later?detail('Lv.'+advice.later.level+' '+advice.later.detail,advice.later.slot):'';
       const evolves=advice.routes.length?opener('evolutionDialog',advice.routes.length>1?'进化方向':'进化路线',icon('energy')):'';
-      return '<section class="training-card"><div class="training-heading"><strong class="training-action">'+e(advice.action)+'</strong>'+
-        (TRAINING_LABELS[advice.tier]?trainingBadge(advice.tier):'')+'</div>'+note+(advice.materials?evolutionMaterials(catalog,draft.speciesId,advice.materials):'')+later+
-        '<div class="training-actions">'+evolves+opener('trainingSkills','技能强化',icon('strength'))+'</div></section>'+trainingSkills(advice,mainSkillDetails(catalog,draft).icon);
+      const recommendation=advice.tier==='missing'?'':'<section class="training-card"><div class="training-heading"><strong class="training-action">'+e(advice.action)+'</strong>'+
+        (TRAINING_LABELS[advice.tier]?trainingBadge(advice.tier):'')+'</div>'+note+(advice.materials?evolutionMaterials(catalog,draft.speciesId,advice.materials):'')+later+'</section>';
+      return recommendation+'<div class="training-actions">'+evolves+opener('trainingSkills','技能强化',icon('strength'))+'</div>'+
+        trainingSkills(advice,mainSkillDetails(catalog,draft).icon);
     },
     teamLoading() {
       const {state}=ctx.read(),members=state.currentTeam.map(id=>state.profiles.find(p=>p.id===id)).filter(Boolean);
