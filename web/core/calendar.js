@@ -123,5 +123,6 @@ export function calendarWindow(feed,now=new Date(),maxLanes=3){
     for(const segment of segments){let lane=laneEnds.findIndex(end=>end<=segment.start);if(lane<0)lane=laneEnds.length;laneEnds[lane]=segment.end;if(lane<maxLanes)visible.push({...segment,lane});else overflow.push(segment);}
     return {index,days:weekDays,segments:visible,overflow,lanes:Math.min(maxLanes,laneEnds.length)};
   });
-  return {visible:Boolean(feed.enabled),days,weeks,visibleWeeks:feed.enabled?weeks.filter(week=>week.index===0||week.segments.length||week.overflow.length):[],entries,start:start.getTime(),end:end.getTime()};
+  const visibleWeeks=weeks.filter(week=>week.segments.length||week.overflow.length);
+  return {visible:Boolean(feed.enabled),days,weeks,visibleWeeks,entries,start:start.getTime(),end:end.getTime()};
 }

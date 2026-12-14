@@ -89,11 +89,11 @@ test('compact calendar separates a running week, concurrent events and the neare
 test('the calendar still offers this week with no announcements',()=>{
   const now=new Date('2026-12-12T04:00');
   const model=calendarWindow({enabled:true,events:[]},now);
-  assert.equal(model.visibleWeeks[0].days.length,7);
+  assert.equal(model.weeks[0].days.length,7);
   assert.deepEqual(calendarBrief(model,now),{current:undefined,count:0,next:undefined});
 });
 
-test('the compact calendar only shows actual events and keeps the date toggle when empty',()=>{
+test('the compact calendar keeps the dates and expands only weeks with events',()=>{
   const entry=period('holiday','2026-12-21T04:00','2026-12-28T03:59');
   const holiday={...entry.event,title:'「佳节2026」',periods:[entry.period]};
   const view=Object.assign(Object.create(EventCalendarView.prototype),{
@@ -106,12 +106,19 @@ test('the compact calendar only shows actual events and keeps the date toggle wh
   const upcoming=toggleAt('2026-12-14T04:00');
   assert.doesNotMatch(upcoming,/活动日历|brief-running/);
   assert.match(upcoming,/下一场.*下周.*佳节2026/);
+  assert.match(view.root.innerHTML,/class="calendar-range">12\/21 — 12\/27</);
+  assert.doesNotMatch(view.root.innerHTML,/<strong>本周<\/strong>/);
+  assert.match(view.root.innerHTML,/<strong>下周<\/strong>/);
+  assert.equal(view.root.innerHTML.match(/class="calendar-sheet"/g)?.length,1);
+  assert.equal(view.root.innerHTML.match(/<small>一<\/small>/g)?.length,2);
   const running=toggleAt('2026-12-21T04:00');
   assert.match(running,/进行中.*佳节2026/);
   assert.doesNotMatch(running,/brief-next/);
+  assert.match(view.root.innerHTML,/<strong>本周<\/strong>/);
+  view.expanded=true;
   const empty=toggleAt('2026-12-28T04:00');
-  assert.doesNotMatch(empty,/agenda-row|brief-running|brief-next/);
-  assert.match(empty,/aria-controls="calendarFull"/);
+  assert.doesNotMatch(empty,/agenda-row|brief-running|brief-next|data-agenda-toggle|calendarFull/);
+  assert.equal(view.expanded,false);
   assert.match(empty,/brief-days/);
   assert.match(empty,/aria-current="date"/);
 });

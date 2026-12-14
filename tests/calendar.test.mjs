@@ -165,25 +165,28 @@ test('team event modifiers apply during the confirmed period and take the larges
   assert.equal(activeTeamRules(data,'taupe',new Date(2026,11,14,3,59,59,999)).effects.Skills.skillTriggerMultiplier,1.5);
   assert.deepEqual(activeTeamRules(data,'taupe',new Date(2026,11,14,4)).effects,{});
 });
-test('enabled calendars keep the current week even when empty while disabled calendars stay hidden',()=>{
+test('an empty calendar retains the summary dates without any expanded weeks',()=>{
   const now=new Date(2026,10,29,12);
-  assert.equal(calendarWindow(feed([]),now).visible,true);
-  assert.deepEqual(calendarWindow(feed([]),now).visibleWeeks.map(w=>w.index),[0]);
+  const empty=calendarWindow(feed([]),now);
+  assert.equal(empty.visible,true);
+  assert.equal(empty.weeks[0].days.length,7);
+  assert.deepEqual(empty.visibleWeeks,[]);
   assert.equal(calendarWindow({...feed([notice()]),enabled:false},now).visible,false);
   assert.equal(calendarWindow(feed([notice('12345678','2026-10-01T04:00','2026-10-08T03:59')]),now).entries.length,0);
   const undated=notice();undated.periods=[];const data=feed([undated]);assert.equal(data.events.length,1);assert.equal(calendarWindow(data,now).entries.length,0);assert.equal(calendarWindow(data,now).visible,true);
 });
 
-test('the current week remains fixed while future weeks only appear when they have activities',()=>{
+test('only weeks with activity bars expand and their original week numbers are preserved',()=>{
   const now=new Date(2026,10,29,12);
   const current=calendarWindow(feed([notice()]),now);
   assert.deepEqual(current.visibleWeeks.map(w=>w.index),[0]);assert.equal(current.visibleWeeks[0].days.length,7);
   const upcoming=calendarWindow(feed([notice('12345678','2026-12-02T04:00','2026-12-04T03:59')]),now);
-  assert.deepEqual(upcoming.visibleWeeks.map(w=>w.index),[0,1]);assert.equal(upcoming.visibleWeeks[1].days[0].key,'2026-11-30');
+  assert.deepEqual(upcoming.visibleWeeks.map(w=>w.index),[1]);assert.equal(upcoming.visibleWeeks[0].days[0].key,'2026-11-30');
   const later=calendarWindow(feed([notice('12345679','2026-12-09T04:00','2026-12-16T04:00')]),now);
-  assert.deepEqual(later.visibleWeeks.map(w=>w.index),[0,2,3]);
+  assert.deepEqual(later.visibleWeeks.map(w=>w.index),[2,3]);
   assert.equal(calendarWindow(feed([notice('12345680','2026-12-21T04:00','2026-12-23T04:00')]),now).entries.length,0);
-  assert.deepEqual(calendarWindow(feed([]),now).visibleWeeks.map(w=>w.index),[0]);
+  const overflow=calendarWindow(feed([notice()]),now,0);
+  assert.equal(overflow.visibleWeeks[0].overflow.length,1);
 });
 test('overlapping periods occupy separate lanes, clip across weeks and retain overflow entries',()=>{
   const data=feed(Array.from({length:5},(_,i)=>notice(String(12345678+i),'2026-11-27T04:00','2026-12-03T03:59')));

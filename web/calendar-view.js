@@ -59,7 +59,16 @@ export class EventCalendarView {
     const signature=JSON.stringify([model.start,model.days.find(d=>d.today)?.key,current?.key,count,next?.key,this.feed]);
     if(signature===this.signature)return;
     this.signature=signature;
-    const e=this.e,first=model.visibleWeeks[0].days[0],last=model.visibleWeeks.at(-1).days.at(-1),todayKey=model.days.find(d=>d.today)?.key||'';
+    const todayKey=model.days.find(d=>d.today)?.key||'';
+    const dates='<span class="brief-days">'+model.weeks[0].days.map((day,i)=>
+      '<span'+(day.today?' aria-current="date"':day.key<todayKey?' class="past"':'')+'><small>'+WEEKDAYS[i]+'</small><b>'+day.day+'</b></span>'
+    ).join('')+'</span>';
+    if(!model.visibleWeeks.length){
+      this.expanded=false;
+      this.root.innerHTML='<div class="agenda-dates">'+dates+'</div>';
+      return;
+    }
+    const e=this.e,first=model.visibleWeeks[0].days[0],last=model.visibleWeeks.at(-1).days.at(-1);
     const crossYear=first.key.slice(0,4)!==last.key.slice(0,4),range=(crossYear?first.key.slice(0,4)+'/':'')+first.month+'/'+first.day+' — '+(crossYear?last.key.slice(0,4)+'/':'')+last.month+'/'+last.day;
     const active=current?this.briefEvent(current,{count}):'';
     const upcoming=next?this.briefEvent(next,{upcoming:true,now}):'';
@@ -67,9 +76,7 @@ export class EventCalendarView {
       ? '<span class="agenda-row">'+active+upcoming+chevronRightIcon+'</span>'
       : chevronRightIcon;
     const brief='<button type="button" class="agenda-toggle" data-agenda-toggle aria-controls="calendarFull" aria-expanded="'+Boolean(this.expanded)+'"'+
-      (current||next?'':' aria-label="活动日历"')+'>'+
-      '<span class="brief-days">'+model.weeks[0].days.map((d,i)=>'<span'+(d.today?' aria-current="date"':d.key<todayKey?' class="past"':'')+'><small>'+WEEKDAYS[i]+'</small><b>'+d.day+'</b></span>').join('')+'</span>'+
-      summary+'</button>';
+      (current||next?'':' aria-label="活动日历"')+'>'+dates+summary+'</button>';
     this.root.innerHTML=brief+'<div id="calendarFull" class="calendar-reveal"'+(this.expanded?'':' inert')+'>'+
       '<div class="calendar-clip"><div class="event-calendar">'+
       '<div class="calendar-heading"><div class="calendar-title"><span class="calendar-emblem">'+ICON+'</span><div><div class="calendar-title-line"><h2 id="calendarTitle">活动日历</h2>'+this.help('每日 04:00 换日，每周周一 4:00 轮换岛屿。','日历说明')+'</div><span class="calendar-range">'+range+'</span></div></div><a href="'+OFFICIAL_NEWS+'" target="_blank" rel="noopener noreferrer">官方公告 '+externalLinkIcon+'</a></div>'+

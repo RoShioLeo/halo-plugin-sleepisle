@@ -64,7 +64,7 @@ spec:
           name: enabled
           label: 展示活动日历
           value: true
-          help: 展示从本周起四周内的活动；本周固定显示，后面三周有活动才显示。
+          help: 摘要显示本周日期，展开后只列出从本周起四周内有活动的周。
         - $formkit: switch
           name: useAi
           label: AI 整理官方公告
