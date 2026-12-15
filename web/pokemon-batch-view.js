@@ -16,8 +16,8 @@ export function renderPokemonBatch(target,{rows,catalog,photos,e,monImage,select
       '<input type="checkbox" aria-label="导入 '+e(title)+'，第 '+(i+1)+' 组" data-pokemon-include '+(row.include?'checked ':'')+(p?'':'disabled')+'>'+
       (p?monImage(p,'batch-pokemon-image'):'')+'<div class="batch-pokemon-name"><strong>'+e(title)+'</strong>'+
       (detail?'<small>'+e(detail)+'</small>':'')+(row.warnings.length?'<small class="batch-pokemon-note">有资料待核对</small>':'')+'</div>'+
-      '<div class="batch-pokemon-tools"><button type="button" class="quiet" data-pokemon-panel="profile" aria-expanded="false">编辑</button>'+
-      '<button type="button" class="quiet" data-pokemon-panel="group" aria-expanded="false">调整截图</button></div></div>'+
+      '<div class="batch-pokemon-tools"><button type="button" class="tool-action" data-pokemon-panel="profile" aria-expanded="false">编辑</button>'+
+      '<button type="button" class="tool-action" data-pokemon-panel="group" aria-expanded="false">调整截图</button></div></div>'+
       '<div class="batch-pokemon-sources" aria-label="这组的截图">'+sources+'</div><div class="batch-pokemon-panel" hidden></div></article>';
   }
 

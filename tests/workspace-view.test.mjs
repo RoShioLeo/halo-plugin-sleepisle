@@ -5,6 +5,7 @@ import {calendarBrief,EventCalendarView} from '../web/calendar-view.js';
 import {calendarWindow,upcomingEventLabel} from '../web/core/calendar.js';
 import {createGameViews,exhaustedExtras} from '../web/game-view.js';
 import {createWeekViews} from '../web/week-view.js';
+import {settingsIcon} from '../web/icons.js';
 import {grade} from '../web/core/math.js';
 import {trainingAdvice} from '../web/core/training-advice.js';
 import {initialState} from '../web/core/storage.js';
@@ -247,13 +248,16 @@ test('an empty roster retains five slots and a usable meal goal even with a lega
   assert.doesNotMatch(empty,/current-team-caption|recommend-modes|team-mode/);
   assert.match(empty,/data-dialog="teamGoals"><span>目标料理/);
   state.profiles=[profile('9')];
-  assert.match(ui.team(''),/data-dialog="teamLocks"/);
+  const withPartners=ui.team('');
+  assert.match(withPartners,/class="tool-action" data-dialog="teamLocks"[^>]*>锁定伙伴<\/button>/);
+  assert.doesNotMatch(withPartners,/目标料理<\/span><svg/);
 });
 
 test('the island graphic and weekly editor remain separate accessible controls',()=>{
   const html=createWeekViews(context()).summary();
   assert.match(html,/data-page="islands" aria-label="岛屿管理"/);
   assert.match(html,/data-dialog="weekDialog" aria-label="编辑本周小岛"/);
+  assert.ok(html.split('</button>')[0].includes(settingsIcon));
 });
 
 test('bonus controls remain independent and the active island reflects the current settings',()=>{

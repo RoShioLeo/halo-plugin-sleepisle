@@ -1,7 +1,7 @@
 import {ingredientCount} from './picker.js';
 import { ISLANDS,islandById,currentForecast,weekKey } from './core/week.js';
 import { DISH_TYPES,mixedRecipe } from './core/food.js';
-import {chevronRightIcon} from './icons.js';
+import {chevronRightIcon,settingsIcon} from './icons.js';
 
 export function createWeekViews(ctx){
   const {e,image,number,select,button,monImage,help}=ctx;
@@ -24,7 +24,7 @@ export function createWeekViews(ctx){
     const date=d=>d.getMonth()+1+'/'+d.getDate();
     const camp=state.settings.goodCamp?image('img/misc/camp.png','好露营券生效','week-camp-badge'):'';
     return '<button type="button" class="week-management" data-page="islands" aria-label="岛屿管理" title="岛屿管理">'+
-      '<span class="week-land-art">'+image(island.image,'','')+chevronRightIcon+'</span></button>'+
+      '<span class="week-land-art">'+image(island.image,'','')+settingsIcon+'</span></button>'+
       '<button type="button" class="week-summary" data-dialog="weekDialog" aria-label="编辑本周小岛">'+
       '<span class="week-summary-copy"><span class="week-name"><strong>'+e(island.name)+'</strong><b title="岛屿加成">+'+state.settings.areaBonus+'%</b>'+camp+'</span>'+
       '<small>'+(review?'本周待更新':'')+'<span>'+date(start)+' – '+date(end)+'</span></small></span>'+
@@ -54,7 +54,7 @@ export function createWeekViews(ctx){
         (team.length?'<div class="island-saved-team">'+team.map(p=>monImage(p,'')).join('')+'</div>':'')+'</div>'+
         button('choose-island',active?'编辑本周':'设为本周','quiet','data-id="'+id+'" aria-label="'+e(island.name)+(active?'，编辑本周':'，设为本周')+'"')+'</article>';
     }).join('');
-    return '<div class="game-topline"><h2>岛屿管理</h2>'+button('leave-islands','返回','quiet')+'</div><div class="island-list">'+cards+'</div>';
+    return '<div class="game-topline"><h2>岛屿管理</h2>'+button('leave-islands','返回','tool-action')+'</div><div class="island-list">'+cards+'</div>';
   }
   function supply(hours=0,forecast){
     const {catalog,state}=ctx.read();
@@ -62,8 +62,8 @@ export function createWeekViews(ctx){
     const members=state.currentTeam.map(id=>state.profiles.find(x=>x.id===id)).filter(Boolean).map(p=>monImage(p,''));
     if(state.settings.goPlusEnabled)members.push(image('img/pokemon/pikachu_nightcap.png','睡帽皮卡丘（GO Plus+）',''));
     const portraits=members.length?'<div class="supply-members">'+members.join('')+'</div>':'';
-    if(!forecast.available)return '<div class="team-supply"><div class="section-caption"><h3>食材收益</h3><button type="button" class="quiet" data-page="team">设置队伍</button></div>'+portraits+'<span class="metadata">'+e(forecast.missing?.[0]||'请补齐队伍资料')+'</span></div>';
-    return '<div class="team-supply"><div class="section-caption"><div class="supply-title"><h3>食材收益 '+help('按队伍平均产出估算，不含技能食材和食材券。')+'</h3><small>个 / 小时</small></div><button type="button" class="supply-recipes" data-dialog="recipeSupplyDialog" aria-haspopup="dialog">队伍料理'+chevronRightIcon+'</button></div>'+portraits+'<div class="supply-foods">'+Object.entries(forecast.ingredients).map(([id,n])=>ingredientCount(catalog.ingredients.get(id),ctx.fmt(n/24,n/24<.1?2:1),{reserveDetail:true,detail:hours>0?'预计 '+(state.inventory[id]||0)+'+'+Math.floor(n*hours/24):'现有 '+(state.inventory[id]||0)})).join('')+'</div></div>';
+    if(!forecast.available)return '<div class="team-supply"><div class="section-caption"><h3>食材收益</h3><button type="button" class="tool-action" data-page="team">设置队伍</button></div>'+portraits+'<span class="metadata">'+e(forecast.missing?.[0]||'请补齐队伍资料')+'</span></div>';
+    return '<div class="team-supply"><div class="section-caption"><div class="supply-title"><h3>食材收益 '+help('按队伍平均产出估算，不含技能食材和食材券。')+'</h3><small>个 / 小时</small></div><button type="button" class="tool-action supply-recipes" data-dialog="recipeSupplyDialog" aria-haspopup="dialog">队伍料理</button></div>'+portraits+'<div class="supply-foods">'+Object.entries(forecast.ingredients).map(([id,n])=>ingredientCount(catalog.ingredients.get(id),ctx.fmt(n/24,n/24<.1?2:1),{reserveDetail:true,detail:hours>0?'预计 '+(state.inventory[id]||0)+'+'+Math.floor(n*hours/24):'现有 '+(state.inventory[id]||0)})).join('')+'</div></div>';
   }
   return {summary,dialogs,page,berryFields,primaryFields,supply};
 }

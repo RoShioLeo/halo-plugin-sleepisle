@@ -45,7 +45,8 @@ const button=(action,label,cls='',extra='')=>'<button type="button" data-action=
 const notice=(messages,error=false)=>messages?.length?'<div class="notice'+(error?' error':'')+'"><ul>'+messages.map(x=>'<li>'+e(x)+'</li>').join('')+'</ul></div>':'';
 let helpSequence=0;
 const infoIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 10.5V17"/><circle cx="12" cy="7" r="1" fill="currentColor" stroke="none"/></svg>';
-const help=(text,label='查看说明',graphic=infoIcon)=>{const id='help-'+(++helpSequence);return '<span class="inline-help" tabindex="0" role="img" aria-label="'+e(label)+'" aria-describedby="'+id+'">'+graphic+'<span class="help-popup" popover="manual" role="tooltip" id="'+id+'">'+e(text)+'</span></span>';};
+const helpText=text=>String(text??'').trimEnd().replace(/[。．.]+$/u,'');
+const help=(text,label='查看说明',graphic=infoIcon)=>{const id='help-'+(++helpSequence);return '<span class="inline-help" tabindex="0" role="img" aria-label="'+e(label)+'" aria-describedby="'+id+'">'+graphic+'<span class="help-popup" popover="manual" role="tooltip" id="'+id+'">'+e(helpText(text))+'</span></span>';};
 let activeHelp=null;
 function hideHelp(){const popup=activeHelp?.querySelector('.help-popup');if(popup?.isConnected&&popup.matches(':popover-open'))popup.hidePopover();activeHelp=null;}
 function showHelp(trigger){
@@ -63,25 +64,6 @@ document.addEventListener('focusout',event=>{if(event.target.matches('.inline-he
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&activeHelp){hideHelp();event.preventDefault();}});
 document.addEventListener('scroll',()=>{if(activeHelp?.isConnected)showHelp(activeHelp);else hideHelp();},true);
 window.addEventListener('resize',()=>{if(activeHelp?.isConnected)showHelp(activeHelp);});
-function bindAccountTools(){
-  const toggle=$('archiveToggle'),tools=$('accountTools');
-  const open=()=>toggle.getAttribute('aria-expanded')==='true';
-  const setOpen=value=>toggle.setAttribute('aria-expanded',String(value));
-  toggle.addEventListener('click',()=>setOpen(!open()));
-  document.addEventListener('click',event=>{
-    if(!open()||toggle.contains(event.target))return;
-    if(!tools.contains(event.target)||event.target.closest('a,[data-dialog]'))setOpen(false);
-  });
-  document.addEventListener('focusin',event=>{
-    if(open()&&!toggle.contains(event.target)&&!tools.contains(event.target))setOpen(false);
-  });
-  document.addEventListener('keydown',event=>{
-    if(event.key==='Escape'&&open()&&!event.defaultPrevented){
-      setOpen(false);toggle.focus();
-    }
-  });
-  matchMedia('(max-width:960px)').addEventListener('change',()=>setOpen(false));
-}
 function archiveStatusContent(local,name=''){
   const shape=local?'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/>':'<path d="M6 18h11a4 4 0 0 0 .3-8A6 6 0 0 0 6 8a5 5 0 0 0 0 10Z"/><path d="m9 13 2 2 4-4"/>';
   return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+shape+'</svg><span class="archive-label">'+e(local?'本机存档':'账号存档 · '+name)+'</span>'+help(local?'草稿仅存于此浏览器，登录后可导入账号。':'登录同一账号即可同步存档。','存档说明');
@@ -202,7 +184,7 @@ function gradeView(detailsOpen) {
   if(g.available){
     if(g.score!==null)details+='<div class="grade-caption">同种效率 '+help('同种、同等级的最高效率为 100 分。','评分说明')+'</div>';
     details+='<div class="metrics">'+Object.entries({berry:'树果效率',ingredient:'食材效率',skill:'技能效率'}).map(([id,label])=>'<div class="metric"><strong>'+fmt(g.scores[id],1)+'</strong><span>'+label+'</span></div>').join('')+'</div>'+
-      '<details class="training-grade" id="gradeDetails"'+(detailsOpen?' open':'')+'><summary>产出与用途'+chevronRightIcon+'</summary>'+
+      '<details class="training-grade" id="gradeDetails"'+(detailsOpen?' open':'')+'><summary>产出与用途</summary>'+
       productionView(draft,evalLevel,g.missing)+usesView(draft,evalLevel)+'</details>';
   }
   const threshold='<div class="assessment-threshold">留用线 '+state.settings.threshold+'</div>';
@@ -239,7 +221,7 @@ function renderInventory() {
 }
 function mealView(now=new Date()) {
   const header=label=>'<div class="meal-head"><div class="meal-title-line">'+label+'</div>'+
-    '<button type="button" class="update-bag" data-import="inventory">更新背包</button></div>';
+    '<button type="button" class="tool-action update-bag" data-import="inventory">更新背包</button></div>';
   if(!meal)return header('<h2>食材规划</h2>');
   const level='<div class="metric meal-level-metric">'+(catalog.recipes.has(meal.recipe.id)?countInput('currentRecipeLevel','当前菜谱等级',state.settings.recipeLevels[meal.recipe.id]||1,1,70,'inputmode="numeric"'):'<strong>—</strong>')+'<span>菜谱等级</span></div>';
   const plan=state.mealPlanning,slot=localMealSlot(plan),current=mealWindow(now).key;
@@ -274,7 +256,7 @@ function mealView(now=new Date()) {
     (meal.cooked?'':'<th>主料</th><th>追加</th><th>剩余</th>')+'</tr></thead><tbody>'+amounts+'</tbody></table></div>';
   const confirmMeal=meal.projected?'':laterMeal?'<span class="metadata">未到餐次</span>':button('confirm-meal','已按此做饭','primary');
   const actions=meal.cooked?'':'<div class="actions">'+confirmMeal+button('adjust-meal','调整用料','quiet')+'</div>';
-  return heading+'<div class="meal-items">'+table+'<details id="mealDetails"><summary>配餐明细'+chevronRightIcon+'</summary>'+metrics+'</details></div>'+actions;
+  return heading+'<div class="meal-items">'+table+'<details id="mealDetails"><summary>配餐明细</summary>'+metrics+'</details></div>'+actions;
 }
 function renderFood(){
   const now=new Date();
@@ -323,7 +305,7 @@ function refreshCookingTime(field,now){
   if(field.value!==forecast.clock)field.value=forecast.clock;
   field.defaultValue=forecast.clock;
   date.textContent=forecast.date;
-  document.querySelector('.cooking-time .help-popup').textContent=forecast.help;
+  document.querySelector('.cooking-time .help-popup').textContent=helpText(forecast.help);
   for(const choice of document.querySelectorAll('.meal-timing button')){
     choice.setAttribute('aria-pressed',String(choice.dataset.action==='prepare-'+forecast.slot+'-meal'));
   }
@@ -1011,7 +993,7 @@ function enrichChoices(field,items) {
 function updateMealStrategy(){
   const strategy=val('mealStrategy');
   $('mealTargetField').hidden=!['balanced','target'].includes(strategy);
-  $('foodConditions').querySelector('.meal-strategy-settings .help-popup').textContent=mealStrategyHelp[strategy];
+  $('foodConditions').querySelector('.meal-strategy-settings .help-popup').textContent=helpText(mealStrategyHelp[strategy]);
 }
 function openGameDialog(id,fromAction=false) {
   const dialog=$(id);if((actionPending&&!fromAction)||!dialog||dialog.open)return;
@@ -1100,7 +1082,6 @@ async function boot() {
   eventCalendar=new EventCalendarView($('eventCalendar'),{escape:e,help,onFeed:refreshTeamActivity});eventCalendar.load();
   const calendarAdmin=new CalendarAdmin({escape:e,onSaved:async()=>{if(eventCalendar.loading)await eventCalendar.loading;await eventCalendar.load();}});
   $('manageCalendar').onclick=()=>{if(aiStatus.administrator){$('settingsLink').open=false;calendarAdmin.open();}};
-  bindAccountTools();
   $('refreshCalendar').insertAdjacentHTML('afterbegin',cloudDownloadIcon);
   document.querySelector('[data-dialog="archiveTools"]').insertAdjacentHTML('afterbegin',folderIcon);
   $('refreshCalendar').onclick=async()=>{

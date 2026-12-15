@@ -48,6 +48,7 @@ export function createGameViews(ctx) {
   }
   const countWithName=(item,count)=>help(item.name,item.name+' ×'+count,ingredientCount(item,count,{showTitle:false}));
   const modal=(id,title,body,footer='',extra='')=>'<dialog id="'+id+'" class="game-dialog" aria-labelledby="'+id+'Title" '+extra+'><header class="dialog-heading"><h2 id="'+id+'Title">'+title+'</h2><button type="button" class="dialog-close" data-dialog-close aria-label="关闭'+title+'">×</button></header><div class="dialog-body">'+body+'</div><div class="dialog-actions">'+footer+'</div></dialog>';
+  const toolDialog=(id,label)=>'<button type="button" class="tool-action" data-dialog="'+id+'" aria-haspopup="dialog">'+label+'</button>';
   const opener=(id,title,inside='',cls='')=>'<button type="button" class="game-entry '+cls+'" data-dialog="'+id+'" aria-haspopup="dialog">'+inside+'<span>'+title+'</span><span class="entry-arrow" aria-hidden="true">'+chevronRightIcon+'</span></button>';
   const foodTile=(x,attribute,value)=>{const label=x.name+(attribute==='data-minimum'?'最低保留':'库存'),id='bag-'+attribute+'-'+x.id;return '<label class="bag-slot" for="'+id+'" data-filter-text="'+e(x.name+' '+x.aliases.join(' '))+'">'+image(x.image,'','')+'<span>'+e(x.name)+'</span><span class="bag-count">'+ctx.countInput(id,label,value,0,9999,attribute+'="'+x.id+'" inputmode="numeric"')+'</span></label>';};
   const specialtyTag=s=>specialtyBadge({kind:s.specialty,label:SPECIALTY_LABELS[s.specialty]||'复合',icon:SPECIALTY_ICONS[s.specialty]});
@@ -127,7 +128,7 @@ export function createGameViews(ctx) {
     const cards=ready.slice(0,2).map(plan=>{
       const recipe=catalog.recipes.get(plan.recipeId),status=statuses.get(plan.id);
       return '<div class="ready-reservation">'+image(recipe.image,'','')+
-        '<span><strong>'+e(recipe.name)+'</strong><small>'+(status.projected?'预计可做':'可做一份')+'</small></span>'+
+        '<span class="choice-copy"><strong>'+e(recipe.name)+'</strong><small>'+(status.projected?'预计可做':'可做一份')+'</small></span>'+
         button('use-plan','使用预留','reserve-use','data-id="'+e(plan.id)+'" aria-label="使用预留 '+e(recipe.name)+'"')+'</div>';
     }).join('');
     return cards+(ready.length>2?'<button type="button" class="quiet" data-dialog="reserveDialog" aria-haspopup="dialog">另有 '+(ready.length-2)+' 项预留可做</button>':'');
@@ -208,7 +209,7 @@ export function createGameViews(ctx) {
       const heading='<div class="game-topline"><h2>培养优化</h2>';
       if(!partner)return heading+'</div>'+emptyState('img/misc/box.png','盒子暂无伙伴','<button type="button" class="primary" data-page="box">前往盒子</button>');
       const choices=state.profiles.map(p=>({id:p.id,name:p.nickname||catalog.pokemon.get(p.speciesId).name}));
-      const edit=button('edit-profile','编辑资料','quiet','data-id="'+e(partner.id)+'" data-edit-fields');
+      const edit=button('edit-profile','编辑资料','tool-action','data-id="'+e(partner.id)+'" data-edit-fields');
       const picker=select('trainingPartner','切换伙伴',choices,partner.id,{inlineLabel:true});
       const evolution=evolutionTargets(catalog,partner).length?evolutionDialog(catalog,partner,forecastSettings(state)):'';
       const missing=advice.missing?.length?'<p class="grade-missing">'+e(advice.missing.join('、'))+'</p>':'';
@@ -309,8 +310,8 @@ export function createGameViews(ctx) {
       return '<div class="game-topline"><div class="profile-heading">'+
         '<button type="button" class="quiet icon-button" data-action="return-box" aria-label="返回盒子" title="返回盒子">'+chevronRightIcon+'</button>'+
         '<h2 class="profile-title">'+(judged?'鉴定结果':'伙伴资料')+'</h2></div><div class="game-top-actions">'+
-        (draft.id?'<button type="button" class="quiet" data-page="training" data-id="'+e(draft.id)+'">培养优化</button>':'')+
-        (judged?button('revise-profile','编辑资料','quiet'):'')+'</div></div>';
+        (draft.id?'<button type="button" class="tool-action" data-page="training" data-id="'+e(draft.id)+'">培养优化</button>':'')+
+        (judged?button('revise-profile','编辑资料','tool-action'):'')+'</div></div>';
     },
     profile(judged=false) {
       const {catalog,state,draft:p}=ctx.read(),s=catalog.pokemon.get(p.speciesId);
@@ -327,7 +328,7 @@ export function createGameViews(ctx) {
       const identity='<div class="partner-identity">'+(judged?speciesField:'<div class="partner-picker">'+speciesField+'</div>')+
         '<div class="quick-levels">'+number('level','宝可梦等级',p.level,1,100)+ribbon+'</div>'+
         traits+helping+'<div class="profile-minor-actions">'+
-        opener('profileDetails','更多资料')+'</div></div>';
+        toolDialog('profileDetails','更多资料')+'</div></div>';
       const abilities='<div class="partner-abilities">'+ingredientSlots+mainSkillCard(catalog,p)+
         '<div class="section-caption"><h3>副技能</h3></div>'+skills(catalog,p)+'</div>';
       const actions='<div class="actions main-actions">'+button('save-profile',p.id?'保存修改':'保存到盒子')+
@@ -346,7 +347,7 @@ export function createGameViews(ctx) {
       const conditions=modal('foodConditions','本餐条件',mealStrategyFields(state)+ctx.capacityForm(mealOptions,timing.at),button('save-food-conditions','保存条件','primary'));
       const reserveCount=state.plans.length+Object.values(state.minimum).filter(n=>n>0).length;
       const levelRecipes=[...catalog.recipes.values()].sort((a,b)=>Number(b.type===type)-Number(a.type===type)||(a.order||0)-(b.order||0));
-      const levels=modal('recipeLevelsDialog','菜谱等级','<div class="recipe-levels-toolbar"><label class="dialog-search-label"><input type="search" data-filter="recipeLevelsGrid" placeholder="搜索菜谱" aria-label="搜索菜谱等级"></label><button type="button" data-import="recipes">导入菜谱截图</button></div><div id="recipeLevelsGrid" class="recipe-levels-grid">'+levelRecipes.map(recipe=>'<article class="recipe-level-tile" data-filter-text="'+e(recipe.name+' '+(recipe.aliases||[]).join(' '))+'">'+image(recipe.image,'','')+'<strong>'+e(recipe.name)+'</strong><label class="recipe-level-input"><span>等级</span><input id="recipe-level-'+recipe.id+'" data-recipe-level="'+recipe.id+'" type="number" inputmode="numeric" min="1" max="70" value="'+(state.settings.recipeLevels[recipe.id]||1)+'" aria-label="'+e(recipe.name)+'等级"></label></article>').join('')+filterEmpty()+'</div>',button('save-recipe-levels','保存等级','primary'));
+      const levels=modal('recipeLevelsDialog','菜谱等级','<div class="recipe-levels-toolbar"><label class="dialog-search-label"><input type="search" data-filter="recipeLevelsGrid" placeholder="搜索菜谱" aria-label="搜索菜谱等级"></label><button type="button" class="tool-action" data-import="recipes">导入菜谱截图</button></div><div id="recipeLevelsGrid" class="recipe-levels-grid">'+levelRecipes.map(recipe=>'<article class="recipe-level-tile" data-filter-text="'+e(recipe.name+' '+(recipe.aliases||[]).join(' '))+'">'+image(recipe.image,'','')+'<strong>'+e(recipe.name)+'</strong><label class="recipe-level-input"><span>等级</span><input id="recipe-level-'+recipe.id+'" data-recipe-level="'+recipe.id+'" type="number" inputmode="numeric" min="1" max="70" value="'+(state.settings.recipeLevels[recipe.id]||1)+'" aria-label="'+e(recipe.name)+'等级"></label></article>').join('')+filterEmpty()+'</div>',button('save-recipe-levels','保存等级','primary'));
       const forecast=foodTiming(timing,now);
       const slotButton=(slot,label,done=false)=>button('prepare-'+slot+'-meal',label,'',
         'aria-pressed="'+(slot===forecast.slot)+'"'+(done?' disabled title="这餐已确认"':''));
@@ -359,14 +360,14 @@ export function createGameViews(ctx) {
       const preparation='<div class="forecast-preparation">'+clock+prepare+'</div>'+
         button('plan-meal','规划'+forecast.mealLabel,'primary meal-plan-action','id="planMeal"');
       const inventory='<details id="supplyDetails"><summary>背包与食材收益</summary>'+
-        '<div class="section-caption"><h3>背包 · '+total+'</h3><button type="button" class="quiet" data-dialog="inventoryDialog">手动修改</button></div>'+
+        '<div class="section-caption"><h3>背包 · '+total+'</h3><button type="button" class="tool-action" data-dialog="inventoryDialog">手动修改</button></div>'+
         (chips?'<div class="stock-preview">'+chips+'</div>':'')+forecast.supply+'</details>';
       const options='<details id="planOptions"><summary>更多设置</summary>'+
-        opener('reserveDialog','自选预留','<span id="reserveCount">'+(reserveCount||'')+'</span>')+
+        opener('reserveDialog','自选预留<span id="reserveCount">'+(reserveCount||'')+'</span>')+
         opener('recipeLevelsDialog','菜谱等级')+opener('weekDialog','本周设置')+'</details>';
       const cooking='<section class="game-panel cooking-sheet"><input type="hidden" id="dishType" value="'+type+'">'+
         '<div class="meal-choice-heading"><span>'+e(DISH_TYPES[type])+'</span>'+
-        '<button type="button" class="quiet" data-dialog="foodConditions">规划条件 · <span id="capacityTotal">'+forecast.capacity+'</span> 锅位'+chevronRightIcon+'</button></div>'+
+        '<button type="button" class="tool-action" data-dialog="foodConditions">规划条件 · <span id="capacityTotal">'+forecast.capacity+'</span> 锅位</button></div>'+
         foodMealRecipe(forecast.mealLabel)+'<div id="readyReservations" aria-live="polite">'+readyReservations()+'</div>'+preparation+inventory+options+'</section>';
       return '<div class="split game-split meal-layout"><section class="game-panel result-panel" id="mealResult" tabindex="-1">'+result+'</section>'+
         cooking+'</div>'+
@@ -399,13 +400,14 @@ export function createGameViews(ctx) {
       const dish='<span class="team-context-chip">'+image(mixedRecipe(teamType).image||'img/mainskill/pot.png','','')+
         e(teamType==='all'?'所有料理':DISH_TYPES[teamType])+'</span>';
       const header='<div class="game-topline"><h2>本周队伍</h2><div class="game-top-actions team-context">'+activity+dish+'</div></div>';
-      const lockAction=state.profiles.length?'<div class="team-heading-actions">'+opener('teamLocks','锁定伙伴')+'</div>':'';
+      const lockAction=state.profiles.length?'<div class="team-heading-actions">'+toolDialog('teamLocks','锁定伙伴')+'</div>':'';
       const caption=currentEnergy||lockAction?'<div class="section-caption current-team-caption">'+
         (currentEnergy?'<div class="current-team-heading">'+currentEnergy+'</div>':'')+lockAction+'</div>':'';
       const lineup='<div class="team-lineup"><div class="team-members current-team-slots">'+slots+'</div>'+caption+'</div>';
       const preferences='<div class="team-options"><div class="team-strategy">'+
-        '<button type="button" class="quiet team-goal-entry" data-dialog="teamGoals"><span>'+
-        e(teamTarget?catalog.recipes.get(teamTarget).name:'目标料理')+'</span>'+chevronRightIcon+'</button>'+
+        '<button type="button" class="tool-action team-goal-entry" aria-haspopup="dialog"'+
+        (teamTarget?' title="'+e(catalog.recipes.get(teamTarget).name)+'"':'')+' data-dialog="teamGoals"><span>'+
+        e(teamTarget?catalog.recipes.get(teamTarget).name:'目标料理')+'</span></button>'+
         help('按树果、技能和料理的每日总能量推荐。指定料理后，优先比较每日可做份数。锁定的伙伴必定入队。','推荐依据')+
         '</div>'+goPlus+rerun+'</div>';
       return header+'<section class="game-panel team-setup"><input type="hidden" id="teamType" value="'+teamType+'">'+
@@ -438,13 +440,13 @@ export function createGameViews(ctx) {
       const filterCount=specialties.length+berries.length+ingredients.length+Number(shiny)+Number(minScore!==null);
       const toolbar='<div class="box-toolbar"><div class="box-search-actions"'+(state.profiles.length?'':' hidden')+'>'+
         '<input id="boxSearch" type="search" data-filter="pokemonBox" value="'+e(boxSearch)+'" placeholder="搜索名字 / 昵称" aria-label="搜索盒子伙伴">'+
-        '<button type="button" class="box-filter-trigger" data-dialog="boxFilterDialog" aria-haspopup="dialog"'+(filterCount?' data-active':'')+'>筛选'+(filterCount?' · '+filterCount:'')+'</button></div>'+
-        opener('boxSettings','留用线 '+state.settings.threshold)+'</div>';
+        '<button type="button" class="tool-action box-filter-trigger" data-dialog="boxFilterDialog" aria-haspopup="dialog"'+(filterCount?' data-active':'')+'>筛选'+(filterCount?' · '+filterCount:'')+'</button></div>'+
+        toolDialog('boxSettings','留用线 '+state.settings.threshold)+'</div>';
       const grid=state.profiles.length?cards+filterEmpty(Boolean(cards)):emptyState('img/misc/box.png','盒子暂无伙伴');
       const menu=modal('partnerMenu','伙伴管理','<div id="managedPartner" class="managed-partner"></div>',
         '<button type="button" data-dialog-close>取消</button>'+button('remove-profile','从盒子移出','danger','id="removePartner"'));
       return '<div class="game-topline"><h2>我的伙伴 <span class="count-bubble">'+state.profiles.length+'</span></h2>'+
-        '<div class="game-top-actions"><button type="button" data-page="box/import">导入截图</button>'+
+        '<div class="game-top-actions"><button type="button" class="tool-action" data-page="box/import">导入截图</button>'+
         button('new-profile','添加伙伴','primary')+'</div></div>'+
         menu+toolbar+'<div id="pokemonBox" class="partner-card-grid">'+grid+'</div>'+boxFilterDialog(catalog,boxFilters)+
         modal('boxSettings','留用线',number('threshold','个人留用线',state.settings.threshold,0,100),button('save-threshold','保存留用线','primary'));
