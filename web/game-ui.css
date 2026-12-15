@@ -376,12 +376,9 @@ html{scrollbar-gutter:stable}
 .saved-plan-caption{margin:0 0 8px;color:var(--muted);font-size:12px}
 #foodConditions{width:min(560px,calc(100% - 24px))}
 #foodConditions .pot-controls{display:flex;flex-direction:column;gap:16px}
-#foodConditions .pot-flags{margin:0;align-items:center}
-#foodConditions .icon-toggle{min-height:48px;padding:6px 12px}
-#foodConditions .icon-toggle>img{width:32px;height:32px}
-#foodConditions details.plain{margin:0;padding-top:8px;border-top:1px solid var(--line)}
-#foodConditions details.plain>.field-grid{margin-top:12px}
-#foodConditions .meal-options{display:flex;flex-direction:column;gap:16px;margin-top:16px;padding-top:16px}
+#foodConditions .pot-flags{margin:0;align-items:center;flex-wrap:wrap}
+#foodConditions .pot-flags:not(:has(.pot-flag:not([hidden]))){display:none}
+#foodConditions .meal-options{margin-top:0;padding-top:16px}
 #profileDetails{width:min(480px,calc(100% - 24px))}#profileDetails .field-grid>.checkbox{align-self:end;min-height:46px}
 .meal-title-line{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px}.meal-title-line>h2{margin:0}.meal-time{display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:999px;background:var(--sleep-honey);color:var(--accent);font-size:12px;line-height:1.5;white-space:nowrap;font-variant-numeric:tabular-nums}
 .supply-title{display:flex;flex-direction:column;gap:2px}.supply-title>small{font-size:12px;color:var(--muted)}.supply-recipes{flex:none}
@@ -795,10 +792,7 @@ html[data-color-scheme=dark] .team-swap-side [data-swap=out]{color:#FFA789}
 #foodConditions .pot-inputs .number-stepper{grid-template-columns:44px minmax(0,1fr) 44px}
 #foodConditions [data-pot-reset]{position:relative;min-width:44px;min-height:24px;margin-inline-start:auto;padding:0 8px;font-size:12px;white-space:nowrap}
 #foodConditions [data-pot-reset]::after{content:"";position:absolute;inset:-14px 0 -6px}
-#foodConditions .pot-capacity-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:14px;background:var(--sleep-honey)}
-#foodConditions .pot-capacity-summary .pot-flags{flex-wrap:wrap;min-width:0}
-#foodConditions .pot-capacity-summary .icon-toggle{flex:none}
-#potPreview{flex:none;color:var(--accent);font-size:20px}
+#foodConditions .pot-presets{grid-column:1/-1;justify-content:flex-end}
 @media(max-width:480px){
   #foodConditions .meal-strategy-settings{grid-template-columns:1fr}
 }
@@ -1218,13 +1212,18 @@ details[open]>summary::after{transform:rotate(90deg)}
 .meal-choice-heading>span{font-size:17px;font-weight:600}
 .meal-layout .cooking-sheet .picture-choice{border-color:var(--line);border-radius:12px}
 #content[data-page=team]>.game-topline{margin-bottom:4px}
-.team-lineup .team-members{margin:0}
+.team-lineup .current-team-slots{margin:0;grid-template-columns:repeat(5,minmax(0,1fr)) minmax(62px,1fr)}
+.team-plus-entry{white-space:nowrap}
+.team-plus-entry .member-role{font-family:Arial,sans-serif}
+.team-plus-entry:not(:has(.plus-level)) .nightcap{filter:grayscale(1);opacity:.65}
+.team-plus-entry:has(.plus-level) .member-role{color:var(--isle-green);font-weight:600}
+.team-plus-entry .plus-level{font-variant-numeric:tabular-nums}
 .team-lineup button.member{border-radius:10px}
 @media(hover:hover){
   .team-lineup button.member:hover:not(:disabled){background:var(--surface)}
 }
 .team-lineup button.member:focus-visible{background:var(--sleep-mint)}
-/* Keep production with the roster title. Settings and commands form two equal-height groups. */
+/* Keep the forecast with the title and the meal target beside its category. */
 .team-title .current-team-heading,.current-team-energy{display:flex;align-items:center;white-space:nowrap}
 .team-title .current-team-heading{gap:16px;min-height:32px}
 @media(max-width:760px){.team-title .current-team-heading{flex:1 0 260px}}
@@ -1235,25 +1234,18 @@ details[open]>summary::after{transform:rotate(90deg)}
 .team-title .team-context{margin-left:auto;min-width:0}
 .team-title .team-activity{min-width:0;white-space:normal;overflow-wrap:anywhere}
 .team-setup .team-options{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:16px;border-top:1px solid var(--line)}
-.team-settings,.team-commands{display:grid;gap:8px;align-items:center;min-width:0}
-.team-settings{grid-template-columns:repeat(2,132px)}
-.team-commands{grid-auto-flow:column;grid-auto-columns:96px}
+.team-meal-goal{display:grid;grid-template-columns:auto minmax(0,196px) 44px;align-items:center;min-width:0}
+.team-dish{display:flex;gap:8px;align-items:center;padding-right:18px;white-space:nowrap}
+.team-dish img{width:48px;height:48px;object-fit:contain}
+.team-dish strong{font-size:16px;font-weight:600}
+.team-goal{display:grid;gap:2px;align-content:center;border-left:1px solid var(--line);padding-left:18px}
+.team-goal small{font-size:12px;color:var(--muted);line-height:18px}
+.team-goal-name{font-size:14px;line-height:20px;text-wrap:balance;overflow-wrap:anywhere}
+#content .edit-goal{border:0;background:transparent;color:var(--isle-green);padding:0}
+#content .edit-goal:hover:not(:disabled),#content .edit-goal:focus-visible{background:var(--sleep-mint)}
+.team-commands{display:grid;gap:8px;align-items:center;grid-auto-flow:column;grid-auto-columns:96px}
 .team-commands .main-actions{margin:0}
-.team-commands button,.team-settings button{width:100%;height:44px}
-#content .team-settings button{
-  display:grid;grid-template-columns:26px minmax(0,max-content);justify-content:center;gap:8px;min-width:0;
-  padding-inline:12px;text-align:left;line-height:16px
-}
-#content .team-commands button{padding-inline:6px;white-space:nowrap}
-.team-settings img{flex:none;width:26px;height:26px;object-fit:contain}
-.team-plus-entry:not(:has(.plus-level)) .nightcap{filter:grayscale(1);opacity:.7}
-.team-setting-label{display:grid;min-width:58px;font-size:13px;font-weight:500}
-.team-setting-label small{font-size:12px;font-weight:400;color:var(--muted)}
-.team-setting-label .plus-level{color:var(--isle-green);font-variant-numeric:tabular-nums}
-.team-goal-name{
-  font-size:12px;text-align:center;white-space:normal;overflow-wrap:anywhere;text-wrap:balance;
-  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden
-}
+#content .team-commands button{width:100%;height:44px;padding-inline:6px;white-space:nowrap}
 #teamPlus{width:min(416px,calc(100% - 32px))}
 .plus-companion,.go-plus-level{display:flex;align-items:center;gap:8px}
 .plus-companion{flex-wrap:wrap;font-size:14px}
@@ -1262,10 +1254,16 @@ details[open]>summary::after{transform:rotate(90deg)}
 .go-plus-level{border:0;border-top:1px solid var(--line);padding:16px 0 0;margin:16px 0 0;justify-content:space-between;font-size:14px;min-width:0}
 .go-plus-level:disabled{opacity:.5}
 .go-plus-level .number-stepper{width:144px;grid-template-columns:44px 1fr 44px}
-@media(max-width:559px){
-  .team-setup .team-options{display:grid;grid-template-columns:minmax(0,272px);justify-content:center;gap:8px;padding-top:12px}
-  .team-settings,.team-commands{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .team-commands{grid-auto-flow:row}
+@media(max-width:679px){
+  .team-setup .team-options{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;padding-top:12px}
+  .team-meal-goal{grid-template-columns:auto minmax(0,1fr) 44px}
+  .team-commands{justify-self:center;grid-auto-columns:min(132px,40vw)}
+}
+@media(max-width:450px){
+  .team-dish{gap:6px;padding-right:12px}
+  .team-dish img{width:40px;height:40px}
+  .team-dish strong{font-size:14px}
+  .team-goal{padding-left:12px}
 }
 @media(max-width:420px){
   .team-title{column-gap:8px}
@@ -1276,9 +1274,17 @@ details[open]>summary::after{transform:rotate(90deg)}
   .plus-companion>img{grid-row:span 2}
   .plus-companion .checkbox{margin:0}
 }
+@media(max-width:409px){
+  .team-meal-goal{min-height:60px}
+  .team-goal-name{font-size:13px}
+}
+@media(max-width:389px){
+  .team-lineup .current-team-slots{grid-template-columns:repeat(5,minmax(0,1fr)) minmax(56px,1fr)}
+  .team-members .team-plus-entry :is(.member-role,small){font-size:11px}
+}
 @media(max-width:360px){
   .team-title .team-context-chip{gap:4px}
-  .team-title .team-context-chip:not(.team-activity) span{display:none}
+  .team-lineup .current-team-slots{margin-inline:-2px}
 }
 .game-team-results .team-result:first-child{border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;padding:20px 0 0}
 #pokemonBox{gap:14px}

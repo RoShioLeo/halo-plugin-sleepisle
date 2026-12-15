@@ -387,7 +387,7 @@ export function createGameViews(ctx) {
       }).join('');
       const lockBody=state.profiles.filter(p=>p.eligible).map(p=>'<label class="collect-tile lock-tile"><input type="checkbox" data-locked="'+e(p.id)+'"'+(locked.has(p.id)?' checked':'')+'>'+monImage(p,'')+'<strong>'+e(p.nickname||catalog.pokemon.get(p.speciesId).name)+'</strong><small>Lv.'+(p.level||'?')+'</small></label>').join('');
       const locks=modal('teamLocks','锁定伙伴',lockBody?'<div class="collect-grid">'+lockBody+'</div>':emptyState('img/misc/team.png',state.profiles.length?'暂无参与组队的伙伴':'盒子暂无伙伴'),'<button type="button" class="primary" data-dialog-close>完成</button>');
-      const goals=modal('teamGoals','目标料理',select('targetRecipe','目标料理',[{id:'',name:'未指定'},...recipeChoices(teamType,false)],teamTarget),'<button type="button" class="primary" data-dialog-close>完成</button>');
+      const targetField=select('targetRecipe','目标料理',[{id:'',name:'未指定'},...recipeChoices(teamType,false)],teamTarget,{hidden:true});
       const info=teamActivity?.labels.length?describeTeamEffects(teamActivity.effects,catalog):'';
       const activity=teamActivity?.labels.length?'<span class="team-context-chip team-activity">'+
         image(calendarIcon({title:teamActivity.labels[0]}),'','')+
@@ -408,28 +408,29 @@ export function createGameViews(ctx) {
       const energy='<span class="current-team-energy"><strong>'+(currentTeamReport?.available?ctx.fmt(currentTeamReport.score):'—')+
         '</strong><small>总能量 / 日</small>'+basis+'</span>';
       const dishName=e(teamType==='all'?'所有料理':DISH_TYPES[teamType]);
-      const dish='<span class="team-context-chip" title="'+dishName+'">'+image(mixedRecipe(teamType).image||'img/mainskill/pot.png',dishName,'')+
-        '<span aria-hidden="true">'+dishName+'</span></span>';
-      const header='<div class="game-topline team-title"><div class="current-team-heading"><h2>本周队伍</h2>'+energy+
-        '</div><div class="game-top-actions team-context">'+activity+dish+'</div></div>';
       const target=catalog.recipes.get(teamTarget);
-      const goalText=target?'<span class="team-goal-name">'+e(target.name)+'</span>':
-        '<span class="team-setting-label">目标料理<small>未指定</small></span>';
-      const goal='<button type="button" class="tool-action team-goal-entry" data-dialog="teamGoals" aria-haspopup="dialog"'+
-        (target?' title="'+e(target.name)+'" aria-label="目标料理，'+e(target.name)+'"':'')+'>'+
-        image(target?.image||'img/mainskill/pot.png','','')+goalText+'</button>';
+      const dishArt=target?.image||(DISH_TYPES[teamType]?mixedRecipe(teamType).image:'img/mainskill/pot.png');
+      const dish='<div class="team-dish">'+image(dishArt,'','')+
+        '<strong>'+dishName+'</strong></div>';
+      const header='<div class="game-topline team-title"><div class="current-team-heading"><h2>本周队伍</h2>'+energy+
+        '</div>'+(activity?'<div class="game-top-actions team-context">'+activity+'</div>':'')+'</div>';
+      const goalName=target?e(target.name):'未指定';
+      const goal='<div class="team-meal-goal">'+targetField+dish+
+        '<div class="team-goal"><small>目标料理</small><span class="team-goal-name">'+goalName+'</span></div>'+
+        '<button type="button" class="icon-button edit-goal" data-picker="targetRecipe" aria-haspopup="dialog" aria-label="修改目标料理，'+goalName+'">'+
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1L21 6l-4-4L4 15z"/></svg></button></div>';
       const plusLabel=goPlusEnabled?'友好度 '+goPlusLevel:'未启用';
-      const plus='<button type="button" class="tool-action team-plus-entry" data-dialog="teamPlus" aria-haspopup="dialog"'+
-        ' aria-label="GO Plus+，'+plusLabel+'">'+plusArt+
-        '<span class="team-setting-label">GO Plus+<small'+(goPlusEnabled?' class="plus-level"':'')+'>'+plusLabel+'</small></span></button>';
+      const plus='<button type="button" class="member team-plus-entry" data-dialog="teamPlus" aria-haspopup="dialog"'+
+        ' aria-label="GO Plus+，睡帽皮卡丘，'+plusLabel+'"><span class="member-role">GO Plus+</span>'+plusArt+
+        '<span class="member-name">皮卡丘</span><small'+(goPlusEnabled?' class="plus-level"':'')+'>'+plusLabel+'</small></button>';
       const lockAction=state.profiles.length?toolDialog('teamLocks','锁定伙伴'+(locked.size?' · '+locked.size:'')):'';
       const rerun=state.profiles.some(p=>p.eligible!==false)?'<div class="actions main-actions" id="rerunTeam">'+
         button('recommend',hasTeamResult?'重新推荐':'推荐队伍','primary')+'</div>':'';
       return header+'<section class="game-panel team-setup"><input type="hidden" id="teamType" value="'+teamType+'">'+
-        '<div class="team-lineup"><div class="team-members current-team-slots">'+slots+'</div></div>'+
-        '<div class="team-options"><div class="team-settings">'+goal+plus+'</div>'+
+        '<div class="team-lineup"><div class="team-members current-team-slots">'+slots+plus+'</div></div>'+
+        '<div class="team-options">'+goal+
         (lockAction||rerun?'<div class="team-commands">'+lockAction+rerun+'</div>':'')+
-        '</div></section><section id="teamResults" class="game-team-results">'+result+'</section>'+goals+locks+goPlus;
+        '</div></section><section id="teamResults" class="game-team-results">'+result+'</section>'+locks+goPlus;
     },
     box() {
       const {catalog,state,boxFilters,boxSearch}=ctx.read();

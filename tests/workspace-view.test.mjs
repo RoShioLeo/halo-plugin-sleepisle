@@ -246,22 +246,32 @@ test('an empty roster retains five slots and a usable meal goal even with a lega
   const empty=ui.team('');
   assert.equal(empty.match(/class="member-empty"/g).length,5);
   assert.doesNotMatch(empty,/current-team-caption|recommend-modes|team-mode/);
-  assert.match(empty,/data-dialog="teamGoals"[^>]*><span class="team-setting-label">目标料理<small>未指定<\/small>/);
+  assert.match(empty,/team-dish.*咖哩／浓汤.*目标料理.*未指定.*data-picker="targetRecipe"/);
+  assert.doesNotMatch(empty,/teamGoals|位置 6|data-picker="member5"/);
   state.profiles=[profile('9')];
   const withPartners=ui.team('');
   assert.match(withPartners,/class="tool-action" data-dialog="teamLocks"[^>]*>锁定伙伴<\/button>/);
-  assert.doesNotMatch(withPartners,/未指定<\/small><\/span><svg/);
 });
 
-test('a selected team dish keeps its full name without repeating the empty state or field label',()=>{
+test('the team dish and target are plain text with a separate direct picker',()=>{
   const state=initialState(),ctx=context(state);
   const ui=createGameViews({...ctx,read:()=>({...ctx.read(),teamType:'salad',teamTarget:'CONTRARY_CHOCOLATE_MEAT_SALAD',locked:new Set()}),
-    select:()=>'',recipeChoices:()=>[],checkbox:()=>'',countInput:()=>''});
+    select:(id,label,items,value,options)=>{
+      if(id==='targetRecipe'){
+        assert.ok(options.hidden);
+        assert.equal(value,'CONTRARY_CHOCOLATE_MEAT_SALAD');
+        assert.equal(items[0].id,'');
+      }
+      return '';
+    },recipeChoices:()=>[],checkbox:()=>'',countInput:()=>''});
   const name=catalog.recipes.get('CONTRARY_CHOCOLATE_MEAT_SALAD').name;
-  const entry=ui.team('').split('data-dialog="teamGoals"')[1].split('</button>')[0];
-  assert.ok(entry.includes('aria-label="目标料理，'+name+'"'));
-  assert.ok(entry.endsWith('<span class="team-goal-name">'+name+'</span>'));
-  assert.doesNotMatch(entry,/未指定/);
+  const entry=ui.team('').split('class="team-meal-goal"')[1].split('</button>')[0];
+  const [summary,edit]=entry.split('<button');
+  assert.match(summary,/沙拉.*目标料理/);
+  assert.ok(summary.includes('<span class="team-goal-name">'+name+'</span>'));
+  assert.doesNotMatch(summary,/未指定/);
+  assert.match(edit,/data-picker="targetRecipe"/);
+  assert.ok(edit.includes('aria-label="修改目标料理，'+name+'"'));
 });
 
 test('the team header owns energy and the GO Plus+ dialog owns the friendship controls',()=>{
@@ -272,17 +282,18 @@ test('the team header owns energy and the GO Plus+ dialog owns the friendship co
     select:()=>'',recipeChoices:()=>[],checkbox:id=>'<input id="'+id+'">',
     countInput:(id,label,value)=>'<input id="'+id+'" value="'+value+'">'});
   const html=ui.team('');
-  const [page,dialogs]=html.split('<dialog id="teamGoals"');
+  const [page,dialogs]=html.split('<dialog id="teamLocks"');
   assert.ok(page.indexOf('current-team-energy')<page.indexOf('current-team-slots'));
   assert.match(page,/本周队伍.*100<\/strong><small>总能量 \/ 日/);
-  assert.match(page,/team-settings.*data-dialog="teamGoals".*data-dialog="teamPlus".*友好度 19.*team-commands.*锁定伙伴 · 1.*推荐队伍/);
-  assert.match(page,/GO Plus\+<small class="plus-level">友好度 19<\/small>/);
+  assert.equal(page.match(/data-picker="member\d"/g).length,5);
+  assert.match(page,/data-picker="member4".*data-dialog="teamPlus".*GO Plus\+<\/span>.*皮卡丘.*<small class="plus-level">友好度 19<\/small>.*team-options/);
+  assert.match(page,/team-options.*data-picker="targetRecipe".*team-commands.*锁定伙伴 · 1.*推荐队伍/);
   assert.doesNotMatch(page,/id="goPlus(Enabled|Level)"/);
   assert.match(dialogs,/id="teamPlus".*id="goPlusEnabled".*id="goPlusLevel" value="19"/);
   state.settings.goPlusEnabled=false;
   const paused=ui.team('');
-  assert.match(paused,/aria-label="GO Plus\+，未启用"/);
-  assert.match(paused,/GO Plus\+<small>未启用<\/small>/);
+  assert.match(paused,/aria-label="GO Plus\+，睡帽皮卡丘，未启用"/);
+  assert.match(paused,/GO Plus\+<\/span>.*<small>未启用<\/small>/);
   assert.match(paused,/id="plusFriendship" disabled>.*id="goPlusLevel" value="19"/);
   assert.doesNotMatch(paused,/class="plus-level"/);
 });

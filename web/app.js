@@ -6,7 +6,7 @@ import {ingredientUses} from './core/uses.js';
 import {evaluateTeam} from './core/team.js';
 import {trainingAdvice,trainingContext,TRAINING_LEVEL_CAP} from './core/training-advice.js';
 import {completedMealSlots,localMealSlot,localMealTime,mealWindow,previousMealWindow} from './core/meal-planner.js';
-import { DISH_TYPES, getRecipe, mixedRecipe, potCapacity } from './core/food.js';
+import { DISH_TYPES, getRecipe, mixedRecipe } from './core/food.js';
 import { Store, validateState } from './core/storage.js';
 import { mergeProfileEdits } from './core/profile-edits.js';
 import {replaceSingleMeal,selectSingleMeal,materializeSingleMeal,needsNewMeal} from './core/single-meal.js';
@@ -205,11 +205,11 @@ function capacityForm(extra='',now=new Date()) {
   const expansionHelp='只填已生效的扩锅量，可叠加，做完本餐后清零。';
   const presets=levels.length?'<div class="pot-presets">'+levels.map(n=>'<button type="button" data-pot-add="'+n+'">+'+n+'</button>').join('')+'</div>':'';
   const expansion='<div class="field"><span class="field-caption"><label for="skillBonus">已生效扩锅</label>'+help(expansionHelp)+'<button type="button" class="quiet" data-pot-reset>清零</button></span>'+countInput('skillBonus','已生效扩锅',settings.skillBonus,0,200)+'</div>';
-  const inputs='<div class="pot-inputs">'+number('basePot','基础锅容量',settings.basePot,1,1000)+expansion+'</div>';
+  const inputs='<div class="pot-inputs">'+number('basePot','基础锅容量',settings.basePot,1,1000)+expansion+presets+
+    number('actualPot','游戏显示总容量',settings.actualPot,1,2000,'','填入后按此容量规划。更改基础锅容量或扩锅量后恢复自动计算。')+
+    number('eventPotBonus','活动额外容量',settings.eventPotBonus,0,1000)+'</div>';
   const flags='<div class="pot-flags"><span id="potSunday" class="pot-flag"'+(settings.sunday?'':' hidden')+'>'+image('img/sunday.svg','','')+'<span>周日</span></span>'+(settings.goodCamp?'<span class="pot-flag" title="来自本周条件">'+image('img/misc/camp.png','','')+'<span>本周好露营券</span></span>':'')+'</div>';
-  const advanced='<details class="plain"><summary>额外设置</summary><div class="field-grid">'+number('actualPot','游戏显示总容量',settings.actualPot,1,2000,'','填入后按此容量规划。更改基础锅容量或扩锅量后恢复自动计算。')+number('eventPotBonus','活动额外容量',settings.eventPotBonus,0,1000)+'</div>'+extra+'</details>';
-  const summary='<div class="pot-capacity-summary">'+flags+'<strong id="potPreview" aria-live="polite">'+potCapacity(settings).total+' 个锅位</strong></div>';
-  return '<div class="pot-controls">'+inputs+presets+summary+advanced+'</div>';
+  return '<div class="pot-controls">'+inputs+flags+extra+'</div>';
 }
 function recipeChoices(type,withMixed=true) {
   const list=[...catalog.recipes.values()].filter(r=>type==='all'||r.type===type).sort((a,b)=>(a.order||0)-(b.order||0));
@@ -310,7 +310,7 @@ function refreshCookingTime(field,now){
     choice.setAttribute('aria-pressed',String(choice.dataset.action==='prepare-'+forecast.slot+'-meal'));
   }
   syncSegment('.meal-timing',true);
-  updatePotPreview();
+  $('potSunday').hidden=!mealWindow(timing.at).sunday;
   $('planMeal').textContent='规划'+forecast.mealLabel;
   document.querySelector('[data-choice-field="mealRecipe"]').outerHTML=gameViews.foodMealRecipe(forecast.mealLabel);
   $('capacityTotal').textContent=forecast.capacity;
@@ -967,13 +967,6 @@ function updateWeekFields(id){
   $('weekAreaBonus').value=id===state.islandId?state.settings.areaBonus:record?.areaBonus||0;
   $('weekBerryFields').innerHTML=weekViews.berryFields(id);$('weekExpertFields').hidden=!island.expert;
 }
-function updatePotPreview(){
-  if(!$('potPreview'))return;
-  const sunday=mealWindow(preparationTiming(state,foodDraft).at).sunday;
-  $('potSunday').hidden=!sunday;
-  try{$('potPreview').textContent=potCapacity({basePot:nullable('basePot'),actualPot:nullable('actualPot'),skillBonus:nullable('skillBonus')||0,eventPotBonus:nullable('eventPotBonus')||0,sunday,goodCamp:state.settings.goodCamp}).total+' 个锅位';}
-  catch{$('potPreview').textContent='请检查容量';}
-}
 function enrichChoices(field,items) {
   const labels={speed:'帮忙速度',ingredient:'食材几率',skill:'技能几率',energy:'活力回复',exp:'经验获得'};
   return items.map(raw=>{
@@ -1013,7 +1006,7 @@ function openGameDialog(id,fromAction=false) {
   if(id==='teamPlus')$('plusFriendship').disabled=!$('goPlusEnabled').checked;
   if(id==='foodConditions'){
     updateMealStrategy();
-    updatePotPreview();
+    $('potSunday').hidden=!mealWindow(preparationTiming(state,foodDraft).at).sunday;
   }
   dialog.querySelector('.dialog-status')?.remove();
   dialogSnapshots.set(dialog,[...dialog.querySelectorAll('input:not([type=file]),select,textarea')].map(el=>({el,id:el.id,value:el.value,checked:el.checked})));
@@ -1033,7 +1026,6 @@ document.addEventListener('close',event=>{
       locked=new Set([...document.querySelectorAll('[data-locked]:checked')].map(x=>x.dataset.locked));
       teamWorker?.terminate();teamWorker=null;teamResult=null;if(page==='team')renderTeam();
     }
-    else if(dialog.id==='teamGoals'){teamTarget=val('targetRecipe')||'';teamResult=null;renderTeam();}
     else if(dialog.id==='weekDialog'){renderShared();$('weekSummary').querySelector('.week-summary')?.focus();}
     else if(!['captureDialog','archiveTools','calendarDetails','calendarAdmin'].includes(dialog.id)){
       for(const saved of dialogSnapshots.get(dialog)||[]){if(saved.el.type==='checkbox')saved.el.checked=saved.checked;else if(saved.id&&picturePicker?.fields.has(saved.id))picturePicker.refresh(saved.id,saved.value);else saved.el.value=saved.value;}
@@ -1162,8 +1154,8 @@ async function boot() {
     }
     const capture=event.target.closest('[data-import]');if(capture){openCapture(capture.dataset.import);return;}
     const manual=event.target.closest('[data-import-manual]');if(manual&&!actionPending){$('captureDialog').close();openGameDialog('inventoryDialog');return;}
-    const pot=event.target.closest('[data-pot-add]');if(pot&&!actionPending){$('skillBonus').value=Math.min(200,Math.max(0,Number($('skillBonus').value||0)+Number(pot.dataset.potAdd)));$('actualPot').value='';updatePotPreview();return;}
-    const reset=event.target.closest('[data-pot-reset]');if(reset&&!actionPending){$('skillBonus').value=0;$('actualPot').value='';updatePotPreview();return;}
+    const pot=event.target.closest('[data-pot-add]');if(pot&&!actionPending){$('skillBonus').value=Math.min(200,Math.max(0,Number($('skillBonus').value||0)+Number(pot.dataset.potAdd)));$('actualPot').value='';return;}
+    const reset=event.target.closest('[data-pot-reset]');if(reset&&!actionPending){$('skillBonus').value=0;$('actualPot').value='';return;}
     const step=event.target.closest('[data-step]');if(step&&!actionPending){const field=$(step.dataset.step),amount=Number(field.step)||1;field.value=String(Math.max(Number(field.min),Math.min(Number(field.max),Number((Number(field.value||0)+Number(step.dataset.direction)*amount).toFixed(2)))));field.dispatchEvent(new Event('change',{bubbles:true}));return;}
     const open=event.target.closest('[data-dialog]');if(open){openGameDialog(open.dataset.dialog);return;}
     const close=event.target.closest('[data-dialog-close]');if(close){close.closest('dialog')?.close();return;}
@@ -1230,8 +1222,8 @@ async function boot() {
         refreshCookingTime(event.target,now);
       } else if(event.target.id==='mealStrategy'){
         updateMealStrategy();
-      } else if(['basePot','actualPot','skillBonus','eventPotBonus'].includes(event.target.id)){
-        if(event.target.id!=='actualPot')$('actualPot').value='';updatePotPreview();
+      } else if(['basePot','skillBonus','eventPotBonus'].includes(event.target.id)){
+        $('actualPot').value='';
       } else if(page==='judge'&&(['level','skillLevel','nature','ribbon'].includes(event.target.id)||/^(sub|ing)\d$/.test(event.target.id))){
         draft=readProfile();judged=false;renderJudge();
       } else if(event.target.id==='species'){
@@ -1250,7 +1242,11 @@ async function boot() {
       } else if(event.target.id==='currentRecipeLevel'){
         const level=nullable('currentRecipeLevel'),recipeId=meal?.recipe.id;
         if(catalog.recipes.has(recipeId)){try{await perform(async()=>{await mutate(s=>s.settings.recipeLevels[recipeId]=level);renderFood();});}catch(error){if($('currentRecipeLevel'))$('currentRecipeLevel').value=state.settings.recipeLevels[recipeId]||1;throw error;}}
-      } else if(event.target.id==='targetRecipe'){teamTarget=val('targetRecipe');teamWorker?.terminate();teamWorker=null;
+      } else if(event.target.id==='targetRecipe'){
+        const target=val('targetRecipe');
+        if(teamTarget!==target){
+          teamTarget=target;teamWorker?.terminate();teamWorker=null;teamResult=null;renderTeam();
+        }
       } else if(event.target.matches('[data-eligible]')){
         const id=event.target.dataset.eligible,value=event.target.checked;
         try{await perform(()=>mutate(s=>{s.profiles.find(x=>x.id===id).eligible=value;}));if(!value)locked.delete(id);teamResult=null;}
