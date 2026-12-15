@@ -22,8 +22,7 @@ export function trainingContext(catalog,{profiles=[],currentTeam=[],settings={},
 
 function roleFor(catalog,p,context){
   const species=catalog.pokemon.get(p.speciesId);
-  const specialty=species.specialty==='All'?(context.settings.teamMode==='berries'?'Berries':
-    context.settings.teamMode==='ingredients'?'Ingredients':'Skills'):species.specialty;
+  const specialty=species.specialty==='All'?'Skills':species.specialty;
   if(specialty==='Berries'){
     const berry=catalog.berries.get(species.berry);
     return {metric:'berry',id:berry.id,name:berry.name};
@@ -95,8 +94,7 @@ function evolutionStep(catalog,p,role,context,routes){
   if(routes.length>1){
     const team=context.peers.filter(({profile})=>context.currentTeam.includes(profile.id));
     const lacksHealer=team.length===5&&!team.some(({report})=>report.effect.kind==='teamEnergy');
-    const wanted=lacksHealer?'teamEnergy':context.settings.teamMode==='ingredients'?'ingredients':null;
-    const option=wanted&&routes.find(({species})=>catalog.data.mainSkills[species.mainSkill]?.kind===wanted);
+    const option=lacksHealer&&routes.find(({species})=>catalog.data.mainSkills[species.mainSkill]?.kind==='teamEnergy');
     return {kind:'choose',action:'选择进化方向',note:option?'考虑'+option.species.name:null};
   }
   const next=routes[0],{species,eligibility}=next,name=species.name;

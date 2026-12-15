@@ -57,13 +57,22 @@ test('a projected meal cannot consume the actual bag even when actual ingredient
   await assert.rejects(()=>store.confirmMeal(state.revision,meal),/预测/);assert.deepEqual(store.load().inventory,{apple:7});assert.equal(store.load().revision,state.revision);
 });
 
-test('recommendation directions optimize distinct objectives rather than just relabeling results',()=>{
-  const profiles=['9','6','3','26','80','94'].map(id=>profile(id));const results={};
-  for(const teamMode of ['balanced','berries','ingredients']){
-    results[teamMode]=recommendTeams(catalog,{profiles,settings:{...initialState().settings,teamMode,favorites:['grepa']},type:'curry'}).teams[0];
-    const team=results[teamMode];assert.equal(team.score,teamMode==='berries'?team.berryEnergy:teamMode==='ingredients'?team.ingredientEnergy:team.totalEnergy);
+test('legacy team directions use the same total energy for the current team and all recommendations',()=>{
+  const profiles=['9','6','3','26','80','94'].map(id=>profile(id));
+  const args={profiles,currentTeam:profiles.slice(0,5).map(p=>p.id),type:'curry'};
+  const settings={...initialState().settings,favorites:['grepa']};
+  const expected=recommendTeams(catalog,{...args,settings});
+  assert.ok(expected.teams.length);
+  for(const team of [expected.baseline,...expected.teams]){
+    assert.equal(team.score,team.berryEnergy+team.skillEnergy+team.cookingEnergy);
   }
-  assert.ok(new Set(Object.values(results).map(x=>x.ids.join('|'))).size>1);
+  for(const teamMode of ['berries','ingredients']){
+    const legacy={...settings,teamMode};
+    assert.equal(validateState(catalog,{...initialState(),settings:legacy}).settings.teamMode,'balanced');
+    const result=recommendTeams(catalog,{...args,settings:legacy});
+    assert.deepEqual(result.teams,expected.teams);
+    assert.equal(result.baseline.score,expected.baseline.score);
+  }
 });
 
 test('EX forecast includes its selected main berry and camp does not multiply an explicitly recorded carry twice',()=>{

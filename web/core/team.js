@@ -36,13 +36,10 @@ export function evaluateTeam(catalog,members,settings,type,targetId=null) {
   const planned=sustainableCooking(catalog,forecast.ingredients,settings,type,targetId);
   const cooking={energy:planned.energy,targetMeals:planned.targetMeals,meals:planned.meals,plan:planned};
   const ingredientEnergy=Object.entries(forecast.ingredients).reduce((sum,[id,n])=>sum+n*catalog.ingredients.get(id).energy,0);
-  const cookingEnergy=cooking.energy,totalEnergy=forecast.berryEnergy+forecast.skillEnergy+cookingEnergy,mode=settings.teamMode||'balanced';
-  return {...forecast,cooking,capacity:planned.capacity,ingredientEnergy,cookingEnergy,totalEnergy,mode,periodHours:24,score:mode==='berries'?forecast.berryEnergy:mode==='ingredients'?ingredientEnergy:totalEnergy};
+  const cookingEnergy=cooking.energy,totalEnergy=forecast.berryEnergy+forecast.skillEnergy+cookingEnergy;
+  return {...forecast,cooking,capacity:planned.capacity,ingredientEnergy,cookingEnergy,totalEnergy,mode:'balanced',periodHours:24,score:totalEnergy};
 }
 export function recommendTeams(catalog,{profiles,currentTeam=[],locked=[],excluded=[],settings={},type='curry',targetId=null}) {
-  const mode=settings.teamMode||'balanced';
-  if(!['balanced','berries','ingredients'].includes(mode))throw new Error('推荐方向无效');
-  if(mode==='berries')targetId=null;
   if(targetId&&(!catalog.recipes.has(targetId)||(type!=='all'&&catalog.recipes.get(targetId).type!==type)))throw new Error('目标料理不属于本周料理类型');
   const capacity=ordinaryCookingCapacity(settings),target=catalog.recipes.get(targetId);
   let blockedTarget=null;
@@ -72,7 +69,7 @@ export function recommendTeams(catalog,{profiles,currentTeam=[],locked=[],exclud
   if(exact){
     const visit=(index,members)=>{if(members.length===size){keep(members);return;}for(let i=index;i<=unlocked.length-(size-members.length);i++)visit(i+1,[...members,unlocked[i].profile]);};visit(0,fixed);
   }else{
-    const rawValue=x=>mode==='berries'?x.report.berryEnergy:mode==='ingredients'?Object.entries(x.report.ingredients).reduce((s,[id,n])=>s+n*catalog.ingredients.get(id).energy,0):x.report.berryEnergy+x.report.directSkillEnergy+Object.entries(x.report.ingredients).reduce((s,[id,n])=>s+n*catalog.ingredients.get(id).energy,0);
+    const rawValue=x=>x.report.berryEnergy+x.report.directSkillEnergy+Object.entries(x.report.ingredients).reduce((s,[id,n])=>s+n*catalog.ingredients.get(id).energy,0);
     const selected=new Map();const add=item=>{if(item)selected.set(item.profile.id,item.profile);};
     [...pool].sort((a,b)=>rawValue(b)-rawValue(a)).slice(0,24).forEach(add);
     for(const id of catalog.ingredients.keys())[...pool].filter(x=>x.report.ingredients[id]>0).sort((a,b)=>b.report.ingredients[id]-a.report.ingredients[id]).slice(0,2).forEach(add);
@@ -83,11 +80,11 @@ export function recommendTeams(catalog,{profiles,currentTeam=[],locked=[],exclud
       (type==='all'||r.type===type)&&r.quantity<=capacity&&(!targetId||r.id===targetId)&&!higherStrengthRecipe(catalog,r,settings.recipeLevels));
     function value(members){
       const id=key(members);if(cache.has(id))return cache.get(id);
-      const report=forecastTeam(catalog,members,settings),ingredient=Object.entries(report.ingredients).reduce((s,[id,n])=>s+n*catalog.ingredients.get(id).energy,0);
+      const report=forecastTeam(catalog,members,settings);
       let potential=0;
       for(const recipe of recipes){const fit=Math.min(1,...recipe.ingredients.map(x=>(report.ingredients[x.id]||0)/(x.quantity*3)));potential=Math.max(potential,fit*teamRecipeEnergy(catalog,recipe,settings)*3);}
       potential*=settings.teamEventEffects?.field?.cookingMultiplier||1;
-      const score=mode==='berries'?report.berryEnergy:mode==='ingredients'?ingredient+(targetId?potential:0):report.berryEnergy+report.skillEnergy+potential;
+      const score=report.berryEnergy+report.skillEnergy+potential;
       cache.set(id,score);return score;
     }
     let beam=[fixed];

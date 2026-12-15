@@ -131,14 +131,15 @@ export function validateState(catalog,input) {
     skillBonus:integer(s.skillBonus??0,0,200,'技能扩容'),eventPotBonus:integer(s.eventPotBonus??0,0,1000,'活动扩容'),
     sunday:Boolean(s.sunday),goodCamp:Boolean(s.goodCamp),areaBonus:integer(s.areaBonus??0,0,200,'营地加成'),
     energyMultiplier:Number(s.energyMultiplier??1.8),collectionHours:Number(s.collectionHours??3),
-    threshold:integer(s.threshold??80,0,100,'留用线'),recipeLevels:{},teamMode:s.teamMode||'balanced'};
+    threshold:integer(s.threshold??80,0,100,'留用线'),recipeLevels:{},teamMode:'balanced'};
   if(Object.hasOwn(s,'goPlusEnabled')&&typeof s.goPlusEnabled!=='boolean')throw new Error('GO Plus+ 开关无效');
   if(Object.hasOwn(s,'goPlusLevel')&&typeof s.goPlusLevel!=='number')throw new Error('GO Plus+ 友好度无效');
   next.settings.goPlusEnabled=s.goPlusEnabled??false;next.settings.goPlusLevel=integer(s.goPlusLevel??1,1,20,'GO Plus+ 友好度');
   if(Object.hasOwn(s,'mealStrategy')&&(typeof s.mealStrategy!=='string'||!Object.hasOwn(MEAL_STRATEGIES,s.mealStrategy)))throw new Error('料理规划策略无效');
   if(s.mealTargetId!=null&&!catalog.recipes.has(s.mealTargetId))throw new Error('目标菜谱无效');
   next.settings.mealStrategy=s.mealStrategy??'balanced';next.settings.mealTargetId=s.mealTargetId??null;
-  if(!['balanced','berries','ingredients'].includes(next.settings.teamMode))throw new Error('推荐方向无效');
+  // Older account, guest and backup data may still contain a single-source preference.
+  if(s.teamMode&&!['balanced','berries','ingredients'].includes(s.teamMode))throw new Error('推荐方向无效');
   if(s.mealHours&&!Array.isArray(s.mealHours))throw new Error('用餐时间格式无效');
   next.settings.mealHours=(s.mealHours||[8,12,18]).map(n=>integer(n,0,23,'用餐时间'));
   if(next.settings.mealHours.length!==3||new Set(next.settings.mealHours).size!==3)throw new Error('请设置三个不同的用餐小时');

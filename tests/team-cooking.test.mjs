@@ -252,6 +252,9 @@ test('a target exceeding the ordinary pot does not skew the team shortlist',()=>
   const targetId='TEATIME_CORN_SCONES',recipe=catalog.recipes.get(targetId);
   const args={profiles,currentTeam:profiles.slice(0,5).map(p=>p.id),settings:{basePot:15,skillBonus:200,sunday:true},type:'dessert'};
   const normal=recommendTeams(catalog,args),requested=recommendTeams(catalog,{...args,targetId});
+  const legacy=recommendTeams(catalog,{...args,targetId,settings:{...args.settings,teamMode:'berries'}});
+  assert.deepEqual(legacy.blockedTarget,requested.blockedTarget);
+  assert.deepEqual(legacy.teams,requested.teams);
   assert.deepEqual(requested.blockedTarget,{name:recipe.name,required:recipe.quantity,capacity:15});
   assert.deepEqual(requested.teams,normal.teams);
 });

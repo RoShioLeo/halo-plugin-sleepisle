@@ -1,7 +1,7 @@
 import {INGREDIENT_UNLOCKS,UNLOCKS} from './core/catalog.js';
 import {normalizePokemon} from './core/recognition.js';
 
-export function renderPokemonBatch(target,{rows,catalog,photos,e,monImage,select,input,number,checkbox,notice,onSource,onApply,onRegroup,onDiscard,onError}) {
+export function renderPokemonBatch(target,{rows,catalog,photos,e,monImage,select,input,number,checkbox,notice,onSource,onView,onApply,onRegroup,onDiscard,onError}) {
   const empty={id:'',name:'未确认'},species=[...catalog.pokemon.values()];
   const byId=id=>document.getElementById(id);
   const nativeSelect=(id,label,options,value)=>'<label class="field">'+e(label)+'<select id="'+id+'">'+
@@ -11,7 +11,7 @@ export function renderPokemonBatch(target,{rows,catalog,photos,e,monImage,select
   function rowMarkup(row,i){
     const p=row.profile,s=p&&catalog.pokemon.get(p.speciesId),title=p?.nickname||s?.name||'待确认';
     const detail=p?[p.nickname&&s.name,p.level&&'Lv.'+p.level,catalog.natures.get(p.nature)?.name].filter(Boolean).join(' · '):row.error;
-    const sources=row.indices.map(index=>'<button type="button" data-view-capture="'+index+'" aria-pressed="false">图 '+(index+1)+'</button>').join('');
+    const sources=row.indices.map(index=>'<button type="button" data-view-capture="'+index+'" aria-haspopup="dialog" aria-pressed="false">图 '+(index+1)+'</button>').join('');
     return '<article class="batch-pokemon" data-pokemon-row="'+i+'"><div class="batch-pokemon-heading">'+
       '<input type="checkbox" aria-label="导入 '+e(title)+'，第 '+(i+1)+' 组" data-pokemon-include '+(row.include?'checked ':'')+(p?'':'disabled')+'>'+
       (p?monImage(p,'batch-pokemon-image'):'')+'<div class="batch-pokemon-name"><strong>'+e(title)+'</strong>'+
@@ -79,8 +79,7 @@ export function renderPokemonBatch(target,{rows,catalog,photos,e,monImage,select
     list.onclick=event=>{
       const source=event.target.closest('[data-view-capture]');
       if(source){
-        onSource(Number(source.dataset.viewCapture));
-        target.closest('dialog')?.querySelector('#captureOriginal')?.scrollIntoView({block:'nearest'});
+        onView(Number(source.dataset.viewCapture));
         return;
       }
       const button=event.target.closest('[data-pokemon-panel]');

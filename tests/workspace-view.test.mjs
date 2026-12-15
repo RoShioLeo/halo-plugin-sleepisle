@@ -237,6 +237,25 @@ test('team comparison keeps one detail view and rechecks current membership afte
   assert.match(applied,/class="team-breakdown" open/);
 });
 
+test('an empty roster retains five slots and a usable meal goal even with a legacy preference',()=>{
+  const state=initialState(),ctx=context(state);
+  state.settings.teamMode='berries';
+  const ui=createGameViews({...ctx,read:()=>({...ctx.read(),currentTeamReport:null,locked:new Set()}),
+    select:()=>'',recipeChoices:()=>[],checkbox:()=>''});
+  const empty=ui.team('');
+  assert.equal(empty.match(/class="member-empty"/g).length,5);
+  assert.doesNotMatch(empty,/current-team-caption|recommend-modes|team-mode/);
+  assert.match(empty,/data-dialog="teamGoals"><span>目标料理/);
+  state.profiles=[profile('9')];
+  assert.match(ui.team(''),/data-dialog="teamLocks"/);
+});
+
+test('the island graphic and weekly editor remain separate accessible controls',()=>{
+  const html=createWeekViews(context()).summary();
+  assert.match(html,/data-page="islands" aria-label="岛屿管理"/);
+  assert.match(html,/data-dialog="weekDialog" aria-label="编辑本周小岛"/);
+});
+
 test('bonus controls remain independent and the active island reflects the current settings',()=>{
   const state=initialState();state.settings.areaBonus=60;
   state.islands.cyan={areaBonus:25,currentTeam:[],favorites:[]};

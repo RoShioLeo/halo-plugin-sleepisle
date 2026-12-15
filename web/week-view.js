@@ -23,8 +23,8 @@ export function createWeekViews(ctx){
     const start=new Date(monday+'T12:00'),end=new Date(start);end.setDate(start.getDate()+6);
     const date=d=>d.getMonth()+1+'/'+d.getDate();
     const camp=state.settings.goodCamp?image('img/misc/camp.png','好露营券生效','week-camp-badge'):'';
-    return '<button type="button" class="week-management" data-page="islands">'+
-      '<span class="week-land-art">'+image(island.image,'','')+'</span><span>岛屿管理'+chevronRightIcon+'</span></button>'+
+    return '<button type="button" class="week-management" data-page="islands" aria-label="岛屿管理" title="岛屿管理">'+
+      '<span class="week-land-art">'+image(island.image,'','')+chevronRightIcon+'</span></button>'+
       '<button type="button" class="week-summary" data-dialog="weekDialog" aria-label="编辑本周小岛">'+
       '<span class="week-summary-copy"><span class="week-name"><strong>'+e(island.name)+'</strong><b title="岛屿加成">+'+state.settings.areaBonus+'%</b>'+camp+'</span>'+
       '<small>'+(review?'本周待更新':'')+'<span>'+date(start)+' – '+date(end)+'</span></small></span>'+
