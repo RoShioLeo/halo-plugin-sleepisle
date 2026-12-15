@@ -1238,7 +1238,7 @@ details[open]>summary::after{transform:rotate(90deg)}
 .team-dish{display:flex;gap:8px;align-items:center;padding-right:18px;white-space:nowrap}
 .team-dish img{width:48px;height:48px;object-fit:contain}
 .team-dish strong{font-size:16px;font-weight:600}
-.team-goal{display:grid;gap:2px;align-content:center;border-left:1px solid var(--line);padding-left:18px}
+.team-goal{display:grid;gap:2px;align-content:center;border-left:1px solid var(--line);padding-inline:18px 8px}
 .team-goal small{font-size:12px;color:var(--muted);line-height:18px}
 .team-goal-name{font-size:14px;line-height:20px;text-wrap:pretty;overflow-wrap:anywhere}
 #content .edit-goal{border:0;background:transparent;color:var(--isle-green);padding:0}
@@ -1262,7 +1262,7 @@ details[open]>summary::after{transform:rotate(90deg)}
   .team-dish{gap:6px;padding-right:12px}
   .team-dish img{width:40px;height:40px}
   .team-dish strong{font-size:14px}
-  .team-goal{padding-left:12px}
+  .team-goal{padding-inline-start:12px}
 }
 @media(max-width:420px){
   .team-title{column-gap:8px}
