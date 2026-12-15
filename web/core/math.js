@@ -163,5 +163,5 @@ export function production(catalog,p,settings={},otherHelpingBonus=0,extraEnergy
   return {available:true,rates:r,helpsPerDay,productiveFraction,ingredients,berries,triggers,effect,
     berryEnergy:berries*berryEnergy(catalog,s,p.level,settings.favorites||[],Number(settings.areaBonus)||0,expert?.bonus==='berry'?2.4:2),
     directSkillEnergy,carry,energyMultiplier,wakingEnergy:waking,sleepBonus,
-    warning:effect.kind==='special'?'此技能的特殊效果尚未折算；触发效率仍可比较':null};
+    warning:effect.kind==='special'?'特殊效果未计入，仍可比较触发率':null};
 }

@@ -135,10 +135,27 @@ test('the planning notice shows only the last units consumed as extras, includin
 function context(state=initialState()){
   const empty=()=>'';
   const ctx={read:()=>({catalog,state,draft:example,teamType:'curry',currentTeamReport:{available:true,score:100}}),
-    e:String,fmt:(n,d=0)=>n.toFixed(d),image:empty,monImage:empty,help:empty,number:empty,
+    e:String,fmt:(n,d=0)=>n.toFixed(d),image:empty,monImage:empty,help:empty,number:empty,input:empty,
     button:(action,label,cls,extra)=>'<button '+extra+'>'+label+'</button>'};
   return ctx;
 }
+test('partner skill cards use base values and show help only when there is a detail',()=>{
+  const state=initialState(),ctx=context(state);
+  const card=id=>{
+    const draft=profile(id,{skillLevel:3});
+    const view=createGameViews({...ctx,read:()=>({...ctx.read(),draft}),
+      checkbox:()=>'',select:()=>'',countInput:(id,label)=>label,help:text=>'('+text+')'});
+    return view.profile(true).split('class="main-skill-card"')[1].split('class="section-caption"')[0];
+  };
+  const base=card('54');
+  assert.match(base,/能量填充S.*393～1,570.*平均增加.*981\.5/);
+  assert.doesNotMatch(base,/营地加成|main-skill-label/);
+  assert.match(base,/主技能等级/);
+  state.settings.areaBonus=75;
+  assert.equal(card('54'),base);
+  assert.doesNotMatch(card('25'),/营地加成|详情|\(\)/);
+});
+
 test('the verdict uses the selected level, the actual threshold and no invented score',()=>{
   const state=initialState(),ui=createGameViews(context(state));
   const current=grade(catalog,example,example.level);
@@ -164,6 +181,39 @@ test('missing fields appear once across the training summary and advice, includi
   const preview=panel(60);
   assert.equal(preview.match(/缺少性格/g)?.length,1);
   assert.match(preview,/Lv\.50 副技能/);
+});
+
+test('box controls use the identity of the partner in their own card',()=>{
+  const state=initialState();
+  state.profiles=[profile('9'),profile('6')];
+  const ctx=context(state);
+  const view=createGameViews({...ctx,read:()=>({...ctx.read(),boxSearch:'',
+    boxFilters:{specialties:[],berries:[],ingredients:[],minScore:null}})});
+  const cards=[...view.box().matchAll(/<article class="partner-card".*?<\/article>/g)];
+  assert.equal(cards.length,2);
+  cards.forEach(([card],i)=>{
+    const {id}=state.profiles[i];
+    assert.equal(card.match(/data-action="edit-profile" data-id="([^"]+)"/)?.[1],id);
+    assert.equal(card.match(/data-eligible="([^"]+)"/)?.[1],id);
+    assert.ok(card.includes('data-id="'+id+'" aria-haspopup="dialog"'));
+    assert.match(card,/>管理<\/button>/);
+  });
+});
+
+test('training keeps the partner switch visible and labels the verdict and action separately',()=>{
+  const state=initialState(),partner=profile('157');
+  state.profiles=[partner];
+  const ui=createGameViews({...context(state),select:(id,label,choices,value,options)=>{
+    assert.equal(id,'trainingPartner');
+    assert.equal(value,partner.id);
+    assert.equal(options.inlineLabel,true);
+    return label;
+  }});
+  const page=ui.trainingPage(partner,trainingAdvice(catalog,partner));
+  assert.match(page,/切换伙伴/);
+  assert.doesNotMatch(page,/mini-route/);
+  assert.match(page,/<dt>培养建议<\/dt>.*<dt>下一步<\/dt>/);
+  assert.match(page,/技能强化.*training-preview/);
 });
 
 test('team comparison keeps one detail view and rechecks current membership after applying another plan',()=>{

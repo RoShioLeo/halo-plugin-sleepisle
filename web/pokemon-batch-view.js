@@ -77,6 +77,12 @@ export function renderPokemonBatch(target,{rows,catalog,photos,e,monImage,select
       '<button type="button" class="quiet" id="discardPokemonBatch">取消本次导入</button><button type="button" id="applyPokemonBatch" class="primary">导入所选</button></div>';
     const list=target.querySelector('.batch-pokemon-list');
     list.onclick=event=>{
+      const source=event.target.closest('[data-view-capture]');
+      if(source){
+        onSource(Number(source.dataset.viewCapture));
+        target.closest('dialog')?.querySelector('#captureOriginal')?.scrollIntoView({block:'nearest'});
+        return;
+      }
       const button=event.target.closest('[data-pokemon-panel]');
       if(event.target.closest('[data-close-pokemon-panel]')){const trigger=active.button;closePanel();trigger.focus();return;}
       if(!button)return;

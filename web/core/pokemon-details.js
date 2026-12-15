@@ -9,21 +9,21 @@ export function berryDetails(catalog,profile){
   const level=profile.level,skills=profile.subskills||[],hasBerrySkill=skills.includes('Berry Finding S');
   const known=level?hasBerrySkill||UNLOCKS.every((unlock,i)=>level<unlock||Boolean(skills[i])):!hasBerrySkill&&skills.length===5&&skills.every(Boolean);
   return {...berry,quantity:known?berriesPerHelp(catalog,profile,level||1):null,
-    note:known?'':level?'已解锁的副技能尚未补齐，数量待确认。':'填写宝可梦等级后确认数量。'};
+    note:known?'':level?'请补齐已解锁的副技能。':'请先填等级。'};
 }
 const amount=n=>Number(n).toLocaleString('zh-CN',{maximumFractionDigits:2});
 const singleEffect={
   'Ingredient Magnet S':n=>'随机获得 '+n+' 个食材。',
-  'Charge Energy S':n=>'让自己回复 '+n+' 点活力。',
+  'Charge Energy S':n=>'回复自身 '+n+' 点活力。',
   'Charge Strength S':n=>'卡比兽的能量增加 '+n+'。',
   'Charge Strength M':n=>'卡比兽的能量增加 '+n+'。',
   'Dream Shard Magnet S':n=>'获得 '+n+' 个梦之碎片。',
-  'Energizing Cheer S':n=>'随机让队伍的 1 只宝可梦回复 '+n+' 点活力。',
-  'Energy for Everyone S':n=>'让队伍全体各回复 '+n+' 点活力。',
-  'Extra Helpful S':n=>'让随机 1 只队员立刻完成 '+n+' 次帮忙。',
-  'Skillful Help S':n=>'让随机 1 只帮手立刻帮忙 '+n+' 次，并有机会使该帮手额外发动 1 次主技能。',
+  'Energizing Cheer S':n=>'随机为一名队员回复 '+n+' 点活力。',
+  'Energy for Everyone S':n=>'全队各回复 '+n+' 点活力。',
+  'Extra Helpful S':n=>'随机让一名队员立即帮忙 '+n+' 次。',
+  'Skillful Help S':n=>'随机让一名队员帮忙 '+n+' 次，有机会额外发动 1 次主技能。',
   'Cooking Power-Up S':n=>'下次料理的锅容量增加 '+n+' 个。',
-  'Tasty Chance S':n=>'料理漂亮成功的概率提高 '+n+' 个百分点。'
+  'Tasty Chance S':n=>'料理大成功概率提高 '+n+' 个百分点。'
 };
 export function mainSkillDetails(catalog,profile){
   const species=catalog.pokemon.get(profile.speciesId),id=species?.mainSkill,skill=catalog.data.mainSkills[id],meta=MAIN_SKILL_DETAILS[id];
@@ -33,8 +33,8 @@ export function mainSkillDetails(catalog,profile){
   if(Number.isFinite(value)){
     const n=amount(value);
     if(singleEffect[id])description=singleEffect[id](n);
-    else if(id==='Charge Strength S (Random)')description='随机增加卡比兽能量，平均为 '+n+'。';
-    else if(id==='Dream Shard Magnet S (Random)')description='随机获得梦之碎片，平均为 '+n+' 个。';
+    else if(id==='Charge Strength S (Random)')description='平均增加 '+n+' 点能量。';
+    else if(id==='Dream Shard Magnet S (Random)')description='平均获得 '+n+' 个梦之碎片。';
     else if(id.startsWith('Ingredient Magnet')||id==='Cooking Assist S (Bulk Up)')valueText='基础食材 +'+n+' 个';
     else if(id.startsWith('Charge Energy'))valueText='自身活力 +'+n;
     else if(id.startsWith('Energy for Everyone'))valueText='全队基础活力 +'+n;
@@ -44,6 +44,12 @@ export function mainSkillDetails(catalog,profile){
     else if(id==='Berry Burst'||id==='Berry Burst (Disguise)')valueText='自身树果 +'+n;
     else if(id==='Charge Strength M (Bad Dreams)'||id==='Berry Zone (Psystrike)')valueText='基础能量 +'+n;
   }
-  return {name:skill?.name||id||'未确认',icon:meta?.icon||null,description,valueText,detail:meta?.detail||'',level,
+  const range=valid&&meta?.ranges?.[level-1];
+  let detail=meta?.detail||'';
+  if(range){
+    const span=range.map(amount).join('～');
+    detail=id==='Charge Strength S (Random)'?'每次增加 '+span+' 点能量。':'每次获得 '+span+' 个梦之碎片。';
+  }
+  return {name:skill?.name||id||'未确认',icon:meta?.icon||null,description,valueText,detail,level,
     levelNote:level&&!valid?'该技能最高 Lv.'+(meta?.maxLevel||8):''};
 }

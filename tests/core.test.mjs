@@ -58,11 +58,17 @@ test('displayed main skill amounts follow the entered level and preserve missing
 
 test('random and conditional skill descriptions do not present expected values as fixed rewards',()=>{
   const skill=id=>{const species=[...catalog.pokemon.values()].find(s=>s.mainSkill===id);assert.ok(species,id);return mainSkillDetails(catalog,{speciesId:species.id,skillLevel:1});};
-  assert.match(skill('Charge Strength S (Random)').description,/平均.*500/);
+  const random=skill('Charge Strength S (Random)');
+  assert.match(random.description,/平均.*500/);
+  assert.equal(random.detail,'每次增加 200～800 点能量。');
+  assert.equal(skill('Dream Shard Magnet S (Random)').detail,'每次获得 120～480 个梦之碎片。');
+  assert.doesNotMatch(random.detail,/营地加成/);
+  assert.equal(skill('Charge Strength S').detail,'');
+  assert.equal(skill('Charge Strength M').detail,'');
   const stockpile=skill('Charge Strength S (Stockpile)');assert.match(stockpile.description,/蓄积/);assert.equal(stockpile.valueText,'');assert.doesNotMatch(stockpile.description,/644/);
   const draw=skill('Ingredient Draw S');assert.match(draw.description,/特定食材/);assert.equal(draw.valueText,'');assert.doesNotMatch(draw.description,/\$t\(|<ingredients/);
   const copy=skill('Skill Copy (Transform)');assert.match(copy.description,/复制/);assert.equal(copy.icon,'img/mainskill/copy.png');
-  assert.match(skill('Cooking Power-Up S').detail,/最多可增加\+200/);
+  assert.match(skill('Cooking Power-Up S').detail,/最多增加 200 个锅位/);
 });
 
 test('visible berry quantities share the production formula and respect locked or unknown subskills',()=>{

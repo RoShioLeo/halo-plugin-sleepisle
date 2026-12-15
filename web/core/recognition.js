@@ -12,25 +12,25 @@ export function normalizeBag(catalog,raw) {
     let quantity=null;try{quantity=number(input.quantity,'识别数量');}catch{warnings.push(name+'的数量无法确定');}
     const found=ingredient?items.find(x=>x.id===ingredient.id):null;
     if(found&&found.quantity===quantity)continue;
-    if(found){found.conflict=true;warnings.push(name+'在多张截图中的数量冲突，请选择实际数量');}
+    if(found){found.conflict=true;warnings.push(name+'数量不一致，请核对');}
     items.push({id:ingredient?.id||null,rawName:name,quantity,conflict:Boolean(found)});
     if(!ingredient)warnings.push('无法匹配食材：'+name);
   }
   let reportedUsed=null,capacity=null;
   try{reportedUsed=number(raw.reportedUsed,'背包已持有数量',20000);capacity=number(raw.capacity,'背包容量',20000);}catch{warnings.push('背包总数或容量需要核对');}
   const sum=items.reduce((a,x)=>a+(x.quantity||0),0);
-  if(reportedUsed!==null&&sum!==reportedUsed)warnings.push('可见食材合计 '+sum+'，背包显示 '+reportedUsed+'；可能是局部截图或识别遗漏');
+  if(reportedUsed!==null&&sum!==reportedUsed)warnings.push('可见食材合计 '+sum+'，背包显示 '+reportedUsed+'。请检查有无遗漏');
   return {kind:'inventory',items,reportedUsed,capacity,sum,warnings};
 }
 export function confirmedBagItems(catalog,rows) {
   const selected=rows.filter(x=>x.include!==false);
-  if(!selected.length)throw new Error('请至少选择一条确认的食材记录');
+  if(!selected.length)throw new Error('请至少勾选一种食材');
   const seen=new Set();
   return selected.map(item=>{
     if(!catalog.ingredients.has(item.id))throw new Error('请先确认所有食材名称');
-    if(seen.has(item.id))throw new Error('同一种食材只保留一条记录；请取消勾选冲突记录');
+    if(seen.has(item.id))throw new Error('同一种食材只保留一条');
     seen.add(item.id);
-    if(item.quantity==null||item.quantity==='')throw new Error('识别不清的数量需先确认，不能按 0 导入');
+    if(item.quantity==null||item.quantity==='')throw new Error('数量识别不清，请手动填写');
     return {id:item.id,quantity:integer(item.quantity,0,9999,'食材数量')};
   });
 }
@@ -54,11 +54,11 @@ export function normalizeRecipeLevels(catalog,raw) {
     if(level==null)warnings.push(name+'的等级需核对');
     const existing=recipe?items.filter(x=>x.id===recipe.id):[];
     if(existing.some(x=>x.level===level))continue;
-    if(existing.length){existing.forEach(x=>x.conflict=true);warnings.push(name+'在多张截图中的等级冲突，请保留实际等级');}
+    if(existing.length){existing.forEach(x=>x.conflict=true);warnings.push(name+'等级不一致，请核对');}
     items.push({id:recipe?.id||null,rawName:name,level,conflict:Boolean(existing.length)});
     if(!recipe)warnings.push('无法匹配菜谱：'+name);
   }
-  if(!items.length)throw new Error('未识别到名称可见的菜谱');
+  if(!items.length)throw new Error('请上传菜谱名称可见的截图');
   return {kind:'recipes',items,warnings};
 }
 export function confirmedRecipeLevels(catalog,rows) {
@@ -66,9 +66,9 @@ export function confirmedRecipeLevels(catalog,rows) {
   if(!selected.length)throw new Error('请至少选中一道菜谱');
   return selected.map(item=>{
     if(!catalog.recipes.has(item.id))throw new Error('请先确认所有菜谱名称');
-    if(seen.has(item.id))throw new Error('同一道菜谱只保留一条记录，请取消勾选冲突项');
+    if(seen.has(item.id))throw new Error('同一道菜谱只保留一条');
     seen.add(item.id);
-    if(item.level==null||item.level==='')throw new Error('识别不清的等级需先填写');
+    if(item.level==null||item.level==='')throw new Error('等级识别不清，请手动填写');
     return {id:item.id,level:integer(item.level,1,70,'菜谱等级')};
   });
 }
@@ -104,7 +104,7 @@ export function normalizePokemon(catalog,input) {
   }
   for(const id of new Set(subskills.filter(Boolean))) {
     const positions=subskills.flatMap((x,i)=>x===id?[i]:[]);
-    if(positions.length>1){positions.forEach(i=>subskills[i]=null);warnings.push('同一副技能出现在多个位置，请手动确认槽位');}
+    if(positions.length>1){positions.forEach(i=>subskills[i]=null);warnings.push('副技能重复，请核对槽位');}
   }
   const safeNum=(value,min,max,label)=>{
     if(value==null||value==='')return null;
@@ -114,6 +114,6 @@ export function normalizePokemon(catalog,input) {
     level:safeNum(raw.level,1,100,'实际等级'),skillLevel:safeNum(raw.mainSkillLevel,1,8,'主技能等级'),
     carry:safeNum(raw.carryLimit,1,200,'携带量'),observedFrequency:safeNum(raw.frequencySeconds,1,30000,'帮忙间隔'),
     ribbon:safeNum(raw.ribbon,0,4,'缎带')||0,shiny:raw.shiny===true});
-  if(!ingredients.some(Boolean)&&profile.ingredients.some(x=>!x))warnings.push('食材槽未识别完整，唯一候选已自动填入，其余请核对');
+  if(!ingredients.some(Boolean)&&profile.ingredients.some(x=>!x))warnings.push('食材未识别完整，请补齐空缺的食材槽');
   return {kind:'pokemon',profile,warnings};
 }

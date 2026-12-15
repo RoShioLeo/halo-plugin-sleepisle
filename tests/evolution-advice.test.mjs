@@ -69,7 +69,7 @@ test('materials and a recorded ingredient unlock use the same counted tile',()=>
     subskills:['Ingredient Finder M','Helping Speed S','Dream Shard Bonus','Inventory Up M','Skill Trigger M']});
   const advice=training(p),slot=catalog.ingredientSlots(p)[2],ingredient=catalog.ingredients.get(slot.id);
   assert.deepEqual(advice.later.slot,catalog.ingredientSlots(p,60)[2]);
-  const views=createGameViews({read:()=>({catalog,draft:p}),e:String,image:()=>'',help:(_text,_label,graphic)=>graphic});
+  const views=createGameViews({read:()=>({catalog,draft:p}),e:String,image:()=>'',monImage:()=>'',help:(_text,_label,graphic)=>graphic});
   const card=views.trainingAdvice(advice);
   assert.equal(card.match(/class="ingredient-count"/g)?.length,3);
   assert.ok(card.includes('alt="'+ingredient.name+'"'));

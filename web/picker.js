@@ -51,7 +51,8 @@ export class PicturePicker {
     if(options.hidden)return '<input type="hidden" data-choice-field="'+id+'" id="'+id+'" value="'+escape(value??'')+'">';
     const item=selected||{name:options.empty||'点这里选择',symbol:'+'};
     const badge=id==='species'&&item.specialty?specialtyBadge(item.specialty):'';
-    return '<div class="field choice-field" data-choice-field="'+id+'"><span class="field-label">'+escape(label)+(options.locked?lockIcon:'')+'</span><input type="hidden" id="'+id+'" value="'+escape(value??'')+'"><button type="button" class="picture-choice" data-picker="'+id+'" aria-haspopup="dialog" aria-label="'+escape(label+(options.locked?'（未解锁）':'')+'：'+item.name)+'">'+art(item)+'<span class="choice-copy"><strong>'+escape(item.name)+recommended(item)+'</strong>'+metadata(item)+'</span>'+badge+chevron+'</button></div>';
+    const action=options.inlineLabel?'<span class="choice-action">'+escape(label)+'</span>':'';
+    return '<div class="field choice-field" data-choice-field="'+id+'"><span class="field-label">'+escape(label)+(options.locked?lockIcon:'')+'</span><input type="hidden" id="'+id+'" value="'+escape(value??'')+'"><button type="button" class="picture-choice" data-picker="'+id+'" aria-haspopup="dialog" aria-label="'+escape(label+(options.locked?'（未解锁）':'')+'：'+item.name)+'">'+art(item)+'<span class="choice-copy"><strong>'+escape(item.name)+recommended(item)+'</strong>'+metadata(item)+'</span>'+badge+action+chevron+'</button></div>';
   }
   replace(id,items,value) {
     const old=this.fields.get(id),node=document.querySelector('[data-choice-field="'+id+'"]');

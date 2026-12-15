@@ -2,199 +2,263 @@
 export const MAIN_SKILL_DETAILS={
   "Ingredient Magnet S": {
     "description": "随机获得食材。",
-    "detail": "从曾经获得过的食材中均等获取3种。",
+    "detail": "从已获得的食材中等概率抽取3种。",
     "maxLevel": 7,
     "icon": "img/mainskill/ingredients.png"
   },
   "Ingredient Magnet S (Plus)": {
-    "description": "随机获得食材。满足特定条件时，会额外获得食材。",
-    "detail": "随机获取的食材为：从曾经获得过的食材中均等获取3种。",
+    "description": "随机获得食材，满足条件时额外获得食材。",
+    "detail": "从已获得的食材中等概率抽取3种。",
     "maxLevel": 7,
     "icon": "img/mainskill/ingredients.png"
   },
   "Ingredient Magnet S (Present)": {
-    "description": "随机获得食材。有时候会额外获得队伍中1只宝可梦的糖果。",
-    "detail": "从曾经获得过的食材中均等获取3种。",
+    "description": "随机获得食材，有机会额外获得一名队员的糖果。",
+    "detail": "从已获得的食材中等概率抽取3种。",
     "maxLevel": 7,
     "icon": "img/mainskill/ingredients.png"
   },
   "Charge Energy S": {
-    "description": "让自己回复活力。",
-    "detail": "精力恢复量受发动者性格的影响。",
+    "description": "回复自身活力。",
+    "detail": "回复量受自身性格影响。",
     "maxLevel": 6,
     "icon": "img/mainskill/energy.png"
   },
   "Charge Energy S (Moonlight)": {
-    "description": "让自己回复活力。有时候还会让队伍的1只宝可梦回复活力。",
-    "detail": "精力恢复量受发动者性格的影响。 大成功时也有可能选中自己作为恢复对象。",
+    "description": "回复自身活力，有机会额外回复一名队员的活力。",
+    "detail": "回复量受自身性格影响。大成功时也可能选中自己。",
     "maxLevel": 6,
     "icon": "img/mainskill/energy.png"
   },
   "Charge Strength S": {
     "description": "卡比兽的能量增加。",
-    "detail": "能量中会加入营地加成。",
+    "detail": "",
     "maxLevel": 7,
     "icon": "img/mainskill/strength.png"
   },
   "Charge Strength S (Random)": {
-    "description": "卡比兽的能量增加。",
-    "detail": "能量中会加入营地加成。 最小值和最大值之间分为151个等级。每个等级的选择概率相同。",
+    "description": "随机增加卡比兽能量。",
+    "detail": "",
     "maxLevel": 7,
-    "icon": "img/mainskill/strength.png"
+    "icon": "img/mainskill/strength.png",
+    "ranges": [
+      [
+        200,
+        800
+      ],
+      [
+        285,
+        1138
+      ],
+      [
+        393,
+        1570
+      ],
+      [
+        542,
+        2166
+      ],
+      [
+        748,
+        2992
+      ],
+      [
+        1033,
+        4132
+      ],
+      [
+        1606,
+        6424
+      ]
+    ]
   },
   "Charge Strength S (Stockpile)": {
-    "description": "发动时会蓄积或喷放能量。在喷放能量时，会根据蓄积的次数增加卡比兽的能量。",
+    "description": "蓄积或喷放能量。蓄积次数越多，喷放时增加的能量越多。",
     "detail": "",
     "maxLevel": 7,
     "icon": "img/mainskill/stockpile_strength.png"
   },
   "Charge Strength M": {
     "description": "卡比兽的能量增加。",
-    "detail": "能量中会加入营地加成。",
+    "detail": "",
     "maxLevel": 7,
     "icon": "img/mainskill/strength.png"
   },
   "Charge Strength M (Bad Dreams)": {
-    "description": "卡比兽的能量增加，且让帮手队伍中恶属性以外的宝可梦活力下降。",
-    "detail": "能量中会加入营地加成。",
+    "description": "增加卡比兽能量，降低非恶属性队员的活力。",
+    "detail": "",
     "maxLevel": 7,
     "icon": "img/mainskill/strength.png"
   },
   "Dream Shard Magnet S": {
     "description": "获得梦之碎片。",
-    "detail": "在技能等级7以下，随机版本的期望值高1.25倍。在技能等级8时，差距缩小为1.15倍。",
+    "detail": "同等级下，随机版平均收益为普通版的 1.25 倍，Lv.8 为 1.15 倍。",
     "maxLevel": 8,
     "icon": "img/mainskill/shards.png"
   },
   "Dream Shard Magnet S (Random)": {
-    "description": "获得梦之碎片。",
-    "detail": "最小值和最大值之间分为151个等级。每个等级的选择概率相同。",
+    "description": "随机获得梦之碎片。",
+    "detail": "",
     "maxLevel": 8,
-    "icon": "img/mainskill/shards.png"
+    "icon": "img/mainskill/shards.png",
+    "ranges": [
+      [
+        120,
+        480
+      ],
+      [
+        170,
+        680
+      ],
+      [
+        240,
+        960
+      ],
+      [
+        335,
+        1340
+      ],
+      [
+        460,
+        1840
+      ],
+      [
+        630,
+        2520
+      ],
+      [
+        900,
+        3600
+      ],
+      [
+        1150,
+        4600
+      ]
+    ]
   },
   "Dream Shard Magnet S (Aura Sphere)": {
-    "description": "获得梦之碎片，且增加卡比兽的能量。",
-    "detail": "在技能等级7以下，随机版本的期望值高1.25倍。在技能等级8时，差距缩小为1.15倍。",
+    "description": "获得梦之碎片并增加卡比兽能量。",
+    "detail": "同等级下，随机版平均收益为普通版的 1.25 倍，Lv.8 为 1.15 倍。",
     "maxLevel": 8,
     "icon": "img/mainskill/shards.png"
   },
   "Energizing Cheer S": {
-    "description": "随机让队伍的1只宝可梦回复活力。",
-    "detail": "精力恢复量受恢复对象性格的影响。 队伍中精力最少的宝可梦更容易被选中。",
+    "description": "随机为一名队员回复活力。",
+    "detail": "回复量受目标性格影响。活力最低的伙伴更容易被选中。",
     "maxLevel": 6,
     "icon": "img/mainskill/energy.png"
   },
   "Energizing Cheer S (Nuzzle)": {
-    "description": "随机让队伍的1只宝可梦回复活力。幸运的话，该宝可梦将会获得主技能发动奖励。",
-    "detail": "精力恢复量受恢复对象性格的影响。 队伍中精力最少的宝可梦更容易被选中。\n获得主技能可发动加成的概率，是目标宝可梦在\"主技能等级 + 1\"次帮忙内发动技能的概率。",
+    "description": "随机为一名队员回复活力，有机会触发其主技能。",
+    "detail": "回复量受目标性格影响。活力最低的伙伴更容易被选中。触发概率按目标在「技能等级 + 1」次帮忙内发动技能的概率计算。",
     "maxLevel": 6,
     "icon": "img/mainskill/energy.png"
   },
   "Energizing Cheer S (Heal Pulse)": {
-    "description": "随机让队伍的2只宝可梦回复活力，并让它们立刻完成帮忙。满足特定条件时，效果会进一步提升。",
-    "detail": "精力恢复量受恢复对象性格的影响。 队伍中精力最少的宝可梦更容易被选中。",
+    "description": "随机为两名队员回复活力并让其立即帮忙，满足条件时效果增强。",
+    "detail": "回复量受目标性格影响。活力最低的伙伴更容易被选中。",
     "maxLevel": 6,
     "icon": "img/mainskill/energy.png"
   },
   "Metronome": {
-    "description": "从多种主技能中随机发动1种。",
-    "detail": "复制的技能以当前技能等级发动。",
+    "description": "随机发动一种主技能。",
+    "detail": "按自身技能等级发动。",
     "maxLevel": 7,
     "icon": "img/mainskill/metronome.png"
   },
   "Energy for Everyone S": {
-    "description": "让帮手队伍的宝可梦回复活力。",
-    "detail": "精力恢复量受恢复对象性格的影响。",
+    "description": "回复全队活力。",
+    "detail": "回复量受目标性格影响。",
     "maxLevel": 6,
     "icon": "img/mainskill/energy.png"
   },
   "Energy for Everyone S (Lunar Blessing)": {
-    "description": "让帮手队伍的宝可梦回复活力。还会获得自己以及队伍中的宝可梦会捡来的树果。",
-    "detail": "精力恢复量受恢复对象性格的影响。 队伍中不同种类的超能力属性宝可梦越多，获取的树果数量越多。",
+    "description": "回复全队活力并获得全队树果。",
+    "detail": "回复量受目标性格影响。超能力属性队员的种类越多，树果越多。",
     "maxLevel": 6,
     "icon": "img/mainskill/energy.png"
   },
   "Energy for Everyone S (Berry Juice)": {
-    "description": "让帮手队伍的宝可梦回复活力。有时候还会额外获得树果汁。",
-    "detail": "精力恢复量受恢复对象性格的影响。 树果汁最多可持有5个。",
+    "description": "回复全队活力，有机会获得树果汁。",
+    "detail": "回复量受目标性格影响。最多持有 5 个树果汁。",
     "maxLevel": 6,
     "icon": "img/mainskill/energy.png"
   },
   "Extra Helpful S": {
-    "description": "帮手宝可梦中的某1只会立刻完成帮忙。",
-    "detail": "包括自己在内随机选择目标。不会触发主技能抽签。不受EX 模式和活动加成引起的树果·食材数量变化的影响。",
+    "description": "随机让一名队员立即帮忙。",
+    "detail": "可能选中自己。树果和食材数量不受 EX 或活动加成影响。这次帮忙不会触发主技能。",
     "maxLevel": 7,
     "icon": "img/mainskill/helps.png"
   },
   "Cooking Power-Up S": {
-    "description": "增加下一次料理时的锅子容量，让锅子能多放食材。",
-    "detail": "增加的锅容量在更换调查地点或进入下一周后仍会保留。最多可增加+200。",
+    "description": "增加下次料理的锅容量。",
+    "detail": "换岛或跨周保留扩锅效果，最多增加 200 个锅位。",
     "maxLevel": 7,
     "icon": "img/mainskill/pot.png"
   },
   "Cooking Power-Up S (Minus)": {
-    "description": "增加下一次料理时的锅子容量。满足特定条件时，还会随机让队伍的1只宝可梦回复活力。",
-    "detail": "增加的锅容量在更换调查地点或进入下一周后仍会保留。最多可增加+200。\n追加效果：精力恢复量受恢复对象性格的影响。 队伍中精力最少的宝可梦更容易被选中。",
+    "description": "增加下次料理的锅容量，满足条件时随机为一名队员回复活力。",
+    "detail": "换岛或跨周保留扩锅效果，最多增加 200 个锅位。回复量受目标性格影响。活力最低的伙伴更容易被选中。",
     "maxLevel": 7,
     "icon": "img/mainskill/pot.png"
   },
   "Tasty Chance S": {
-    "description": "料理漂亮成功的概率会提升。效果会持续到料理漂亮成功或移动营地为止。",
-    "detail": "大成功概率效果最多可叠加至+70%。料理时，以主技能效果加上基础大成功概率（周一至周六10%，周日30%）的概率决定是否大成功。",
+    "description": "提高料理大成功概率，持续至大成功或换岛。",
+    "detail": "基础概率为周一至周六 10%、周日 30%，最多额外增加 70 个百分点。",
     "maxLevel": 6,
     "icon": "img/mainskill/chance.png"
   },
   "Helper Boost": {
-    "description": "队伍中的所有宝可梦会立刻完成帮忙。满足特定条件时，效果会进一步提升。",
-    "detail": "帮忙宝可梦可超过携带上限，最多持有999个树果·食材。",
+    "description": "全队立即帮忙，满足条件时效果增强。",
+    "detail": "可超出携带上限，树果和食材合计最多 999 个。",
     "maxLevel": 6,
     "icon": "img/mainskill/helps.png"
   },
   "Berry Burst": {
-    "description": "获得树果，另外还会获得队伍中的宝可梦会捡来的树果。",
-    "detail": "无论普通帮忙获得的树果数量，按技能等级固定获取一定数量的树果。",
+    "description": "获得全队树果。",
+    "detail": "树果数量取决于技能等级，与普通帮忙无关。",
     "maxLevel": 6,
     "icon": "img/mainskill/berries.png"
   },
   "Berry Burst (Disguise)": {
-    "description": "获得树果，另外还会获得队伍中的宝可梦会捡来的树果。大成功时，效果增为3倍。",
-    "detail": "无论普通帮忙获得的树果数量，按技能等级固定获取一定数量的树果。 大成功后，到下次调查前无法再次大成功。",
+    "description": "获得全队树果，大成功时数量变为 3 倍。",
+    "detail": "树果数量取决于技能等级，与普通帮忙无关。下次调查前最多大成功一次。",
     "maxLevel": 6,
     "icon": "img/mainskill/berries.png"
   },
   "Skill Copy": {
-    "description": "会随机复制队伍中1只宝可梦的主技能来发动。",
-    "detail": "复制的技能以当前技能等级发动。\n不可复制：梦魇 (能量填充M)、治愈波动 (活力疗愈S)",
+    "description": "随机复制一名队员的主技能。",
+    "detail": "按自身技能等级发动，无法复制梦魇和治愈波动。",
     "maxLevel": 6,
     "icon": "img/mainskill/copy.png"
   },
   "Skill Copy (Transform)": {
-    "description": "会随机复制队伍中1只宝可梦的主技能来发动。",
-    "detail": "复制的技能以当前技能等级发动。\n不可复制：梦魇 (能量填充M)、治愈波动 (活力疗愈S)",
+    "description": "随机复制一名队员的主技能。",
+    "detail": "按自身技能等级发动，无法复制梦魇和治愈波动。",
     "maxLevel": 7,
     "icon": "img/mainskill/copy.png"
   },
   "Skill Copy (Mimic)": {
-    "description": "会随机复制队伍中1只宝可梦的主技能来发动。",
-    "detail": "复制的技能以当前技能等级发动。\n不可复制：梦魇 (能量填充M)、治愈波动 (活力疗愈S)",
+    "description": "随机复制一名队员的主技能。",
+    "detail": "按自身技能等级发动，无法复制梦魇和治愈波动。",
     "maxLevel": 7,
     "icon": "img/mainskill/copy.png"
   },
   "Ingredient Draw S": {
-    "description": "从特定食材中选取1种，依技能等级获得对应数量的食材。",
-    "detail": "尚未发现的食材也会参与抽签。",
+    "description": "从特定食材中抽取一种，数量随技能等级变化。",
+    "detail": "也能抽到未发现的食材。",
     "maxLevel": 7,
     "icon": "img/mainskill/ingredient_draw.png"
   },
   "Ingredient Draw S (Super Luck)": {
-    "description": "从特定食材中选取1种，依技能等级获得对应数量的食材。少数情况下会获得大量的梦之碎片而不是食材。",
-    "detail": "尚未发现的食材也会参与抽签。",
+    "description": "从特定食材中抽取一种，数量随技能等级变化。偶尔改为获得大量梦之碎片。",
+    "detail": "也能抽到未发现的食材。",
     "maxLevel": 7,
     "icon": "img/mainskill/ingredient_draw.png"
   },
   "Ingredient Draw S (Hyper Cutter)": {
-    "description": "从特定食材中选取1种，依技能等级获得对应数量的食材。有时候会额外获得食材。",
-    "detail": "尚未发现的食材也会参与抽签。",
+    "description": "从特定食材中抽取一种，数量随技能等级变化。有机会额外获得食材。",
+    "detail": "也能抽到未发现的食材。",
     "maxLevel": 7,
     "icon": "img/mainskill/ingredient_draw.png"
   },
@@ -205,20 +269,20 @@ export const MAIN_SKILL_DETAILS={
     "icon": "img/mainskill/pot.png"
   },
   "Cooking Assist S (Bulk Up)": {
-    "description": "随机获得食材。不仅如此，料理漂亮成功的概率还会提升。效果会持续到料理漂亮成功或移动营地为止。",
-    "detail": "从曾经获得过的食材中均等获取3种。 大成功概率效果最多可叠加至+70%。料理时，以主技能效果加上基础大成功概率（周一至周六10%，周日30%）的概率决定是否大成功。",
+    "description": "随机获得食材并提高料理大成功概率，持续至大成功或换岛。",
+    "detail": "从已获得的食材中等概率抽取3种。基础概率为周一至周六 10%、周日 30%，最多额外增加 70 个百分点。",
     "maxLevel": 7,
     "icon": "img/mainskill/pot.png"
   },
   "Versatile": {
-    "description": "额外获得队伍中1只宝可梦的糖果。技能等级6以上时，如果运气好，可能会增加糖果数量。",
+    "description": "获得一名队员的糖果，Lv.6 起有机会获得更多。",
     "detail": "",
     "maxLevel": 8,
     "icon": "img/mainskill/versatile.png"
   },
   "Berry Burst (Draco Meteor)": {
-    "description": "获得自己以及队伍中的宝可梦会捡来的树果。队伍中有越多不同种类的龙属性帮手宝可梦，树果数量就会增加得越多。队伍中有拉帝亚斯时，自己获得的树果数量会增加得更多。",
-    "detail": "",
+    "description": "获得全队树果。龙属性队员种类越多，树果越多。",
+    "detail": "拉帝亚斯在队时，自身获得更多树果。",
     "maxLevel": 6,
     "icon": "img/mainskill/berries.png"
   },
@@ -229,8 +293,8 @@ export const MAIN_SKILL_DETAILS={
     "icon": "img/mainskill/berryzone.png"
   },
   "Berry Zone (Psystrike)": {
-    "description": "增加卡比兽能量的同时，还会在营地展开“树果领域”。",
-    "detail": "通过精神冲击 (树果领域) 展开“树果领域”期间，通过芒芒果 (超能力属性) 获得的能量会提升。",
+    "description": "增加卡比兽能量并展开树果领域。",
+    "detail": "领域内芒芒果的能量提高。",
     "maxLevel": 6,
     "icon": "img/mainskill/berryzone.png"
   },
@@ -241,14 +305,14 @@ export const MAIN_SKILL_DETAILS={
     "icon": "img/mainskill/cookingadvance.png"
   },
   "Cooking Advance S (Mystical Fire)": {
-    "description": "增加下一次料理时的锅子容量。不仅如此，料理漂亮成功的概率还会稍微提升。",
-    "detail": "大成功概率效果最多可叠加至+70%。料理时，以主技能效果加上基础大成功概率（周一至周六10%，周日30%）的概率决定是否大成功。",
+    "description": "增加下次料理的锅容量，略微提高大成功概率。",
+    "detail": "基础概率为周一至周六 10%、周日 30%，最多额外增加 70 个百分点。",
     "maxLevel": 7,
     "icon": "img/mainskill/cookingadvance.png"
   },
   "Skillful Help S": {
-    "description": "帮手宝可梦中的某1只会立刻完成帮忙。幸运的话，该宝可梦将会获得主技能可发动加成。",
-    "detail": "包括自己在内随机选择目标。不受EX 模式和活动加成引起的树果·食材数量变化的影响。",
+    "description": "随机让一名队员立即帮忙，有机会触发其主技能。",
+    "detail": "可能选中自己。树果和食材数量不受 EX 或活动加成影响。",
     "maxLevel": 7,
     "icon": "img/mainskill/helps.png"
   },
