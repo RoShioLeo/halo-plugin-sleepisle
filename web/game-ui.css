@@ -1234,13 +1234,13 @@ details[open]>summary::after{transform:rotate(90deg)}
 .team-title .team-context{margin-left:auto;min-width:0}
 .team-title .team-activity{min-width:0;white-space:normal;overflow-wrap:anywhere}
 .team-setup .team-options{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:16px;border-top:1px solid var(--line)}
-.team-meal-goal{display:grid;grid-template-columns:auto minmax(0,196px) 44px;align-items:center;min-width:0}
+.team-meal-goal{display:grid;grid-template-columns:max-content minmax(0,max-content) 44px;align-items:center;min-width:0}
 .team-dish{display:flex;gap:8px;align-items:center;padding-right:18px;white-space:nowrap}
 .team-dish img{width:48px;height:48px;object-fit:contain}
 .team-dish strong{font-size:16px;font-weight:600}
 .team-goal{display:grid;gap:2px;align-content:center;border-left:1px solid var(--line);padding-left:18px}
 .team-goal small{font-size:12px;color:var(--muted);line-height:18px}
-.team-goal-name{font-size:14px;line-height:20px;text-wrap:balance;overflow-wrap:anywhere}
+.team-goal-name{font-size:14px;line-height:20px;text-wrap:pretty;overflow-wrap:anywhere}
 #content .edit-goal{border:0;background:transparent;color:var(--isle-green);padding:0}
 #content .edit-goal:hover:not(:disabled),#content .edit-goal:focus-visible{background:var(--sleep-mint)}
 .team-commands{display:grid;gap:8px;align-items:center;grid-auto-flow:column;grid-auto-columns:96px}
@@ -1256,7 +1256,6 @@ details[open]>summary::after{transform:rotate(90deg)}
 .go-plus-level .number-stepper{width:144px;grid-template-columns:44px 1fr 44px}
 @media(max-width:679px){
   .team-setup .team-options{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;padding-top:12px}
-  .team-meal-goal{grid-template-columns:auto minmax(0,1fr) 44px}
   .team-commands{justify-self:center;grid-auto-columns:min(132px,40vw)}
 }
 @media(max-width:450px){
