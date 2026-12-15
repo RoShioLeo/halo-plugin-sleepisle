@@ -392,26 +392,42 @@ export function createGameViews(ctx) {
       const activity=teamActivity?.labels.length?'<span class="team-context-chip team-activity">'+
         image(calendarIcon({title:teamActivity.labels[0]}),'','')+
         e(teamActivity.labels.join(' · '))+(info?help(info,'活动加成'):'')+'</span>':'';
+      const {goPlusEnabled,goPlusLevel}=state.settings;
+      const plusArt=image('img/pokemon/pikachu_nightcap.png','','nightcap');
+      const goPlus=modal('teamPlus','GO Plus+',
+        '<div class="plus-companion">'+plusArt+'<div><strong>睡帽皮卡丘</strong>'+
+        help('不占队位。按友好度估算树果和食材，不含补给站奖励。','GO Plus+ 计算说明')+'</div>'+
+        checkbox('goPlusEnabled','计入队伍收益',goPlusEnabled)+'</div>'+
+        '<fieldset class="go-plus-level" id="plusFriendship"'+(goPlusEnabled?'':' disabled')+'>'+
+        '<label for="goPlusLevel">友好度</label>'+ctx.countInput('goPlusLevel','GO Plus+ 友好度',goPlusLevel,1,20)+'</fieldset>',
+        button('apply-team-plus','完成','primary'));
       const sources=[currentTeamReport?.members?.length?'当前队伍':'',currentTeamReport?.goPlus?'睡帽皮卡丘':''].filter(Boolean);
-      const currentEnergy=currentTeamReport?.available?'<span class="current-team-energy"><strong>'+ctx.fmt(currentTeamReport.score)+'</strong><small>总能量 / 日</small>'+help('按'+sources.join('和')+'的日均产出估算。','当前队伍能量说明')+'</span>':currentTeamReport?.missing?help(currentTeamReport.missing.join('；'),'队伍收益待核对'):'';
-      const goPlus='<div class="go-plus-controls"><div>'+checkbox('goPlusEnabled','GO Plus+',state.settings.goPlusEnabled)+help('睡帽皮卡丘不占队位。按友好度估算树果和食材，不含补给站奖励。','GO Plus+ 计算说明')+'</div>'+(state.settings.goPlusEnabled?'<div class="go-plus-level"><label for="goPlusLevel">友好度</label>'+ctx.countInput('goPlusLevel','GO Plus+ 友好度',state.settings.goPlusLevel,1,20)+'</div>':'')+'</div>';
+      const calculation=currentTeamReport?.missing?.length?currentTeamReport.missing.join('；')+'。':
+        (sources.length?'按'+sources.join('和')+'的日均产出估算。':'');
+      const basis=help(calculation+'合计树果、技能和料理能量。指定料理后，优先比较每日可做份数。锁定的伙伴必定入队。','每日能量与推荐依据');
+      const energy='<span class="current-team-energy"><strong>'+(currentTeamReport?.available?ctx.fmt(currentTeamReport.score):'—')+
+        '</strong><small>总能量 / 日</small>'+basis+'</span>';
+      const dishName=e(teamType==='all'?'所有料理':DISH_TYPES[teamType]);
+      const dish='<span class="team-context-chip" title="'+dishName+'">'+image(mixedRecipe(teamType).image||'img/mainskill/pot.png',dishName,'')+
+        '<span aria-hidden="true">'+dishName+'</span></span>';
+      const header='<div class="game-topline team-title"><div class="current-team-heading"><h2>本周队伍</h2>'+energy+
+        '</div><div class="game-top-actions team-context">'+activity+dish+'</div></div>';
+      const target=catalog.recipes.get(teamTarget);
+      const goal='<button type="button" class="tool-action team-goal-entry" data-dialog="teamGoals" aria-haspopup="dialog"'+
+        (target?' title="'+e(target.name)+'" aria-label="目标料理，'+e(target.name)+'"':'')+'>'+
+        image(target?.image||'img/mainskill/pot.png','','')+'<span>'+e(target?.name||'目标料理')+'</span></button>';
+      const plusLabel=goPlusEnabled?'友好度 '+goPlusLevel:'未启用';
+      const plus='<button type="button" class="tool-action team-plus-entry" data-dialog="teamPlus" aria-haspopup="dialog"'+
+        ' title="'+plusLabel+'" aria-label="GO Plus+，'+plusLabel+'">'+plusArt+'<span>GO Plus+</span>'+
+        (goPlusEnabled?'<span class="plus-level" aria-hidden="true">♥ '+goPlusLevel+'</span>':'')+'</button>';
+      const lockAction=state.profiles.length?toolDialog('teamLocks','锁定伙伴'+(locked.size?' · '+locked.size:'')):'';
       const rerun=state.profiles.some(p=>p.eligible!==false)?'<div class="actions main-actions" id="rerunTeam">'+
         button('recommend',hasTeamResult?'重新推荐':'推荐队伍','primary')+'</div>':'';
-      const dish='<span class="team-context-chip">'+image(mixedRecipe(teamType).image||'img/mainskill/pot.png','','')+
-        e(teamType==='all'?'所有料理':DISH_TYPES[teamType])+'</span>';
-      const header='<div class="game-topline"><h2>本周队伍</h2><div class="game-top-actions team-context">'+activity+dish+'</div></div>';
-      const lockAction=state.profiles.length?'<div class="team-heading-actions">'+toolDialog('teamLocks','锁定伙伴')+'</div>':'';
-      const caption=currentEnergy||lockAction?'<div class="section-caption current-team-caption">'+
-        (currentEnergy?'<div class="current-team-heading">'+currentEnergy+'</div>':'')+lockAction+'</div>':'';
-      const lineup='<div class="team-lineup"><div class="team-members current-team-slots">'+slots+'</div>'+caption+'</div>';
-      const preferences='<div class="team-options"><div class="team-strategy">'+
-        '<button type="button" class="tool-action team-goal-entry" aria-haspopup="dialog"'+
-        (teamTarget?' title="'+e(catalog.recipes.get(teamTarget).name)+'"':'')+' data-dialog="teamGoals"><span>'+
-        e(teamTarget?catalog.recipes.get(teamTarget).name:'目标料理')+'</span></button>'+
-        help('按树果、技能和料理的每日总能量推荐。指定料理后，优先比较每日可做份数。锁定的伙伴必定入队。','推荐依据')+
-        '</div>'+goPlus+rerun+'</div>';
       return header+'<section class="game-panel team-setup"><input type="hidden" id="teamType" value="'+teamType+'">'+
-        lineup+preferences+'</section><section id="teamResults" class="game-team-results">'+result+'</section>'+goals+locks;
+        '<div class="team-lineup"><div class="team-members current-team-slots">'+slots+'</div></div>'+
+        '<div class="team-options"><div class="team-settings">'+goal+plus+'</div>'+
+        (lockAction||rerun?'<div class="team-commands">'+lockAction+rerun+'</div>':'')+
+        '</div></section><section id="teamResults" class="game-team-results">'+result+'</section>'+goals+locks+goPlus;
     },
     box() {
       const {catalog,state,boxFilters,boxSearch}=ctx.read();

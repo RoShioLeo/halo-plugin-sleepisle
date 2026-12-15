@@ -687,6 +687,18 @@ async function action(name,target) {
   else if(name==='save-team'){await teamSettings();teamResult=null;renderTeam();status('队伍与本周设置已保存');}
   else if(name==='save-team-conditions'){await teamSettings();teamResult=null;renderTeam();status('本周条件已保存');}
   else if(name==='save-food-conditions'){await foodSettings();await ensureFoodMeal();renderFood();status('本餐条件已保存');}
+  else if(name==='apply-team-plus'){
+    const enabled=$('goPlusEnabled').checked;
+    const level=enabled?nullable('goPlusLevel'):state.settings.goPlusLevel;
+    if(!Number.isInteger(level)||level<1||level>20)throw new Error('友好度请填写 1 到 20 的整数');
+    if(enabled===state.settings.goPlusEnabled&&level===state.settings.goPlusLevel){
+      $('teamPlus').close();return;
+    }
+    teamWorker?.terminate();teamWorker=null;
+    await mutate(s=>{s.settings.goPlusEnabled=enabled;s.settings.goPlusLevel=level;});
+    teamResult=null;renderTeam();
+    document.querySelector('[data-dialog="teamPlus"]')?.focus({preventScroll:true});
+  }
   else if(name==='recommend'){
     const targetId=val('targetRecipe')||null;await teamSettings();
     if(eventCalendar?.loading&&!eventCalendar.feed.status)await eventCalendar.loading;
@@ -998,6 +1010,7 @@ function updateMealStrategy(){
 function openGameDialog(id,fromAction=false) {
   const dialog=$(id);if((actionPending&&!fromAction)||!dialog||dialog.open)return;
   if(id==='reserveDialog')refreshReserveCards();
+  if(id==='teamPlus')$('plusFriendship').disabled=!$('goPlusEnabled').checked;
   if(id==='foodConditions'){
     updateMealStrategy();
     updatePotPreview();
@@ -1197,11 +1210,8 @@ async function boot() {
         trainingId=event.target.value;navigation.select(trainingId);renderTraining();
       } else if(/^member\d$/.test(event.target.id)){
         await perform(()=>teamSettings());teamResult=null;renderTeam();
-      } else if(['goPlusEnabled','goPlusLevel'].includes(event.target.id)){
-        const enabled=$('goPlusEnabled').checked,level=nullable('goPlusLevel')??state.settings.goPlusLevel;
-        teamWorker?.terminate();teamWorker=null;
-        await perform(()=>mutate(s=>{s.settings.goPlusEnabled=enabled;s.settings.goPlusLevel=level;}));
-        teamResult=null;renderTeam();
+      } else if(event.target.id==='goPlusEnabled'){
+        $('plusFriendship').disabled=!event.target.checked;
       } else if(event.target.matches('[data-evolution-materials]')){
         const id=event.target.dataset.evolutionMaterials,checks=new Set(evolutionMaterials());
         if(event.target.checked)checks.add(id);else checks.delete(id);evolutionMaterialChecks.set(evolutionMaterialKey(),checks);

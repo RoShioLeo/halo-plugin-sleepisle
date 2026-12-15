@@ -242,15 +242,36 @@ test('an empty roster retains five slots and a usable meal goal even with a lega
   const state=initialState(),ctx=context(state);
   state.settings.teamMode='berries';
   const ui=createGameViews({...ctx,read:()=>({...ctx.read(),currentTeamReport:null,locked:new Set()}),
-    select:()=>'',recipeChoices:()=>[],checkbox:()=>''});
+    select:()=>'',recipeChoices:()=>[],checkbox:()=>'',countInput:()=>''});
   const empty=ui.team('');
   assert.equal(empty.match(/class="member-empty"/g).length,5);
   assert.doesNotMatch(empty,/current-team-caption|recommend-modes|team-mode/);
-  assert.match(empty,/data-dialog="teamGoals"><span>目标料理/);
+  assert.match(empty,/data-dialog="teamGoals"[^>]*><span>目标料理/);
   state.profiles=[profile('9')];
   const withPartners=ui.team('');
   assert.match(withPartners,/class="tool-action" data-dialog="teamLocks"[^>]*>锁定伙伴<\/button>/);
   assert.doesNotMatch(withPartners,/目标料理<\/span><svg/);
+});
+
+test('the team header owns energy and the GO Plus+ dialog owns the friendship controls',()=>{
+  const state=initialState(),ctx=context(state);
+  state.profiles=[profile('9')];
+  Object.assign(state.settings,{goPlusEnabled:true,goPlusLevel:19});
+  const ui=createGameViews({...ctx,read:()=>({...ctx.read(),locked:new Set(['p-9'])}),
+    select:()=>'',recipeChoices:()=>[],checkbox:id=>'<input id="'+id+'">',
+    countInput:(id,label,value)=>'<input id="'+id+'" value="'+value+'">'});
+  const html=ui.team('');
+  const [page,dialogs]=html.split('<dialog id="teamGoals"');
+  assert.ok(page.indexOf('current-team-energy')<page.indexOf('current-team-slots'));
+  assert.match(page,/本周队伍.*100<\/strong><small>总能量 \/ 日/);
+  assert.match(page,/team-settings.*data-dialog="teamGoals".*data-dialog="teamPlus".*友好度 19.*team-commands.*锁定伙伴 · 1.*推荐队伍/);
+  assert.doesNotMatch(page,/id="goPlus(Enabled|Level)"/);
+  assert.match(dialogs,/id="teamPlus".*id="goPlusEnabled".*id="goPlusLevel" value="19"/);
+  state.settings.goPlusEnabled=false;
+  const paused=ui.team('');
+  assert.match(paused,/aria-label="GO Plus\+，未启用"/);
+  assert.match(paused,/id="plusFriendship" disabled>.*id="goPlusLevel" value="19"/);
+  assert.doesNotMatch(paused,/class="plus-level"/);
 });
 
 test('the island graphic and weekly editor remain separate accessible controls',()=>{
