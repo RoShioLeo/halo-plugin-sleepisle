@@ -1240,12 +1240,20 @@ details[open]>summary::after{transform:rotate(90deg)}
 .team-commands{grid-auto-flow:column;grid-auto-columns:96px}
 .team-commands .main-actions{margin:0}
 .team-commands button,.team-settings button{width:100%;height:44px}
-#content .team-settings button{gap:4px;min-width:0;padding-inline:5px}
+#content .team-settings button{
+  display:grid;grid-template-columns:26px minmax(0,max-content);justify-content:center;gap:8px;min-width:0;
+  padding-inline:12px;text-align:left;line-height:16px
+}
 #content .team-commands button{padding-inline:6px;white-space:nowrap}
 .team-settings img{flex:none;width:26px;height:26px;object-fit:contain}
 .team-plus-entry:not(:has(.plus-level)) .nightcap{filter:grayscale(1);opacity:.7}
-.team-plus-entry .plus-level{font-size:12px;font-variant-numeric:tabular-nums;color:var(--isle-green);font-weight:600}
-.team-goal-entry>span{overflow:hidden;line-height:18px;overflow-wrap:anywhere;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.team-setting-label{display:grid;min-width:58px;font-size:13px;font-weight:500}
+.team-setting-label small{font-size:12px;font-weight:400;color:var(--muted)}
+.team-setting-label .plus-level{color:var(--isle-green);font-variant-numeric:tabular-nums}
+.team-goal-name{
+  font-size:12px;text-align:center;white-space:normal;overflow-wrap:anywhere;text-wrap:balance;
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden
+}
 #teamPlus{width:min(416px,calc(100% - 32px))}
 .plus-companion,.go-plus-level{display:flex;align-items:center;gap:8px}
 .plus-companion{flex-wrap:wrap;font-size:14px}
@@ -1264,7 +1272,6 @@ details[open]>summary::after{transform:rotate(90deg)}
   .team-title .current-team-heading{gap:10px;flex-basis:226px}
   .team-title .current-team-energy{gap:4px}
   .team-title .current-team-energy>strong{font-size:16px}
-  #content .team-settings button{font-size:13px;gap:4px}
   .plus-companion{display:grid;grid-template-columns:48px 1fr;row-gap:0}
   .plus-companion>img{grid-row:span 2}
   .plus-companion .checkbox{margin:0}
@@ -1272,7 +1279,6 @@ details[open]>summary::after{transform:rotate(90deg)}
 @media(max-width:360px){
   .team-title .team-context-chip{gap:4px}
   .team-title .team-context-chip:not(.team-activity) span{display:none}
-  #content .team-settings button{padding-inline:4px}
 }
 .game-team-results .team-result:first-child{border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;padding:20px 0 0}
 #pokemonBox{gap:14px}

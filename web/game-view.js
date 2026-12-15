@@ -413,13 +413,15 @@ export function createGameViews(ctx) {
       const header='<div class="game-topline team-title"><div class="current-team-heading"><h2>本周队伍</h2>'+energy+
         '</div><div class="game-top-actions team-context">'+activity+dish+'</div></div>';
       const target=catalog.recipes.get(teamTarget);
+      const goalText=target?'<span class="team-goal-name">'+e(target.name)+'</span>':
+        '<span class="team-setting-label">目标料理<small>未指定</small></span>';
       const goal='<button type="button" class="tool-action team-goal-entry" data-dialog="teamGoals" aria-haspopup="dialog"'+
         (target?' title="'+e(target.name)+'" aria-label="目标料理，'+e(target.name)+'"':'')+'>'+
-        image(target?.image||'img/mainskill/pot.png','','')+'<span>'+e(target?.name||'目标料理')+'</span></button>';
+        image(target?.image||'img/mainskill/pot.png','','')+goalText+'</button>';
       const plusLabel=goPlusEnabled?'友好度 '+goPlusLevel:'未启用';
       const plus='<button type="button" class="tool-action team-plus-entry" data-dialog="teamPlus" aria-haspopup="dialog"'+
-        ' title="'+plusLabel+'" aria-label="GO Plus+，'+plusLabel+'">'+plusArt+'<span>GO Plus+</span>'+
-        (goPlusEnabled?'<span class="plus-level" aria-hidden="true">♥ '+goPlusLevel+'</span>':'')+'</button>';
+        ' aria-label="GO Plus+，'+plusLabel+'">'+plusArt+
+        '<span class="team-setting-label">GO Plus+<small'+(goPlusEnabled?' class="plus-level"':'')+'>'+plusLabel+'</small></span></button>';
       const lockAction=state.profiles.length?toolDialog('teamLocks','锁定伙伴'+(locked.size?' · '+locked.size:'')):'';
       const rerun=state.profiles.some(p=>p.eligible!==false)?'<div class="actions main-actions" id="rerunTeam">'+
         button('recommend',hasTeamResult?'重新推荐':'推荐队伍','primary')+'</div>':'';

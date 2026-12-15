@@ -246,11 +246,22 @@ test('an empty roster retains five slots and a usable meal goal even with a lega
   const empty=ui.team('');
   assert.equal(empty.match(/class="member-empty"/g).length,5);
   assert.doesNotMatch(empty,/current-team-caption|recommend-modes|team-mode/);
-  assert.match(empty,/data-dialog="teamGoals"[^>]*><span>目标料理/);
+  assert.match(empty,/data-dialog="teamGoals"[^>]*><span class="team-setting-label">目标料理<small>未指定<\/small>/);
   state.profiles=[profile('9')];
   const withPartners=ui.team('');
   assert.match(withPartners,/class="tool-action" data-dialog="teamLocks"[^>]*>锁定伙伴<\/button>/);
-  assert.doesNotMatch(withPartners,/目标料理<\/span><svg/);
+  assert.doesNotMatch(withPartners,/未指定<\/small><\/span><svg/);
+});
+
+test('a selected team dish keeps its full name without repeating the empty state or field label',()=>{
+  const state=initialState(),ctx=context(state);
+  const ui=createGameViews({...ctx,read:()=>({...ctx.read(),teamType:'salad',teamTarget:'CONTRARY_CHOCOLATE_MEAT_SALAD',locked:new Set()}),
+    select:()=>'',recipeChoices:()=>[],checkbox:()=>'',countInput:()=>''});
+  const name=catalog.recipes.get('CONTRARY_CHOCOLATE_MEAT_SALAD').name;
+  const entry=ui.team('').split('data-dialog="teamGoals"')[1].split('</button>')[0];
+  assert.ok(entry.includes('aria-label="目标料理，'+name+'"'));
+  assert.ok(entry.endsWith('<span class="team-goal-name">'+name+'</span>'));
+  assert.doesNotMatch(entry,/未指定/);
 });
 
 test('the team header owns energy and the GO Plus+ dialog owns the friendship controls',()=>{
@@ -265,11 +276,13 @@ test('the team header owns energy and the GO Plus+ dialog owns the friendship co
   assert.ok(page.indexOf('current-team-energy')<page.indexOf('current-team-slots'));
   assert.match(page,/本周队伍.*100<\/strong><small>总能量 \/ 日/);
   assert.match(page,/team-settings.*data-dialog="teamGoals".*data-dialog="teamPlus".*友好度 19.*team-commands.*锁定伙伴 · 1.*推荐队伍/);
+  assert.match(page,/GO Plus\+<small class="plus-level">友好度 19<\/small>/);
   assert.doesNotMatch(page,/id="goPlus(Enabled|Level)"/);
   assert.match(dialogs,/id="teamPlus".*id="goPlusEnabled".*id="goPlusLevel" value="19"/);
   state.settings.goPlusEnabled=false;
   const paused=ui.team('');
   assert.match(paused,/aria-label="GO Plus\+，未启用"/);
+  assert.match(paused,/GO Plus\+<small>未启用<\/small>/);
   assert.match(paused,/id="plusFriendship" disabled>.*id="goPlusLevel" value="19"/);
   assert.doesNotMatch(paused,/class="plus-level"/);
 });
