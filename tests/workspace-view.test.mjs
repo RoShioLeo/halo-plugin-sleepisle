@@ -124,6 +124,20 @@ test('the compact calendar keeps the dates and expands only weeks with events',(
   assert.match(empty,/aria-current="date"/);
 });
 
+test('expanded event weeks share a sheet and only the first row shows weekdays',()=>{
+  const entry=period('holiday','2026-12-14T04:00','2026-12-28T03:59');
+  const event={...entry.event,title:'「佳节2026」',periods:[entry.period]};
+  const view=Object.assign(Object.create(EventCalendarView.prototype),{
+    root:{},e:String,help:()=>'',expanded:true,feed:{enabled:true,events:[event]},
+  });
+  view.render(new Date('2026-12-16T12:00'));
+  const expanded=view.root.innerHTML.split('id="calendarFull"')[1];
+  assert.equal(expanded.match(/class="calendar-sheet"/g)?.length,1);
+  assert.equal(expanded.match(/class="calendar-week-row"/g)?.length,2);
+  assert.equal(expanded.match(/<small>一<\/small>/g)?.length,1);
+  assert.equal(expanded.match(/data-calendar-entry=/g)?.length,2);
+});
+
 test('the planning notice shows only the last units consumed as extras, including mixed uses',()=>{
   const meal={ok:true,base:{milk:3,honey:7},extra:{milk:2,tail:4,leek:1},remaining:{milk:0,honey:0,tail:0,leek:7}};
   assert.deepEqual(exhaustedExtras(meal),[['milk',2],['tail',4]]);

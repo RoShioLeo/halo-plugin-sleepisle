@@ -311,11 +311,13 @@ html{scrollbar-gutter:stable}
 .calendar-title{display:flex;align-items:center;gap:10px;min-width:0}.calendar-emblem{display:grid;place-items:center;width:40px;height:40px;flex:none;border:2px solid color-mix(in srgb,#fff 70%,transparent);border-radius:15px;background:#ffca45;box-shadow:0 2px 0 color-mix(in srgb,var(--accent) 20%,transparent);color:#fff}.calendar-emblem>svg{width:25px;height:25px;stroke-width:2}
 .calendar-title-line{display:flex;align-items:center;gap:8px}.calendar-title h2{margin:0;font-size:18px;font-weight:700;line-height:1.5}.calendar-range{display:block;font-size:12px;line-height:1.5;color:var(--muted)}
 .calendar-heading>a{display:flex;align-items:center;justify-content:center;min-height:32px;flex:none;padding:4px 10px;border:1px solid var(--sleep-outline);border-radius:20px;background:var(--paper);font-size:12px;color:var(--muted);text-decoration:none}.calendar-heading>a:hover{color:var(--accent);border-color:var(--accent)}
-.calendar-sheet{padding:10px;border:1px solid var(--sleep-outline);border-radius:18px;background:var(--paper);box-shadow:inset 0 2px 0 color-mix(in srgb,#fff 35%,transparent)}.calendar-sheet+.calendar-sheet{margin-top:12px}
+.calendar-sheet{padding:10px;border-radius:18px;background:var(--paper)}
+.calendar-week-row+.calendar-week-row{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
+.calendar-week-row:not(:only-child) .calendar-week-label{margin:0 4px 6px}
 .calendar-week-label{display:flex;align-items:baseline;gap:10px;margin:2px 4px 10px;font-size:13px;color:var(--muted)}
 .calendar-week-label>strong{font-size:15px;line-height:22px;color:var(--ink);font-weight:600}
 .calendar-week{--calendar-date-height:58px;position:relative;min-height:calc(var(--calendar-date-height) + var(--calendar-lanes)*36px);padding-top:calc(var(--calendar-date-height) - 4px)}
-.calendar-sheet-compact .calendar-week{--calendar-date-height:38px}
+.calendar-week-row+.calendar-week-row .calendar-week{--calendar-date-height:38px}
 .calendar-days{position:absolute;inset:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .calendar-day{display:flex;align-items:center;flex-direction:column;gap:2px;min-width:0;padding:4px 0;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font-size:14px;font-weight:600}
 .calendar-day>span{display:grid;place-items:center;min-width:26px;height:26px;border-radius:50%;line-height:1;font-variant-numeric:tabular-nums}
@@ -490,7 +492,6 @@ button,.file-button{border-color:transparent;background:var(--surface)}
 .reserve-plan-card,
 .reserve-plan-add,
 .event-calendar,
-.calendar-sheet,
 .calendar-day,
 .calendar-event,
 .calendar-event.campaign,
@@ -513,7 +514,6 @@ button,.file-button{border-color:transparent;background:var(--surface)}
 .picker-option,
 .meal-timing button[aria-pressed=true],
 .calendar-emblem,
-.calendar-sheet,
 .calendar-day.is-today>span,
 .calendar-event,
 .specialty-tag,
@@ -1300,7 +1300,11 @@ details[open]>summary::after{transform:rotate(90deg)}
 .island-list{gap:0 32px}
 .island-list .island-entry{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
   gap:0 8px;padding:12px 10px;background:none;border-radius:0;border-bottom:1px solid var(--line)}
-.island-list .island-entry.current{background:var(--sleep-mint);border-color:transparent}
+.island-list .island-entry.current{background:var(--sleep-mint);border-color:transparent;border-radius:16px}
+/* Omit the rule immediately above the selected island in either column layout. */
+@media(min-width:761px){
+  .island-list .island-entry:has(+.island-entry+.island-entry.current){border-bottom-color:transparent}
+}
 .island-list .bonus-editor{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:12px;grid-column:1/-1;grid-row:2}
 .island-list .bonus-editor[hidden]{display:none}
 .island-list .bonus-trigger{background:none;min-width:64px;justify-content:flex-end;gap:3px;font-size:16px}
@@ -1311,6 +1315,7 @@ details[open]>summary::after{transform:rotate(90deg)}
 }
 @media(max-width:760px){
   #content{--module-gap:16px;--gutter:20px;padding-top:18px}
+  .island-list .island-entry:has(+.island-entry.current){border-bottom-color:transparent}
   #content .result-panel:not(:empty){border-bottom:1px solid var(--line);padding-bottom:16px}
   .week-overview{margin-bottom:8px;border-radius:18px;padding:6px 4px}
   .week-overview .week-summary{padding-block:4px}
