@@ -316,7 +316,9 @@ export function createGameViews(ctx) {
     profile(judged=false) {
       const {catalog,state,draft:p}=ctx.read(),s=catalog.pokemon.get(p.speciesId);
       const carry=carryCapacity(catalog,p),interval=p.observedFrequency||(p.level&&p.nature?actualFrequency(catalog,p):null);
-      const traits='<div class="partner-traits"><div class="nature-picker">'+select('nature','性格',[{id:'',name:'未选择'},...catalog.natures.values()],p.nature||'')+'</div></div>';
+      const traits='<div class="partner-traits"><div class="nature-picker">'+
+        select('nature','性格',[{id:'',name:'未选择'},...catalog.natures.values()],p.nature||'')+
+        toolDialog('profileDetails','更多资料')+'</div></div>';
       const ribbon='<div class="ribbon-picker">'+select('ribbon','睡眠缎带',[{id:0,name:'未佩戴'},{id:1,name:'200 小时'},{id:2,name:'500 小时'},{id:3,name:'1000 小时'},{id:4,name:'2000 小时'}],p.ribbon)+'</div>';
       const helping='<div class="partner-helping">'+
         '<div class="frequency-summary"><span>携带上限 '+help('已计进化、副技能和缎带。与游戏不符时，可在「更多资料」修改。')+'</span><strong>'+(carry==null?'—':ctx.fmt(carry)+' 个')+'</strong></div>'+
@@ -327,8 +329,7 @@ export function createGameViews(ctx) {
       const speciesField=select('species','选择宝可梦',[...catalog.pokemon.values()],p.speciesId,{hidden:judged});
       const identity='<div class="partner-identity">'+(judged?speciesField:'<div class="partner-picker">'+speciesField+'</div>')+
         '<div class="quick-levels">'+number('level','宝可梦等级',p.level,1,100)+ribbon+'</div>'+
-        traits+helping+'<div class="profile-minor-actions">'+
-        toolDialog('profileDetails','更多资料')+'</div></div>';
+        traits+helping+'</div>';
       const abilities='<div class="partner-abilities">'+ingredientSlots+mainSkillCard(catalog,p)+
         '<div class="section-caption"><h3>副技能</h3></div>'+skills(catalog,p)+'</div>';
       const actions='<div class="actions main-actions">'+button('save-profile',p.id?'保存修改':'保存到盒子')+
