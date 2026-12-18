@@ -56,12 +56,16 @@ public final class VisionClient {
         仅收录名称可见的菜谱；底部只露出等级、名称被遮挡的条目不要返回。
         多张菜谱图重叠时同名同等级只记一次；等级冲突则分别返回并标记 warnings，交由用户确认。
         kind=pokemon 的返回结构：
-        {"kind":"pokemon","pokemon":{"speciesName":种类名或null,"nickname":昵称或"",
+        {"kind":"pokemon","pokemon":{"speciesName":种类名或null,"form":形态或null,"nickname":昵称或"",
+         "berryName":树果原名或null,"mainSkillName":主技能原名或null,
          "level":实际等级或null,"nature":性格名或null,"mainSkillLevel":主技能等级或null,
          "carryLimit":当前携带上限或null,"frequencySeconds":显示帮忙间隔总秒数或null,
          "ribbon":缎带0至4或null,"shiny":true或false或null,
          "ingredients":[{"slot":1,"name":"食材名或ID","quantity":整数或null,"unlockLevel":1,"locked":false}],
          "subskills":[{"slot":1,"name":"副技能名","unlockLevel":10,"locked":false}]},"warnings":[]}
+        结合头像、外观、树果和主技能区分同名形态。昵称与种类分开，异色单独填 shiny。
+        例如洗翠卡蒂狗填 speciesName 为卡蒂狗、form 为洗翠。阿罗拉、帕底亚、节日装扮、
+        南瓜大小和颤弦蝾螈高低调也要分别填写。形态看不清时填 null，并在 warnings 提醒核对。
         槽位的 1/30/60 和 10/25/50/70/80 是对应解锁等级，不是实际等级。无法确定槽位时填 null。
         截图没有食材槽时 ingredients 留空。不要根据种类猜测 AAA/ABB/ABC。
         kind=pokemon-batch 的返回结构：

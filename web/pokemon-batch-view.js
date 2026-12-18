@@ -131,7 +131,7 @@ export function renderPokemonBatch(target,{rows,catalog,photos,e,monImage,select
 
   function profileFromSpecies(row,speciesId){
     if(row.raw){
-      try{return normalizePokemon(catalog,{pokemon:{...row.raw,speciesName:null,name:null,speciesId}}).profile;}catch{}
+      try{return normalizePokemon(catalog,{pokemon:{...row.raw,speciesName:null,name:null,speciesId,form:null,formName:null,variant:null}}).profile;}catch{}
     }
     return catalog.profile({speciesId});
   }

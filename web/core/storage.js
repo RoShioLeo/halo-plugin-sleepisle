@@ -206,6 +206,7 @@ export class Store {
     return globalThis.window && globalThis.navigator?.locks ? navigator.locks.request(this.key,run) : run();
   }
   saveProfile(expected,profile,baseline=this.load().profiles.find(p=>p.id===profile.id)) {
+    if(baseline&&baseline.id!==profile.id)throw archiveChanged('伙伴记录已变化，请重新打开后再保存');
     const normalized=this.catalog.profile(profile);
     if(!normalized.id)normalized.id=uuid();
     return this.mutate(expected,s=>{

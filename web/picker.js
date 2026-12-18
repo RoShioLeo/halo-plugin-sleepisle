@@ -1,3 +1,4 @@
+import {searchTerms} from './core/search.js';
 import { normalizeName } from './core/catalog.js';
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const chevron='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
@@ -63,12 +64,13 @@ export class PicturePicker {
     const spec=this.fields.get(id);if(!spec||document.body.dataset.busy==='true')return;
     this.active=id;this.choices=this.enrich(id,spec.items).filter(item=>!/^sub\d$/.test(id)||item.id);this.selected=document.getElementById(id)?.value??'';
     document.getElementById('pickerTitle').textContent=spec.label;
+    this.terms=this.choices.map(item=>searchTerms(item.name,item.id,item.key,item.hint,item.search,...(item.aliases||[])));
     const search=document.getElementById('pickerSearch');search.value='';search.placeholder=id==='species'?'搜索名称 / 图鉴编号':/Recipe/.test(id)?'搜索料理 / 所需食材':'搜索名称';
     this.render();this.dialog.showModal();search.focus();
   }
   render() {
     const q=normalizeName(document.getElementById('pickerSearch').value);
-    const visible=this.choices.map((item,index)=>({item,index})).filter(({item})=>!q||normalizeName([item.name,item.id,item.key,item.hint,item.search,...(item.aliases||[])].join(' ')).includes(q));
+    const visible=this.choices.map((item,index)=>({item,index})).filter(({index})=>!q||this.terms[index].includes(q));
     document.getElementById('pickerCount').textContent=visible.length+' 项';
     const isSkills=/^sub\d$/.test(this.active);this.dialog.classList.toggle('skill-matrix-picker',isSkills);
     const grid=document.getElementById('pickerGrid');

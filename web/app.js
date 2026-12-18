@@ -1,6 +1,7 @@
 import { Catalog, UNLOCKS, INGREDIENT_UNLOCKS, normalizeName } from './core/catalog.js';
 import {chevronRightIcon,cloudDownloadIcon,folderIcon,loadingDots} from './icons.js';
-import { grade, production,profileAtLevel } from './core/math.js';
+import {lineGrade} from './core/evolution-grade.js';
+import { production,profileAtLevel } from './core/math.js';
 import {changeProfileSpecies} from './core/evolution.js';
 import {ingredientUses} from './core/uses.js';
 import {evaluateTeam} from './core/team.js';
@@ -73,13 +74,13 @@ let aiStatus={canRecognize:false},recognition=null,recognitionId=null,gallery,bu
 let sharedBatchId=null;
 let teamResult=null,teamResultKey=null,teamWorker=null,currentTeamReport=null,teamActivity=null,locked=new Set();
 let teamChoice=0;
-let boxSearch='',boxFilters={specialties:[],berries:[],ingredients:[],shiny:false,minScore:null};
+let boxSearch='',boxSort='team',boxFilters={specialties:[],berries:[],ingredients:[],shiny:false,minScore:null};
 let navigation,trainingId=null;
 const trainingPartner=()=>state.profiles.find(p=>p.id===trainingId)||
   state.profiles.find(p=>p.id===state.currentTeam[0])||state.profiles[0];
 const evolutionMaterialChecks=new Map();
 function evolutionMaterialKey(){
-  const p=trainingPartner();
+  const p=page==='judge'?draft:trainingPartner();
   return JSON.stringify([p?.id,p?.speciesId,p?.nature,p?.level,p?.ingredients,p?.subskills,p?.ribbon]);
 }
 const evolutionMaterials=()=>[...(evolutionMaterialChecks.get(evolutionMaterialKey())||[])];
@@ -164,9 +165,11 @@ function usesView(p,level){
 }
 let trainingArchive=null,trainingInputs;
 function trainingFor(profile,confirmedTargets=[]){
-  if(trainingArchive!==state){
+  const settings=teamForecastSettings(state);
+  const activity=JSON.stringify(settings.teamEventEffects);
+  if(trainingArchive!==state||trainingInputs?.activity!==activity){
     trainingArchive=state;
-    trainingInputs=trainingContext(catalog,{...state,settings:forecastSettings(state)});
+    trainingInputs={...trainingContext(catalog,{...state,settings,dishType:currentTeamDish(state,settings)}),activity};
   }
   return trainingAdvice(catalog,profile,trainingInputs,{confirmedTargets});
 }
@@ -178,19 +181,20 @@ function renderTraining(){
 }
 function gradeView(detailsOpen) {
   if(!judged)return '';
-  const g=grade(catalog,draft,evalLevel,state.settings.threshold);
+  const g=lineGrade(catalog,draft,evalLevel,state.settings.threshold);
   const levels=[draft.level,30,60,TRAINING_LEVEL_CAP].filter((level,i,list)=>level&&list.indexOf(level)===i);
   let details='<div class="grade-list">'+levels.map(n=>button('eval','Lv.'+n,'','data-level="'+n+'" aria-pressed="'+(n===evalLevel)+'"')).join('')+'</div>';
   if(g.available){
-    if(g.score!==null)details+='<div class="grade-caption">同种效率 '+help('同种、同等级的最高效率为 100 分。','评分说明')+'</div>';
+    if(g.score!==null)details+='<div class="grade-caption">Lv.'+g.level+' 路线最高 · '+e(catalog.pokemon.get(g.speciesId).name)+' '+
+      help('显示当前形态与该等级可达进化形态中的最高分，按各自同种同等级的最高效率折算。进化条件以实际资料为准，日均产出按现有形态估算。','评分说明')+'</div>';
     details+='<div class="metrics">'+Object.entries({berry:'树果效率',ingredient:'食材效率',skill:'技能效率'}).map(([id,label])=>'<div class="metric"><strong>'+fmt(g.scores[id],1)+'</strong><span>'+label+'</span></div>').join('')+'</div>'+
       '<details class="training-grade" id="gradeDetails"'+(detailsOpen?' open':'')+'><summary>产出与用途</summary>'+
       productionView(draft,evalLevel,g.missing)+usesView(draft,evalLevel)+'</details>';
   }
-  const threshold='<div class="assessment-threshold">留用线 '+state.settings.threshold+'</div>';
-  const save=button('save-profile',draft.id?'保存修改':'保存到盒子','primary');
-  return gameViews.gradeSummary(g)+threshold+'<div class="assessment">'+details+'</div>'+
-    '<div class="actions main-actions assessment-save">'+save+'</div>';
+  const advice=trainingFor(draft,evolutionMaterials());
+  const plan='<section class="training-plan">'+gameViews.trainingPlan(advice,draft)+'</section>';
+  const save=draft.id?'':'<div class="actions main-actions assessment-save">'+button('save-profile','保存到盒子','primary')+'</div>';
+  return gameViews.gradeSummary(g,advice)+'<div class="assessment">'+details+'</div>'+plan+save;
 }
 function renderJudge(slide=false){
   const detailsOpen=$('gradeDetails')?.open;
@@ -199,6 +203,32 @@ function renderJudge(slide=false){
     '<section id="gradePanel" class="game-panel result-panel" tabindex="-1">'+gradeView(detailsOpen)+'</section></div>';
   if(!judged&&before<0&&mobileLayout())window.scrollBy(0,document.querySelector('.partner-sheet').getBoundingClientRect().top-before);
   syncSegment('.grade-list',slide);formDraft.remember();
+}
+function updateProfile(next,field){
+  const previous=draft;
+  draft=next;
+  if(draft.level!==previous.level)evalLevel=draft.level||30;
+  if(field==='species'||field==='details'){
+    const anchor=document.querySelector('.partner-sheet').getBoundingClientRect().top;
+    renderJudge();
+    if(field==='details'&&judged&&mobileLayout())window.scrollBy(0,document.querySelector('.partner-sheet').getBoundingClientRect().top-anchor);
+    return;
+  }
+  // Preserve live inputs and action buttons: blur fires change before the pending click.
+  const form=document.querySelector('.partner-sheet'),template=document.createElement('template');
+  const anchor=form.getBoundingClientRect().top;
+  template.innerHTML=gameViews.profile(judged);
+  const refresh=['.partner-helping','.ingredient-slot-grid','.skill-ribbon','.main-skill-copy'];
+  for(const selector of refresh){
+    const current=form.querySelector(selector),updated=template.content.querySelector(selector);
+    if(current&&updated)current.replaceWith(updated);
+  }
+  if(judged){
+    $('gradePanel').innerHTML=gradeView($('gradeDetails')?.open);
+    syncSegment('.grade-list',false);
+    if(mobileLayout())window.scrollBy(0,form.getBoundingClientRect().top-anchor);
+  }
+  formDraft.remember();
 }
 function capacityForm(extra='',now=new Date()) {
   const settings={...state.settings,sunday:mealWindow(now).sunday},levels=potExpansionPresets(catalog,state);
@@ -588,7 +618,7 @@ async function action(name,target) {
   }
   else if(name==='choose-island'){picturePicker.refresh('weekIslandId',target.dataset.id);updateWeekFields(target.dataset.id);openGameDialog('weekDialog',true);}
   else if(name==='judge'){draft=readProfile();judged=true;evalLevel=nullable('level')||30;renderJudge();revealTool($('content'),true);animateReveal($('gradePanel'));}
-  else if(name==='revise-profile'){judged=false;renderJudge();revealTool($('content'),true);}
+  else if(name==='revise-profile'){revealTool(document.querySelector('.partner-sheet'),true);}
   else if(name==='eval'){draft=readProfile();judged=true;evalLevel=Number(target.dataset.level);renderJudge(true);document.querySelector('.grade-list [aria-pressed=true]')?.focus({preventScroll:true});}
   else if(name==='leave-islands')navigation.leave('box');
   else if(name==='return-box')returnToBox();
@@ -603,7 +633,8 @@ async function action(name,target) {
   }
   else if(name==='edit-profile'){
     const saved=state.profiles.find(x=>x.id===target.dataset.id);if(!saved)return;
-    loadPartner(saved,!target.hasAttribute('data-edit-fields'));showPage('box/profile',{reveal:true});
+    loadPartner(saved,true);showPage('box/profile',{reveal:true});
+    if(target.hasAttribute('data-edit-fields')&&mobileLayout())revealTool(document.querySelector('.partner-sheet'),true);
   }
   else if(name==='manage-profile'){
     const profile=state.profiles.find(p=>p.id===target.dataset.id);
@@ -1020,7 +1051,7 @@ document.addEventListener('close',event=>{
       const next=readProfile();
       $('carry').value=next.carry??'';
       $('observedFrequency').value=next.observedFrequency??'';
-      if(JSON.stringify(next)!==JSON.stringify(draft)){draft=next;judged=false;renderJudge();}
+      if(JSON.stringify(next)!==JSON.stringify(draft))updateProfile(next,'details');
     }
     else if(dialog.id==='teamLocks'){
       locked=new Set([...document.querySelectorAll('[data-locked]:checked')].map(x=>x.dataset.locked));
@@ -1082,7 +1113,7 @@ async function boot() {
     onEdit:()=>{if(sharedBatchId)clearSharedCapture();discardRecognition();captureProgress();}
   });
   const viewContext={e,image,monImage,select,number,countInput,input,checkbox,button,recipeChoices,capacityForm,fmt,help,evolutionMaterials,
-    read:()=>({catalog,state,draft,locked,foodDraft,recommendedRecipeId,currentTeamReport,teamActivity,teamTarget,teamType,hasTeamResult:Boolean(teamResult?.teams.length),boxSearch,boxFilters})};
+    read:()=>({catalog,state,draft,locked,foodDraft,recommendedRecipeId,currentTeamReport,teamActivity,teamTarget,teamType,hasTeamResult:Boolean(teamResult?.teams.length),boxSearch,boxFilters,boxSort})};
   gameViews=createGameViews(viewContext);weekViews=createWeekViews({...viewContext,modal:gameViews.modal});viewContext.weekViews=weekViews;
   eventCalendar=new EventCalendarView($('eventCalendar'),{escape:e,help,onFeed:refreshTeamActivity});eventCalendar.load();
   const calendarAdmin=new CalendarAdmin({escape:e,onSaved:async()=>{if(eventCalendar.loading)await eventCalendar.loading;await eventCalendar.load();}});
@@ -1198,6 +1229,8 @@ async function boot() {
         await perform(()=>mutate(s=>{s.islands[id]={areaBonus,favorites:island.random?s.islands[id]?.favorites||[]:[...island.berries],currentTeam:s.islands[id]?.currentTeam||[]};if(id===s.islandId)s.settings.areaBonus=areaBonus;rememberIsland(s);}));
         field.closest('.island-entry').querySelector('.bonus-trigger b').textContent='+'+areaBonus+'%';
         meal=null;teamResult=null;renderShared();if(focused&&field.isConnected)field.focus();status('营地加成已保存');
+      } else if(event.target.id==='boxSort'){
+        boxSort=event.target.value;renderBox();$('boxSort').focus({preventScroll:true});
       } else if(event.target.id==='trainingPartner'){
         trainingId=event.target.value;navigation.select(trainingId);renderTraining();
       } else if(/^member\d$/.test(event.target.id)){
@@ -1208,7 +1241,7 @@ async function boot() {
         const id=event.target.dataset.evolutionMaterials,checks=new Set(evolutionMaterials());
         if(event.target.checked)checks.add(id);else checks.delete(id);evolutionMaterialChecks.set(evolutionMaterialKey(),checks);
         const dialog=$('evolutionDialog'),wasOpen=dialog?.open,scroll=dialog?.querySelector('.dialog-body')?.scrollTop??0;
-        renderTraining();
+        if(page==='judge')renderJudge();else renderTraining();
         if(wasOpen){
           openGameDialog('evolutionDialog');
           const updated=$('evolutionDialog');
@@ -1225,11 +1258,9 @@ async function boot() {
       } else if(['basePot','skillBonus','eventPotBonus'].includes(event.target.id)){
         $('actualPot').value='';
       } else if(page==='judge'&&(['level','skillLevel','nature','ribbon'].includes(event.target.id)||/^(sub|ing)\d$/.test(event.target.id))){
-        draft=readProfile();judged=false;renderJudge();
+        updateProfile(readProfile(),event.target.id);
       } else if(event.target.id==='species'){
-        draft=changeProfileSpecies(catalog,readProfileForSpecies(),val('species'));
-        if(!draft.id)profileBaseline=null;
-        judged=false;renderJudge();
+        updateProfile(changeProfileSpecies(catalog,readProfileForSpecies(),val('species')),'species');
       } else if(event.target.id==='dishType'){
         const type=val('dishType');await perform(async()=>{await mutate(s=>s.dishType=type);Object.assign(foodDraft,{type,mealRecipe:'auto',recipeLevel:1,currentPlanId:''});await ensureFoodMeal();renderFood();});
       } else if(event.target.id==='teamType'){

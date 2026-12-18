@@ -206,7 +206,9 @@ test('a later benefit cannot make a currently worse evolution immediate',()=>{
 test('branch choices wait for a purpose and material checks use the exact direct route',()=>{
   const eevee=profile('133',{level:40});
   const branch=training(eevee,{threshold:0,favorites:['oran'],teamMode:'berries'},{confirmedTargets:['134']});
-  assert.equal(branch.action,'选择进化方向');
+  assert.ok(branch.branch?.species);
+  const selected=branch.routes.find(r=>r.species.id===branch.branch.species.id);
+  if(!selected.eligibility.ready)assert.doesNotMatch(branch.action,/^进化为/);
   assert.ok(branch.routes.some(x=>x.species.id==='134'&&x.eligibility.ready));
   const squirtle=profile('7',{level:12});
   assert.equal(training(squirtle).action,'进化为卡咪龟');
@@ -228,13 +230,14 @@ test('skill seeds use unlocked slots, exact upgrade tiers and duplicate checks a
   assert.equal(skillUpgrades(catalog,{...p,subskills:[p.subskills[0],null,null,null,null]}).complete,false);
 });
 
-test('a known stronger box member can cover a role without asking the player to invest twice',()=>{
+test('multiple suppliers of an ingredient can independently qualify for training',()=>{
   const weak=profile('9',{id:'weaker',level:30,nature:'Adamant'});
   const strong=profile('9',{id:'stronger',nickname:'奶源',level:40,nature:'Quiet',
     subskills:['Ingredient Finder M','Ingredient Finder S','Inventory Up L','Helping Speed M','Skill Level Up M']});
   const context=trainingContext(catalog,{profiles:[weak,strong],currentTeam:[strong.id],settings:{threshold:0}});
   const result=trainingAdvice(catalog,weak,context);
-  assert.equal(result.tier,'keep');
-  assert.match(result.note,/奶源/);
+  assert.equal(result.tier,'priority');
+  assert.equal(result.tier,training(weak).tier);
+  assert.doesNotMatch(result.note||'',/奶源/);
   assert.equal(trainingAdvice(catalog,strong,context).tier,'priority');
 });

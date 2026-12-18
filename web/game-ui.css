@@ -1296,6 +1296,13 @@ details[open]>summary::after{transform:rotate(90deg)}
 #pokemonBox .partner-card-main>img{height:86px}
 #pokemonBox>.game-state{grid-column:1/-1;background:var(--surface)}
 .box-toolbar .box-search-actions{flex:1}
+#content .box-sort{position:relative;flex:none;height:44px;min-width:44px;gap:8px;white-space:nowrap}
+.box-sort select{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.box-sort:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:640px){
+  #content .box-sort{padding:0}
+  .box-sort>span{display:none}
+}
 @media(min-width:970px){#pokemonBox{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .island-list{gap:0 32px}
 .island-list .island-entry{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
@@ -1322,7 +1329,7 @@ details[open]>summary::after{transform:rotate(90deg)}
   .week-agenda :is(.agenda-dates,.agenda-toggle){padding:7px var(--week-pad) 4px}
   .week-agenda .brief-days{padding:6px 0}
   .week-agenda .agenda-row{min-height:30px;padding:0 4px;gap:6px}
-  .judge-layout.judged .partner-sheet{display:none}
+  .judge-layout.judged .partner-sheet{border-top:1px solid var(--line);padding-top:16px}
   .partner-sheet .partner-picker .picture-choice{min-height:94px;padding:6px 12px;border-radius:14px}
   .partner-sheet .partner-picker .picture-choice>img{width:88px;height:84px}
   .partner-sheet .partner-picker .choice-copy{padding:0}
@@ -1366,10 +1373,10 @@ details[open]>summary::after{transform:rotate(90deg)}
 .profile-heading{display:flex;align-items:center;gap:4px}
 .profile-heading button{min-width:44px;min-height:44px;margin-left:-12px}
 .profile-heading button .ui-icon{transform:rotate(180deg)}
-.assessment-threshold{margin-top:8px;text-align:right;font-size:12px;color:var(--muted)}
+.judge-layout .training-plan{margin-top:16px}
 .judge-layout .assessment{margin-top:12px}
 @media(min-width:761px){
-  .judge-layout .assessment-save,.judge-layout.judged [data-action=judge],#content [data-action=revise-profile]{display:none}
+  .judge-layout .assessment-save,#content .judge-layout.judged [data-action=judge],#content [data-action=revise-profile]{display:none}
 }
 .assessment .metrics{gap:0;margin:18px 0}
 .assessment .metric{background:none;border-radius:0;border:0;padding-block:4px}

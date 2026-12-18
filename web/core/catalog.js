@@ -2,6 +2,30 @@ import {omitMatchingPanelValues} from './panel.js';
 export {UNLOCKS} from './panel.js';
 export const INGREDIENT_UNLOCKS = [1, 30, 60];
 export const normalizeName = s => String(s ?? '').normalize('NFKC').toLowerCase().replace(/[\s·•_\-()（）:：]/g, '');
+// Keep form qualifiers on both sides of the species name searchable. Aliases can
+// deliberately map to multiple costumes, so single() still requires a unique match.
+const formTerms={
+  hisui:['洗翠','Hisui','Hisuian'],alola:['阿罗拉','阿羅拉','Alola','Alolan'],
+  paldea:['帕底亚','帕底亞','Paldea','Paldean'],holiday:['佳节','佳節','圣诞','聖誕','Holiday'],
+  halloween:['万圣节','萬聖節','Halloween'],halloween2:['万圣节2','萬聖節2','Halloween2'],
+  captain:['船长','船長','Captain'],amped:['高调','高調','Amped'],lowkey:['低调','低調','Low Key'],
+  small:['小颗种','小顆種','Small'],medium:['中颗种','中顆種','Medium'],
+  large:['大颗种','大顆種','Large'],jumbo:['巨颗种','巨顆種','Jumbo']
+};
+const speciesKey=value=>normalizeName(value).replace(/[【】\[\]・]/g,'')
+  .replace(/(?:的)?(?:样子|樣子|形态|形態|型态|型態|地区|地區|forme?)/g,'')
+  .replace(/^(洗翠|阿罗拉|阿羅拉|帕底亚|帕底亞)的/,'$1');
+function withFormAliases(mon){
+  const terms=formTerms[String(mon.id).split('-')[1]];
+  if(!terms)return mon;
+  const names=new Set([mon.name,mon.key,...(mon.aliases||[])].filter(x=>x&&(/[（(]/.test(x)||x===mon.name)).map(x=>x.split(/[（(]/)[0].trim()));
+  if(mon.dex===849)names.add('颤弦蝾螈');
+  const aliases=new Set(mon.aliases);
+  for(const name of names)for(const term of terms){
+    aliases.add(term+name);aliases.add(name+term);
+  }
+  return {...mon,aliases:[...aliases]};
+}
 export const integer = (value, min, max, label) => {
   const n = Number(value);
   if (value === null || value === '' || !Number.isInteger(n) || n < min || n > max) throw new Error(label + '应为 ' + min + '–' + max + ' 的整数');
@@ -12,14 +36,14 @@ export class Catalog {
     const names=data.gameDetails?.recipes||{};
     this.data = {...data,recipes:data.recipes.map(recipe=>({...recipe,...(names[recipe.id]||{}),aliases:[recipe.name,names[recipe.id]?.traditional].filter(Boolean)}))};
     for (const key of ['pokemon','ingredients','natures','subskills','recipes','berries']) {
-      this[key] = new Map(this.data[key].map(x => [x.id, x]));
+      this[key] = new Map(this.data[key].map(x => [x.id, key==='pokemon'?withFormAliases(x):x]));
     }
   }
   match(kind, raw) {
     if (!raw) return [];
     if (this[kind].has(String(raw))) return [this[kind].get(String(raw))];
-    const n = normalizeName(raw);
-    return [...this[kind].values()].filter(x => [x.name,x.key,...(x.aliases||[])].some(a=>normalizeName(a)===n));
+    const normalize=kind==='pokemon'?speciesKey:normalizeName,n=normalize(raw);
+    return n?[...this[kind].values()].filter(x => [x.name,x.key,...(x.aliases||[])].some(a=>normalize(a)===n)):[];
   }
   single(kind, raw) { const found=this.match(kind,raw); return found.length===1 ? found[0] : null; }
   profile(input) {
