@@ -3,7 +3,8 @@ import {chevronRightIcon,cloudDownloadIcon,folderIcon,loadingDots} from './icons
 import {lineGrade} from './core/evolution-grade.js';
 import { production,profileAtLevel } from './core/math.js';
 import {changeProfileSpecies} from './core/evolution.js';
-import {ingredientUses} from './core/uses.js';
+import {compareGrowth,growthContext,growthPlan} from './core/growth.js';
+import {growthGroup} from './growth-view.js';
 import {evaluateTeam} from './core/team.js';
 import {trainingAdvice,trainingContext,TRAINING_LEVEL_CAP} from './core/training-advice.js';
 import {completedMealSlots,localMealSlot,localMealTime,mealWindow,previousMealWindow} from './core/meal-planner.js';
@@ -152,56 +153,63 @@ function productionView(p,level,reportedMissing=[]) {
     '<div class="section-caption"><h3>普通帮忙食材 / 日</h3></div><div class="ingredient-count-list">'+Object.entries(r.ingredients).map(([id,n])=>ingredientCount(catalog.ingredients.get(id),fmt(n,1))).join('')+'</div>'+
     '<p class="metadata">'+e(r.effect.name)+' · Lv.'+projected.skillLevel+' · '+(r.effect.amount==null?'特殊效果':fmt(r.effect.amount,1)+' / 次')+'</p>'+notice(r.warning?[r.warning]:[]);
 }
-function usesView(p,level){
-  const usage=ingredientUses(catalog,p,{profiles:state.profiles,settings:forecastSettings(state),type:state.dishType,plans:state.plans,inventory:state.inventory},level);
-  if(!usage.available)return '';
-  const rows=usage.items.map(x=>{
-    const peer=x.bestPeer&&state.profiles.find(p=>p.id===x.bestPeer.id);
-    return '<article class="usage-item"><div class="usage-item-heading"><strong>'+e(catalog.ingredients.get(x.id).name)+'</strong>'+ingredientCount(catalog.ingredients.get(x.id),fmt(x.daily,1))+'</div><div class="usage-details">'+
-      (x.recipe?'<div class="usage-detail">'+image(x.recipe.image,'','')+'<span><small>料理供给</small><strong>'+e(x.recipe.name)+'</strong><span>约 '+fmt(x.recipe.ingredientPortions,1)+' 份 / 日</span></span></div>':'')+
-      '<div class="usage-detail">'+(peer?monImage(peer,''):'')+'<span><small>盒中最高供给</small><strong>'+e(x.bestPeer?x.bestPeer.name:'暂无其他伙伴')+'</strong>'+(x.bestPeer?'<span>Lv.'+x.bestPeer.level+' · '+fmt(x.bestPeer.daily,1)+' / 日</span>':'')+'</span></div></div>'+(x.reserveMissing?'<span class="usage-reserve">预留还缺 '+x.reserveMissing+'</span>':'')+'</article>';
-  }).join('');
-  return '<section class="usage-panel"><div class="section-caption"><h3>食材用途 / 日</h3>'+help('份数只按这一种食材估算，其他主料另备。盒中伙伴按实际等级比较。'+(usage.unknownPeers?'另有 '+usage.unknownPeers+' 只伙伴资料不全，尚未比较。':''))+'</div><p class="usage-advice">'+e(usage.advice)+(usage.projected?' · Lv.'+level+' 预览':'')+'</p><div class="usage-list">'+rows+'</div></section>';
+let trainingArchive,trainingInputs,growthInputs,plansByPartner;
+let growthFilter='all',growthSelected=false,growthScroll=0;
+function refreshGrowth(){
+  const settings=teamForecastSettings(state),activity=JSON.stringify(settings.teamEventEffects);
+  if(trainingArchive===state&&trainingInputs.activity===activity)return;
+  trainingArchive=state;
+  trainingInputs={...trainingContext(catalog,{...state,settings,dishType:currentTeamDish(state,settings)}),activity};
+  growthInputs=growthContext(catalog,trainingInputs);
+  plansByPartner=new Map();
 }
-let trainingArchive=null,trainingInputs;
-function trainingFor(profile,confirmedTargets=[]){
-  const settings=teamForecastSettings(state);
-  const activity=JSON.stringify(settings.teamEventEffects);
-  if(trainingArchive!==state||trainingInputs?.activity!==activity){
-    trainingArchive=state;
-    trainingInputs={...trainingContext(catalog,{...state,settings,dishType:currentTeamDish(state,settings)}),activity};
-  }
-  return trainingAdvice(catalog,profile,trainingInputs,{confirmedTargets});
+function planFor(p){
+  if(!plansByPartner.has(p))plansByPartner.set(p,growthPlan(catalog,p,growthInputs));
+  return plansByPartner.get(p);
+}
+function trainingFor(p){
+  refreshGrowth();
+  const advice=trainingAdvice(catalog,p,trainingInputs,{confirmedTargets:evolutionMaterials()});
+  return {...advice,growth:growthPlan(catalog,p,growthInputs,advice)};
 }
 function renderTraining(){
-  const partner=trainingPartner();
+  refreshGrowth();
+  const plans=state.profiles.map(planFor).sort(compareGrowth);
+  const group=growthGroup(plans,growthFilter);
+  if(!group.length)growthFilter='all';
+  const partner=group.find(x=>x.p.id===trainingId)?.p||group[0]?.p||plans[0]?.p;
   trainingId=partner?.id||null;
-  const advice=partner?trainingFor(partner,evolutionMaterials()):null;
-  $('content').innerHTML=gameViews.trainingPage(partner,advice);
+  const advice=partner?trainingFor(partner):null;
+  const scroll=document.querySelector('.grow-list')?.scrollTop||0;
+  $('content').innerHTML=gameViews.trainingPage(partner,advice,plans,growthFilter,growthSelected);
+  const list=document.querySelector('.grow-list');
+  if(list)list.scrollTop=scroll;
 }
 function gradeView(detailsOpen) {
   if(!judged)return '';
   const g=lineGrade(catalog,draft,evalLevel,state.settings.threshold);
-  const levels=[draft.level,30,60,TRAINING_LEVEL_CAP].filter((level,i,list)=>level&&list.indexOf(level)===i);
+  const levels=[draft.level,25,30,50,60,TRAINING_LEVEL_CAP].filter((level,i,list)=>level&&list.indexOf(level)===i).sort((a,b)=>a-b);
   let details='<div class="grade-list">'+levels.map(n=>button('eval','Lv.'+n,'','data-level="'+n+'" aria-pressed="'+(n===evalLevel)+'"')).join('')+'</div>';
   if(g.available){
     if(g.score!==null)details+='<div class="grade-caption">Lv.'+g.level+' 路线最高 · '+e(catalog.pokemon.get(g.speciesId).name)+' '+
       help('显示当前形态与该等级可达进化形态中的最高分，按各自同种同等级的最高效率折算。进化条件以实际资料为准，日均产出按现有形态估算。','评分说明')+'</div>';
     details+='<div class="metrics">'+Object.entries({berry:'树果效率',ingredient:'食材效率',skill:'技能效率'}).map(([id,label])=>'<div class="metric"><strong>'+fmt(g.scores[id],1)+'</strong><span>'+label+'</span></div>').join('')+'</div>'+
-      '<details class="training-grade" id="gradeDetails"'+(detailsOpen?' open':'')+'><summary>产出与用途</summary>'+
-      productionView(draft,evalLevel,g.missing)+usesView(draft,evalLevel)+'</details>';
+      '<details class="training-grade" id="gradeDetails"'+(detailsOpen?' open':'')+'><summary>日均产出</summary>'+
+      productionView(draft,evalLevel,g.missing)+'</details>';
   }
-  const advice=trainingFor(draft,evolutionMaterials());
+  const advice=trainingFor(draft);
   const plan='<section class="training-plan">'+gameViews.trainingPlan(advice,draft)+'</section>';
   const save=draft.id?'':'<div class="actions main-actions assessment-save">'+button('save-profile','保存到盒子','primary')+'</div>';
-  return gameViews.gradeSummary(g,advice)+'<div class="assessment">'+details+'</div>'+plan+save;
+  return gameViews.gradeSummary(g,advice)+plan+'<div class="assessment">'+details+'</div>'+save;
 }
 function renderJudge(slide=false){
   const detailsOpen=$('gradeDetails')?.open;
+  const pathOpen=slide&&document.querySelector('.grow-path')?.open;
   const before=document.querySelector('.partner-sheet')?.getBoundingClientRect().top;
   $('content').innerHTML=gameViews.profileActions(judged)+'<div class="split game-split judge-layout'+(judged?' judged':'')+'">'+gameViews.profile(judged)+
     '<section id="gradePanel" class="game-panel result-panel" tabindex="-1">'+gradeView(detailsOpen)+'</section></div>';
   if(!judged&&before<0&&mobileLayout())window.scrollBy(0,document.querySelector('.partner-sheet').getBoundingClientRect().top-before);
+  if(pathOpen)document.querySelector('.grow-path')?.setAttribute('open','');
   syncSegment('.grade-list',slide);formDraft.remember();
 }
 function updateProfile(next,field){
@@ -224,7 +232,9 @@ function updateProfile(next,field){
     if(current&&updated)current.replaceWith(updated);
   }
   if(judged){
+    const pathOpen=document.querySelector('.grow-path')?.open;
     $('gradePanel').innerHTML=gradeView($('gradeDetails')?.open);
+    if(pathOpen)document.querySelector('.grow-path')?.setAttribute('open','');
     syncSegment('.grade-list',false);
     if(mobileLayout())window.scrollBy(0,form.getBoundingClientRect().top-anchor);
   }
@@ -428,6 +438,7 @@ function teamView(){
     document.querySelector('.team-breakdown')?.open??!mobileLayout());
 }
 function renderBox(){
+  refreshGrowth();
   $('content').innerHTML=gameViews.box();
   filterGrid($('boxSearch'));
   formDraft.remember();
@@ -490,9 +501,9 @@ function showPage(path,{restore=false,replace=false,reveal=false}={}){
     else if(draft.id!==saved.id)loadPartner(saved,true);
   }
   if(restore&&path==='box/new'&&profileBaseline)resetPartner();
-  if(restore&&path==='training'&&navigation.selected())trainingId=navigation.selected();
+  if(restore&&path==='training'&&navigation.selected()){trainingId=navigation.selected();growthFilter='all';}
   const next=['box/new','box/profile'].includes(path)?'judge':path.split('/')[0],changed=page!==next;
-  const partnerId=path==='box/profile'?draft.id:path==='training'?trainingPartner()?.id:null;
+  const partnerId=path==='box/profile'?draft.id:path==='training'?trainingId:null;
   if(!restore)navigation.visit(path,{replace,partnerId});
   page=next;
   $('archiveLogin').href=loginReturnUrl();
@@ -1071,7 +1082,7 @@ document.addEventListener('submit',event=>{
   event.preventDefault();
   if(actionPending)return;
   const data=new FormData(form),score=data.get('minScore');
-  boxFilters={specialties:data.getAll('specialty'),berries:data.getAll('berry'),ingredients:data.getAll('ingredient'),
+  boxFilters={growth:data.getAll('growth'),specialties:data.getAll('specialty'),berries:data.getAll('berry'),ingredients:data.getAll('ingredient'),
     shiny:data.has('shiny'),minScore:score===''?null:Number(score)};
   $('boxFilterDialog').close();
   renderBox();
@@ -1112,7 +1123,7 @@ async function boot() {
     allowEdit:()=>!actionPending&&(!recognition||confirm('修改截图会清空校对结果，继续吗？')),
     onEdit:()=>{if(sharedBatchId)clearSharedCapture();discardRecognition();captureProgress();}
   });
-  const viewContext={e,image,monImage,select,number,countInput,input,checkbox,button,recipeChoices,capacityForm,fmt,help,evolutionMaterials,
+  const viewContext={e,image,monImage,planFor,select,number,countInput,input,checkbox,button,recipeChoices,capacityForm,fmt,help,evolutionMaterials,
     read:()=>({catalog,state,draft,locked,foodDraft,recommendedRecipeId,currentTeamReport,teamActivity,teamTarget,teamType,hasTeamResult:Boolean(teamResult?.teams.length),boxSearch,boxFilters,boxSort})};
   gameViews=createGameViews(viewContext);weekViews=createWeekViews({...viewContext,modal:gameViews.modal});viewContext.weekViews=weekViews;
   eventCalendar=new EventCalendarView($('eventCalendar'),{escape:e,help,onFeed:refreshTeamActivity});eventCalendar.load();
@@ -1185,6 +1196,23 @@ async function boot() {
     }
     const capture=event.target.closest('[data-import]');if(capture){openCapture(capture.dataset.import);return;}
     const manual=event.target.closest('[data-import-manual]');if(manual&&!actionPending){$('captureDialog').close();openGameDialog('inventoryDialog');return;}
+    const growth=event.target.closest('[data-growth-id],[data-growth-filter],[data-growth-back]');
+    if(growth&&page==='training'&&!actionPending){
+      if(growth.hasAttribute('data-growth-back')){
+        growthSelected=false;renderTraining();window.scrollTo({top:growthScroll,behavior:'instant'});
+      }else if(growth.dataset.growthFilter){
+        growthFilter=growth.dataset.growthFilter;trainingId=null;growthSelected=false;renderTraining();
+        navigation.select(trainingId);
+        const list=document.querySelector('.grow-list');if(list)list.scrollTop=0;
+        document.querySelector('[data-growth-filter][aria-pressed=true]')?.focus({preventScroll:true});
+      }else{
+        growthScroll=window.scrollY;trainingId=growth.dataset.growthId;growthSelected=true;
+        navigation.select(trainingId);renderTraining();
+        if(mobileLayout())revealTool($('content'),true);
+        else document.querySelector('.grow-row[aria-pressed=true]')?.focus({preventScroll:true});
+      }
+      return;
+    }
     const pot=event.target.closest('[data-pot-add]');if(pot&&!actionPending){$('skillBonus').value=Math.min(200,Math.max(0,Number($('skillBonus').value||0)+Number(pot.dataset.potAdd)));$('actualPot').value='';return;}
     const reset=event.target.closest('[data-pot-reset]');if(reset&&!actionPending){$('skillBonus').value=0;$('actualPot').value='';return;}
     const step=event.target.closest('[data-step]');if(step&&!actionPending){const field=$(step.dataset.step),amount=Number(field.step)||1;field.value=String(Math.max(Number(field.min),Math.min(Number(field.max),Number((Number(field.value||0)+Number(step.dataset.direction)*amount).toFixed(2)))));field.dispatchEvent(new Event('change',{bubbles:true}));return;}
@@ -1200,7 +1228,9 @@ async function boot() {
     if(!target||actionPending)return;
     try {
       if(target.dataset.page){
-        if(target.dataset.page==='training'&&target.dataset.id)trainingId=target.dataset.id;
+        if(target.dataset.page==='training'){
+          trainingId=target.dataset.id||null;growthSelected=!!trainingId;growthFilter='all';growthScroll=window.scrollY;
+        }
         await navigate(target.dataset.page);
       }
       else await perform(()=>action(target.dataset.action,target));
@@ -1232,7 +1262,7 @@ async function boot() {
       } else if(event.target.id==='boxSort'){
         boxSort=event.target.value;renderBox();$('boxSort').focus({preventScroll:true});
       } else if(event.target.id==='trainingPartner'){
-        trainingId=event.target.value;navigation.select(trainingId);renderTraining();
+        trainingId=event.target.value;growthSelected=true;growthFilter='all';navigation.select(trainingId);renderTraining();
       } else if(/^member\d$/.test(event.target.id)){
         await perform(()=>teamSettings());teamResult=null;renderTeam();
       } else if(event.target.id==='goPlusEnabled'){

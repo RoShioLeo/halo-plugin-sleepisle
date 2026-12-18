@@ -11,14 +11,19 @@ const SKILL_ROLES={teamEnergy:'全队回活力',randomEnergy:'回复活力',self
   strength:'增加能量',pot:'料理扩锅',helps:'帮忙支援',shards:'获取梦之碎片'};
 
 export function trainingContext(catalog,{profiles=[],currentTeam=[],settings={},plans=[],inventory={},dishType}={}){
-  const goals=new Set(),target=catalog.recipes.get(settings.mealTargetId);
+  const gaps=new Map(),goals=new Set(),target=catalog.recipes.get(settings.mealTargetId);
   const addMissing=(recipe,servings=1)=>{
-    for(const item of recipe?.ingredients||[])if((inventory[item.id]||0)<item.quantity*servings)goals.add(item.id);
+    for(const item of recipe?.ingredients||[]){
+      const missing=item.quantity*servings-(inventory[item.id]||0);
+      if(missing<=0)continue;
+      goals.add(item.id);
+      if(!gaps.has(item.id))gaps.set(item.id,{recipe,missing});
+    }
   };
   if(target?.type===dishType)addMissing(target);
   for(const plan of plans)addMissing(catalog.recipes.get(plan.recipeId),plan.servings);
   const peers=profiles.map(profile=>({profile,report:production(catalog,profile,settings)})).filter(x=>x.report.available);
-  return {settings,goals,peers,currentTeam,dishType};
+  return {settings,goals,gaps,peers,currentTeam,dishType};
 }
 
 function roleFor(catalog,p,context){

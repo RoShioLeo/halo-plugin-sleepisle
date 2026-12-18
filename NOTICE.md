@@ -8,6 +8,8 @@ The offline phonetic table in `web/core/pinyin-data.js` is generated from [pinyi
 
 ## Game data and calculation references
 
+The growth estimates also use the experience and Dream Shard tables from [nitoyon/pokesleep-tool Exp.ts](https://github.com/nitoyon/pokesleep-tool/blob/90e612cd33a7230dba2faedb2434555395bb2951/src/util/Exp.ts) under the MIT license in `licenses/nitoyon-MIT.txt`.
+
 - [nitoyon/pokesleep-tool](https://github.com/nitoyon/pokesleep-tool), revision `90e612cd33a7230dba2faedb2434555395bb2951`, MIT. Species parameters, multilingual names, natures, berries and main skill tables are adapted into a generated catalog. The efficiency grading approach is informed by `src/util/PokemonRating.ts`; SleepIsle uses its own legal-configuration maximum and makes no claim to reproduce that tool's displayed score. Copyright and license: `licenses/nitoyon-MIT.txt`.
 
 The two Hisuian forms have their debut and skill behavior confirmed in the [official announcement](https://www.pokemonsleep.net/zh/news/343537393738363838363133333834313937/). Ingredient and skill trigger rates use community estimates from the pinned species data.

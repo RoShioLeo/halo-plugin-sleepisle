@@ -1,4 +1,6 @@
 import { UNLOCKS,INGREDIENT_UNLOCKS } from './core/catalog.js';
+import {createGrowthView,keepLabel} from './growth-view.js';
+import {compareGrowth,KEEP_LABELS} from './core/growth.js';
 import {searchTerms} from './core/search.js';
 import {chevronRightIcon,loadingDots} from './icons.js';
 import {lineGrade} from './core/evolution-grade.js';
@@ -40,6 +42,7 @@ export function subskillTone(id){
 }
 export function createGameViews(ctx) {
   const {e,image,monImage,select,number,input,checkbox,button,recipeChoices,help}=ctx;
+  const growthView=createGrowthView(ctx);
   const icon=(name,cls='game-icon')=>image('img/mainskill/'+name+'.png','',cls);
   function memberContent(profile,role,name){
     const label='<span class="member-role">'+e(role)+'</span>';
@@ -59,8 +62,9 @@ export function createGameViews(ctx) {
       [...items].map(({id,name:label,image:art})=>'<label class="box-filter-option"><input type="checkbox" name="'+name+'" value="'+e(id)+'"'+(selected.includes(id)?' checked':'')+'><span>'+image(art,'','')+'<span>'+e(label)+'</span></span></label>').join('')+'</div></fieldset>';
     const specialties=Object.entries(SPECIALTY_LABELS).map(([id,name])=>({id,name,image:SPECIALTY_ICONS[id]}));
     const body='<form id="boxFilterForm" class="box-filter-form"><div class="box-filter-basics">'+
-      input('boxMinScore','评分 ≥',filters.minScore,'type="number" name="minScore" min="0" max="100" step="0.1" inputmode="decimal" placeholder="不限"')+
+      input('boxMinScore','Lv.30 评分 ≥',filters.minScore,'type="number" name="minScore" min="0" max="100" step="0.1" inputmode="decimal" placeholder="不限"')+
       '<label class="checkbox"><input type="checkbox" name="shiny"'+(filters.shiny?' checked':'')+'>只看异色</label></div>'+
+      group('培养建议','growth',Object.entries(KEEP_LABELS).map(([id,name])=>({id,name})),filters.growth||[])+
       group('擅长','specialty',specialties,filters.specialties)+group('树果','berry',catalog.berries.values(),filters.berries)+
       group('食材槽','ingredient',catalog.ingredients.values(),filters.ingredients)+'</form>';
     return modal('boxFilterDialog','筛选伙伴',body,button('clear-box-filters','清除筛选','quiet')+
@@ -102,10 +106,11 @@ export function createGameViews(ctx) {
     };
     const unlocked=sub.filter(item=>item.unlocked),later=sub.filter(item=>!item.unlocked&&item.level<=TRAINING_LEVEL_CAP);
     const empty=complete?'当前无可强化项':partner.level?'核对已解锁副技能':'填写宝可梦等级';
+    const tips=advice.growth?.seed;
     const now=unlocked.length?'<ul class="training-upgrades">'+unlocked.map(row).join('')+'</ul>':'<p class="metadata">'+empty+'</p>';
     const hint=!complete&&unlocked.length?'核对已解锁副技能':unlocked.length>1?'随机强化一项':'';
     const body='<section class="training-skill-panel"><div class="training-skill-line"><h3>'+image(skillIcon,'','game-icon')+'主技能</h3><strong>'+mainLevels+'</strong></div>'+
-      (advice.seedAdvice?'<p class="metadata">'+e(advice.seedAdvice)+'</p>':'')+'</section><section class="training-skill-panel"><h3>副技能</h3>'+now+
+      (tips||advice.seedAdvice?'<p class="metadata">'+e(tips?.mainTip||advice.seedAdvice)+'</p>':'')+'</section><section class="training-skill-panel"><h3>副技能</h3>'+(tips?'<p class="metadata">'+e(tips.subTip)+'</p>':'')+now+
       (hint?'<p class="metadata">'+e(hint)+'</p>':'')+(later.length?'<details class="plain"><summary>查看未解锁项</summary><ul class="training-upgrades">'+later.map(row).join('')+'</ul></details>':'')+'</section>';
     return modal('trainingSkills','技能强化',body,'<button type="button" class="primary" data-dialog-close>完成</button>');
   }
@@ -197,6 +202,7 @@ export function createGameViews(ctx) {
         ? '缺少'+missing.map(text=>text.slice(2)).join('、')
         : missing.join('、');
       const issues=reason&&!singleIssue?'<p class="grade-missing">'+e(reason)+'</p>':'';
+      if(advice?.growth&&advice.growth.kind!=='missing')description=advice.growth.kind==='wait'?'先观望':'建议留用';
       const level=g.level===draft.level?'Lv.'+g.level:'预览 Lv.'+g.level;
       const dex='No.'+String(species.dex).padStart(3,'0');
       return '<button type="button" class="grade-summary" data-picker="species" aria-haspopup="dialog">'+monImage(draft,'')+
@@ -205,17 +211,18 @@ export function createGameViews(ctx) {
         '<span class="grade-verdict'+(!scored||g.score<state.settings.threshold?' below':'')+'">'+(scored?'<strong>'+ctx.fmt(g.score,1)+'</strong>':'')+'<span>'+e(description)+'</span></span>'+
         '<span class="visually-hidden">更换宝可梦</span>'+chevronRightIcon+'</button>'+issues;
     },
-    trainingPage(partner,advice){
+    trainingPage(partner,advice,plans=[],filter='all',selected=false){
       const {catalog,state}=ctx.read();
-      const heading='<div class="game-topline"><h2>培养优化</h2>';
+      const heading='<div class="game-topline grow-heading"><h2>培养清单'+help('默认先看离关键提升不超过 5 级的伙伴。同类建议优先看预计用糖少的。点开成长路线可查产出和花费','培养排序说明')+'</h2>';
       if(!partner)return heading+'</div>'+emptyState('img/misc/box.png','盒子暂无伙伴','<button type="button" class="primary" data-page="box">前往盒子</button>');
       const choices=state.profiles.map(p=>({id:p.id,name:p.nickname||catalog.pokemon.get(p.speciesId).name}));
       const edit=button('edit-profile','编辑资料','tool-action','data-id="'+e(partner.id)+'" data-edit-fields');
       const picker=select('trainingPartner','切换伙伴',choices,partner.id,{inlineLabel:true});
-      const missing=advice.missing?.length?'<p class="grade-missing">'+e(advice.missing.join('、'))+'</p>':'';
-      return heading+edit+'</div><div class="training-layout"><div class="training-partner">'+picker+
-        '</div><section class="training-plan">'+missing+
-        this.trainingPlan(advice,partner)+'</section></div>';
+      const roster=growthView.roster(plans,partner.id,filter);
+      const back='<button type="button" class="tool-action grow-back" data-growth-back>'+chevronRightIcon+'清单</button>';
+      return '<div class="growth-board'+(selected?' has-selection':'')+'">'+heading+back+edit+'</div>'+
+        '<div class="training-layout">'+roster+'<div class="grow-detail"><div class="training-partner">'+picker+
+        '</div><section class="training-plan">'+this.trainingPlan(advice,partner)+'</section></div></div></div>';
     },
     trainingPlan(advice,partner){
       const {catalog,state}=ctx.read();
@@ -252,7 +259,7 @@ export function createGameViews(ctx) {
         '<div><dt>培养建议</dt><dd>'+trainingBadge(advice.tier)+'</dd></div>'+
         '<div><dt>下一步</dt><dd class="training-action">'+e(advice.action)+'</dd></div></dl>'+
         (sameBasis?'':basis)+recommendationLine+note+(advice.materials?evolutionMaterials(catalog,partner.speciesId,advice.materials):'')+later+'</section>';
-      return recommendation+'<div class="training-actions">'+evolves+opener('trainingSkills','技能强化'+skillPreview,image(skill.icon,'','game-icon'))+'</div>'+
+      return (advice.growth?growthView.decision(advice.growth):recommendation)+'<div class="training-actions">'+evolves+opener('trainingSkills','技能强化'+skillPreview,image(skill.icon,'','game-icon'))+'</div>'+
         trainingSkills(advice,skill.icon,partner);
     },
     teamLoading() {
@@ -447,7 +454,7 @@ export function createGameViews(ctx) {
     },
     box() {
       const {catalog,state,boxFilters,boxSearch,boxSort='team'}=ctx.read();
-      const {specialties,berries,ingredients,shiny,minScore}=boxFilters;
+      const {specialties,berries,ingredients,shiny,minScore,growth=[]}=boxFilters;
       const positions=new Map(state.currentTeam.map((id,index)=>[id,index]));
       const rank=id=>positions.get(id)??positions.size;
       const scores=new Map();
@@ -455,8 +462,10 @@ export function createGameViews(ctx) {
         if(!scores.has(p.id))scores.set(p.id,lineGrade(catalog,p,30,state.settings.threshold));
         return scores.get(p.id);
       };
+      const byGrowth=(a,b)=>ctx.planFor?compareGrowth(ctx.planFor(a),ctx.planFor(b)):0;
       const sorts={
-        team:['上阵优先',(a,b)=>rank(a.id)-rank(b.id)],
+        team:['上阵优先',(a,b)=>rank(a.id)-rank(b.id)||byGrowth(a,b)],
+        growth:['培养优先',byGrowth],
         score:['评分从高到低',(a,b)=>(scoreOf(b).score??-1)-(scoreOf(a).score??-1)],
         level:['等级从高到低',(a,b)=>(b.level||0)-(a.level||0)],
         dex:['图鉴编号',(a,b)=>catalog.pokemon.get(a.speciesId).dex-catalog.pokemon.get(b.speciesId).dex],
@@ -464,7 +473,7 @@ export function createGameViews(ctx) {
       };
       const profiles=state.profiles.filter(profile=>{
         const species=catalog.pokemon.get(profile.speciesId);
-        return (!shiny||profile.shiny)&&(!specialties.length||specialties.includes(species.specialty))&&
+        return (!growth.length||growth.includes(ctx.planFor(profile).kind))&&(!shiny||profile.shiny)&&(!specialties.length||specialties.includes(species.specialty))&&
           (!berries.length||berries.includes(species.berry))&&(!ingredients.length||profile.ingredients.some(id=>ingredients.includes(id)));
       });
       if(boxSort==='newest')profiles.reverse();
@@ -481,9 +490,9 @@ export function createGameViews(ctx) {
           '<button type="button" class="partner-card-main" data-action="edit-profile" data-id="'+e(p.id)+'" aria-label="查看'+label+'的鉴定结果">'+monImage(p,'')+
           '<span class="partner-name"><strong>'+e(p.nickname||s.name)+'</strong><small>Lv.'+(p.level||'?')+'</small></span>'+
           (p.nickname?'<small>'+e(s.name)+'</small>':'')+'<span class="partner-facts">'+(positions.has(p.id)?specialtyTag(s):'')+berryLabel(catalog,p)+'</span>'+
-          ingredientRoute(catalog,p)+'</button><div class="partner-card-actions"><label class="checkbox"><input type="checkbox" data-eligible="'+e(p.id)+'" aria-label="'+label+'参与组队"'+(p.eligible?' checked':'')+'>参与组队</label>'+manage+'</div></article>';
+          keepLabel(ctx.planFor?.(p))+ingredientRoute(catalog,p)+'</button><div class="partner-card-actions"><label class="checkbox"><input type="checkbox" data-eligible="'+e(p.id)+'" aria-label="'+label+'参与组队"'+(p.eligible?' checked':'')+'>参与组队</label>'+manage+'</div></article>';
       }).join('');
-      const filterCount=specialties.length+berries.length+ingredients.length+Number(shiny)+Number(minScore!==null);
+      const filterCount=growth.length+specialties.length+berries.length+ingredients.length+Number(shiny)+Number(minScore!==null);
       const sort='<label class="box-sort tool-action" title="'+sorts[boxSort][0]+'">'+
         '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l4-4 4 4M7 3v18m6-4 4 4 4-4M17 21V3"/></svg>'+
         '<span>'+sorts[boxSort][0]+'</span><select id="boxSort" aria-label="盒子排序">'+
