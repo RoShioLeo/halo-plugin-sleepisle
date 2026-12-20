@@ -6,13 +6,11 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.Color
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
 import android.webkit.*
@@ -22,7 +20,7 @@ class MainActivity : Activity() {
     private lateinit var web: WebView
     private lateinit var bridge: InboxBridge
     private var workers: ServiceWorkerController? = null
-    private lateinit var ball: Button
+    private val header by lazy { assets.open("header.js").bufferedReader().use { it.readText() } }
     private var picker: ValueCallback<Array<Uri>>? = null
     private var kind: Kind? = null
     private var networkError = false
@@ -42,33 +40,6 @@ class MainActivity : Activity() {
                 WindowInsets.CONSUMED
             }
         }
-        val bar = LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(6), 0, dp(6), 0)
-        }
-        fun action(title: String, click: () -> Unit) =
-            Button(this, null, android.R.attr.borderlessButtonStyle).apply {
-                text = title
-                isAllCaps = false
-                textSize = 14f
-                setTextColor(Color.rgb(54, 94, 80))
-                setOnClickListener { click() }
-                bar.addView(this, -2, dp(48))
-            }
-        action("截图导入") {
-            AlertDialog.Builder(this).setTitle("导入截图")
-                .setItems(Kind.entries.map { it.label }.toTypedArray()) { _, i ->
-                    kind = Kind.entries[i]
-                    choose(true, false)
-                }.show()
-        }
-        bar.addView(View(this), LinearLayout.LayoutParams(0, 0, 1f))
-        ball = action("开启悬浮球") {
-            if (CaptureService.running) {
-                stopService(Intent(this, CaptureService::class.java))
-            } else enableBall()
-        }
-        root.addView(bar)
         val loading = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
         root.addView(loading, -1, dp(2))
         web = WebView(this)
@@ -100,6 +71,12 @@ class MainActivity : Activity() {
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
                 val uri = req.url
+                if (uri.toString().startsWith(HOME + ".android-action/")) {
+                    if (req.isForMainFrame && req.hasGesture() && onToolPage()) {
+                        handleAction(uri.toString().removePrefix(HOME + ".android-action/"))
+                    }
+                    return true
+                }
                 if (uri.scheme == "https" && uri.authority == mainUrl.authority) return false
                 if (req.isForMainFrame && uri.scheme == "https") {
                     runCatching { startActivity(Intent(Intent.ACTION_VIEW, uri)) }
@@ -114,6 +91,9 @@ class MainActivity : Activity() {
                 networkError = false
                 bridge.started()
             }
+            override fun onPageCommitVisible(view: WebView, url: String) {
+                updateHeader()
+            }
             override fun onReceivedError(view: WebView, req: WebResourceRequest, error: WebResourceError) {
                 if (req.isForMainFrame) retryNetwork()
             }
@@ -122,7 +102,10 @@ class MainActivity : Activity() {
             }
             override fun onPageFinished(view: WebView, url: String) {
                 CookieManager.getInstance().flush()
-                if (!networkError) bridge.finished(url)
+                if (!networkError) {
+                    updateHeader()
+                    bridge.finished(url)
+                }
             }
         }
         web.webChromeClient = object : WebChromeClient() {
@@ -233,8 +216,25 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun updateBall() {
-        ball.text = if (CaptureService.running) "关闭悬浮球" else "开启悬浮球"
+    private fun onToolPage() = web.url?.substringBefore('?')?.substringBefore('#') == HOME
+
+    private fun updateHeader() {
+        if (onToolPage()) {
+            web.evaluateJavascript("($header)({home:'$HOME',running:${CaptureService.running}})", null)
+        }
+    }
+
+    private fun handleAction(action: String) {
+        when (action) {
+            "import" -> AlertDialog.Builder(this).setTitle("导入截图")
+                .setItems(Kind.entries.map { it.label }.toTypedArray()) { _, i ->
+                    kind = Kind.entries[i]
+                    choose(true, false)
+                }.show()
+            "ball" -> if (CaptureService.running) {
+                stopService(Intent(this, CaptureService::class.java))
+            } else enableBall()
+        }
     }
 
     private fun showInbox() {
@@ -249,9 +249,9 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        CaptureService.onRunningChanged = ::updateBall
+        CaptureService.onRunningChanged = ::updateHeader
         if (::web.isInitialized) {
-            updateBall()
+            updateHeader()
             bridge.deliver()
         }
     }
@@ -269,7 +269,11 @@ class MainActivity : Activity() {
     private fun back() {
         web.evaluateJavascript("""(() => {
             const open = Array.from(document.querySelectorAll('dialog[open]')).pop();
-            if (!open) return false;
+            if (!open) {
+                const more = document.querySelector('#appActions [aria-expanded="true"]');
+                if (more) more.click();
+                return !!more;
+            }
             const close = open.querySelector('[data-dialog-close]');
             if (close) close.click(); else open.close();
             return true;
