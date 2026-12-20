@@ -16,6 +16,7 @@
 | [活动日历](event-calendar.md) | 四周 banner、活动修正、官方来源、字镜存档与 AI 整理 |
 | [活动组队加成](team-events.md) | 佳节 2026、近一年公告复盘、可计算的加成和公告整理工具 |
 | [AI 服务](ai-services.md) | 模型建议、后台图片 / 公告测试、错误提示与请求兼容 |
-| [安卓分享导入](android-share.md) | 安装到桌面、截图分享、多图预览、暂存与登录衔接 |
+| [安卓客户端](android-client.md) | APK 安装、系统分享、悬浮截屏、权限、构建与验收 |
+| [安卓网页分享](android-share.md) | 安装到桌面、截图分享、多图预览、暂存与登录衔接 |
 
 第三方数据、素材和代码来源见仓库根目录的 [NOTICE](../NOTICE.md)，原始来源提交与校验值见 [data-inputs.json](data-inputs.json)。
