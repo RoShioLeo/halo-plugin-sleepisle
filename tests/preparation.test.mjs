@@ -217,12 +217,12 @@ test('a completed meal advances the forecast to the next scheduled uncooked meal
   assert.equal(saved.hours,0);
   assert.deepEqual(savedPreparation(saved,planningAt),{hours:0,forecastAt:next.toISOString()});
 });
-test('legacy cooking receipts give an estimate only until a recorded bag time is available',()=>{
+test('cooking history never substitutes for a recorded inventory snapshot',()=>{
   const state=setup(),planningAt=new Date(2026,10,30,11);
   assert.equal(preparationTiming(state,{},planningAt).hours,0);
   state.meals=[{time:new Date(2026,10,30,8).toISOString()},null,{time:'bad'},{time:new Date(2026,10,29,18).toISOString()}];
-  assert.equal(inventoryTime(state),new Date(2026,10,30,8).getTime());
-  assert.equal(preparationTiming(state,{},planningAt).hours,3);
+  assert.equal(inventoryTime(state),null);
+  assert.equal(preparationTiming(state,{},planningAt).hours,0);
   state.inventoryRecordedAt=new Date(2026,10,30,10,30).toISOString();
   assert.equal(preparationTiming(state,{},planningAt).hours,.5);
   state.inventoryRecordedAt=new Date(2026,9,30).toISOString();
@@ -244,8 +244,8 @@ test('fractional preparation hours survive validation and a predicted plan canno
   await assert.rejects(()=>store.confirmMeal(imported.revision,actual,now()),/未到该餐次/);
   assert.deepEqual(store.load().inventory,imported.inventory);
   const cooked=await store.confirmMeal(imported.revision,actual,lunch);assert.equal(cooked.mealPlanning.status,'cooked');assert.equal(cooked.meals.length,1);
-  assert.equal(cooked.inventoryRecordedAt,lunch.toISOString());
-  assert.equal(cooked.meals[0].time,cooked.inventoryRecordedAt);
+  assert.equal(cooked.inventoryRecordedAt,imported.inventoryRecordedAt);
+  assert.equal(cooked.meals[0].time,lunch.toISOString());
 });
 test('updating a bag rebases the remaining preparation instead of adding the same time twice',()=>{
   const state=setup(),options={hours:4.5,forecastAt:new Date(2026,10,30,12).toISOString()};

@@ -118,7 +118,7 @@ test('changing box order preserves stored order and sends unscored entries to th
   for(const [boxSort,first] of Object.entries({team:0,level:0,score:1,dex:1,oldest:0,newest:1})){
     const ui=createGameViews({read:()=>({catalog,state,boxFilters,boxSearch:'',boxSort}),e:String,fmt:String,
       image:blank,input:blank,monImage:blank,button:blank,number:blank});
-    assert.equal(ui.box().match(/data-action="edit-profile" data-id="([^"]+)"/)[1],original[first]);
+    assert.equal(ui.box().match(/data-action="view-profile" data-id="([^"]+)"/)[1],original[first]);
     assert.deepEqual(profiles.map(p=>p.id),original);
   }
 });

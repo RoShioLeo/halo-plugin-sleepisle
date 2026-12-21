@@ -279,8 +279,7 @@ export class Store {
       s.completedMeal=slot;
       if(single)Object.assign(s.mealPlanning,{status:'cooked',recipeLevel:meal.recipeLevel,capacity:meal.capacity.total,strength:meal.strength,
         currentPlanId:s.plans.some(p=>p.id===s.mealPlanning.currentPlanId)?s.mealPlanning.currentPlanId:null});
-      s.inventoryRecordedAt=new Date(now).toISOString();
-      s.meals.push({id:uuid(),slot,slotOffset:new Date(slot).getTimezoneOffset(),time:s.inventoryRecordedAt,recipeId:meal.recipe.id,recipe:meal.recipe.name,used:meal.used});
+      s.meals.push({id:uuid(),slot,slotOffset:new Date(slot).getTimezoneOffset(),time:new Date(now).toISOString(),recipeId:meal.recipe.id,recipe:meal.recipe.name,used:meal.used});
     });
   }
   importBackup(expected,input) {

@@ -28,12 +28,12 @@ function renderBox(profiles,currentTeam=[],filters={}){
     fmt:(n,decimals)=>n.toLocaleString('zh-CN',{maximumFractionDigits:decimals}),help:empty,input:empty,number:empty,button:empty
   }).box();
 }
-const displayedPartners=box=>[...box.matchAll(/data-action="edit-profile" data-id="([^"]+)"/g)].map(([,id])=>id);
+const displayedPartners=box=>[...box.matchAll(/data-action="view-profile" data-id="([^"]+)"/g)].map(([,id])=>id);
 
 test('the box renders saved partners with berry output on their original cards',()=>{
   const p=profile('93'),box=renderBox([p],[p.id]);
   assert.match(box,/class="partner-card-berry"/);
-  assert.match(box,/data-action="edit-profile" data-id="p-93"/);
+  assert.match(box,/data-action="view-profile" data-id="p-93"/);
   assert.doesNotMatch(box,/training-card|training-badge/);
 });
 

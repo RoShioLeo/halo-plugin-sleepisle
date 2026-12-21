@@ -124,6 +124,20 @@ test('the compact calendar keeps the dates and expands only weeks with events',(
   assert.match(empty,/aria-current="date"/);
 });
 
+test('expanded event weeks share a sheet and only the first row shows weekdays',()=>{
+  const entry=period('holiday','2026-12-14T04:00','2026-12-28T03:59');
+  const event={...entry.event,title:'「佳节2026」',periods:[entry.period]};
+  const view=Object.assign(Object.create(EventCalendarView.prototype),{
+    root:{},e:String,help:()=>'',expanded:true,feed:{enabled:true,events:[event]},
+  });
+  view.render(new Date('2026-12-16T12:00'));
+  const expanded=view.root.innerHTML.split('id="calendarFull"')[1];
+  assert.equal(expanded.match(/class="calendar-sheet"/g)?.length,1);
+  assert.equal(expanded.match(/class="calendar-week-row"/g)?.length,2);
+  assert.equal(expanded.match(/<small>一<\/small>/g)?.length,1);
+  assert.equal(expanded.match(/data-calendar-entry=/g)?.length,2);
+});
+
 test('the planning notice shows only the last units consumed as extras, including mixed uses',()=>{
   const meal={ok:true,base:{milk:3,honey:7},extra:{milk:2,tail:4,leek:1},remaining:{milk:0,honey:0,tail:0,leek:7}};
   assert.deepEqual(exhaustedExtras(meal),[['milk',2],['tail',4]]);
@@ -137,7 +151,7 @@ function context(state=initialState()){
   const empty=()=>'';
   const ctx={read:()=>({catalog,state,draft:example,teamType:'curry',currentTeamReport:{available:true,score:100}}),
     e:String,fmt:(n,d=0)=>n.toFixed(d),image:empty,monImage:empty,help:empty,number:empty,input:empty,
-    button:(action,label,cls,extra)=>'<button '+extra+'>'+label+'</button>'};
+    button:(action,label,cls,extra)=>'<button data-action="'+action+'" '+extra+'>'+label+'</button>'};
   return ctx;
 }
 test('partner skill cards use base values and show help only when there is a detail',()=>{
@@ -194,24 +208,24 @@ test('box controls use the identity of the partner in their own card',()=>{
   assert.equal(cards.length,2);
   cards.forEach(([card],i)=>{
     const {id}=state.profiles[i];
-    assert.equal(card.match(/data-action="edit-profile" data-id="([^"]+)"/)?.[1],id);
+    assert.equal(card.match(/data-action="view-profile" data-id="([^"]+)"/)?.[1],id);
     assert.equal(card.match(/data-eligible="([^"]+)"/)?.[1],id);
     assert.ok(card.includes('data-id="'+id+'" aria-haspopup="dialog"'));
     assert.match(card,/>管理<\/button>/);
   });
 });
 
-test('training keeps the partner switch visible and labels the verdict and action separately',()=>{
+test('training uses the roster and opens read-only details before editing',()=>{
   const state=initialState(),partner=profile('157');
   state.profiles=[partner];
-  const ui=createGameViews({...context(state),select:(id,label,choices,value,options)=>{
-    assert.equal(id,'trainingPartner');
-    assert.equal(value,partner.id);
-    assert.equal(options.inlineLabel,true);
-    return label;
-  }});
+  const ui=createGameViews(context(state));
   const page=ui.trainingPage(partner,trainingAdvice(catalog,partner));
-  assert.match(page,/切换伙伴/);
+  assert.doesNotMatch(page,/切换伙伴|编辑资料/);
+  assert.match(page,/查看资料/);
+  assert.match(page,/评分与产出/);
+  const info=ui.partnerInfo(partner,false);
+  assert.match(info,/data-action="edit-profile"/);
+  assert.doesNotMatch(info,/<input|<select|评分/);
   assert.doesNotMatch(page,/mini-route/);
   assert.match(page,/<dt>培养建议<\/dt>.*<dt>下一步<\/dt>/);
   assert.match(page,/技能强化.*training-preview/);

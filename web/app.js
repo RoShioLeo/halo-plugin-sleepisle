@@ -182,21 +182,35 @@ function renderTraining(){
   const advice=partner?trainingFor(partner):null;
   const scroll=document.querySelector('.grow-list')?.scrollTop||0;
   $('content').innerHTML=gameViews.trainingPage(partner,advice,plans,growthFilter,growthSelected);
+  const grades=$('trainingGrade');
+  if(grades)grades.parentElement.addEventListener('toggle',()=>{
+    if(grades.isConnected&&grades.parentElement.open&&!grades.childElementCount)renderPartnerGrade(partner,partner.level||30);
+  });
   const list=document.querySelector('.grow-list');
   if(list)list.scrollTop=scroll;
 }
-function gradeView(detailsOpen) {
-  if(!judged)return '';
-  const g=lineGrade(catalog,draft,evalLevel,state.settings.threshold);
-  const levels=[draft.level,25,30,50,60,TRAINING_LEVEL_CAP].filter((level,i,list)=>level&&list.indexOf(level)===i).sort((a,b)=>a-b);
-  let details='<div class="grade-list">'+levels.map(n=>button('eval','Lv.'+n,'','data-level="'+n+'" aria-pressed="'+(n===evalLevel)+'"')).join('')+'</div>';
+function gradeDetails(partner,g,level,detailsOpen){
+  const levels=[partner.level,25,30,50,60,TRAINING_LEVEL_CAP].filter((n,i,list)=>n&&list.indexOf(n)===i).sort((a,b)=>a-b);
+  let details='<div class="grade-list">'+levels.map(n=>button('eval','Lv.'+n,'','data-level="'+n+'" aria-pressed="'+(n===level)+'"')).join('')+'</div>';
   if(g.available){
     if(g.score!==null)details+='<div class="grade-caption">Lv.'+g.level+' 路线最高 · '+e(catalog.pokemon.get(g.speciesId).name)+' '+
       help('显示当前形态与该等级可达进化形态中的最高分，按各自同种同等级的最高效率折算。进化条件以实际资料为准，日均产出按现有形态估算。','评分说明')+'</div>';
     details+='<div class="metrics">'+Object.entries({berry:'树果效率',ingredient:'食材效率',skill:'技能效率'}).map(([id,label])=>'<div class="metric"><strong>'+fmt(g.scores[id],1)+'</strong><span>'+label+'</span></div>').join('')+'</div>'+
       '<details class="training-grade" id="gradeDetails"'+(detailsOpen?' open':'')+'><summary>日均产出</summary>'+
-      productionView(draft,evalLevel,g.missing)+'</details>';
+      productionView(partner,level,g.missing)+'</details>';
   }
+  return details;
+}
+function renderPartnerGrade(partner,level){
+  const g=lineGrade(catalog,partner,level,state.settings.threshold);
+  const label=g.score==null?(g.missing?.join('、')||'按用途比较'):fmt(g.score,1)+' 分';
+  $('trainingGrade').innerHTML='<strong>'+e(label)+'</strong>'+gradeDetails(partner,g,level,$('gradeDetails')?.open);
+  syncSegment('.grade-list',false);
+}
+function gradeView(detailsOpen) {
+  if(!judged)return '';
+  const g=lineGrade(catalog,draft,evalLevel,state.settings.threshold);
+  const details=gradeDetails(draft,g,evalLevel,detailsOpen);
   const advice=trainingFor(draft);
   const plan='<section class="training-plan">'+gameViews.trainingPlan(advice,draft)+'</section>';
   const save=draft.id?'':'<div class="actions main-actions assessment-save">'+button('save-profile','保存到盒子','primary')+'</div>';
@@ -206,7 +220,7 @@ function renderJudge(slide=false){
   const detailsOpen=$('gradeDetails')?.open;
   const pathOpen=slide&&document.querySelector('.grow-path')?.open;
   const before=document.querySelector('.partner-sheet')?.getBoundingClientRect().top;
-  $('content').innerHTML=gameViews.profileActions(judged)+'<div class="split game-split judge-layout'+(judged?' judged':'')+'">'+gameViews.profile(judged)+
+  $('content').innerHTML=gameViews.profileActions(judged,Boolean(draft.id),history.state?.from==='training')+'<div class="split game-split judge-layout'+(judged?' judged':'')+'">'+gameViews.profile(judged)+
     '<section id="gradePanel" class="game-panel result-panel" tabindex="-1">'+gradeView(detailsOpen)+'</section></div>';
   if(!judged&&before<0&&mobileLayout())window.scrollBy(0,document.querySelector('.partner-sheet').getBoundingClientRect().top-before);
   if(pathOpen)document.querySelector('.grow-path')?.setAttribute('open','');
@@ -311,6 +325,7 @@ function renderFood(){
   for(const id of expanded)if($(id))$(id).open=true;
   $('mealResult').classList.toggle('has-meal',Boolean(meal));
   syncSegment('.meal-timing');
+  refreshTimeHint(now);
   formDraft.remember();
 }
 function refreshFoodClock(){
@@ -323,7 +338,7 @@ function syncMeal(now=new Date()){
   }
   const plan=state.mealPlanning;
   if(!foodDraftPending&&plan?.kind==='single'){
-    Object.assign(foodDraft,{type:state.dishType,mealRecipe:plan.currentPlanId?plan.recipeId:mealRecipeChoice(plan),
+    Object.assign(foodDraft,{type:state.dishType,mealRecipe:plan.status==='cooked'?'auto':plan.currentPlanId?plan.recipeId:mealRecipeChoice(plan),
       currentPlanId:plan.status==='planned'?plan.currentPlanId:'',recipeLevel:state.settings.recipeLevels[plan.recipeId]||1,
       avoidOtherRecipes:plan.avoidOtherRecipes,...savedPreparation(plan,now)});
   }
@@ -356,7 +371,39 @@ function refreshCookingTime(field,now){
   $('capacityTotal').textContent=forecast.capacity;
   $('readyReservations').innerHTML=gameViews.readyReservations();
   document.querySelector('#supplyDetails .team-supply').outerHTML=forecast.supply;
+  refreshTimeHint(now);
   formDraft.remember();
+}
+let timeWorker=null;
+function refreshTimeHint(now=new Date()){
+  timeWorker?.terminate();timeWorker=null;
+  const el=$('mealTimeHint');
+  if(!el)return;
+  const timing=preparationTiming(state,foodDraft,now);
+  el.hidden=timing.previousMeal;el.replaceChildren();
+  if(el.hidden)return;
+  const worker=timeWorker=new Worker(new URL('planning-worker.js',import.meta.url),{type:'module'});
+  const close=()=>{worker.terminate();if(worker===timeWorker)timeWorker=null;};
+  worker.onerror=()=>{close();el.hidden=true;};
+  worker.onmessage=({data})=>{
+    if(timeWorker!==worker||!el.isConnected){close();return;}
+    close();
+    const hint=data.result;
+    if(!hint){el.hidden=true;return;}
+    const format=at=>at<=+now?'现在':(new Date(at).toDateString()!==now.toDateString()?'明天 ':'')+new Date(at).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});
+    const same=hint.at!=null&&Math.floor(hint.at/60000)===Math.floor(+timing.at/60000);
+    const title=hint.at==null?hint.reason:(hint.manual?'最早可做 ':'建议 ')+format(hint.at);
+    const recipe=getRecipe(catalog,hint.recipeId);
+    const gain=hint.initial&&hint.strength>hint.initial?' · 能量 +'+fmt(hint.strength-hint.initial):'';
+    const dish=hint.manual?'':'<span>'+image(recipe.image,'','')+e(recipe.name)+gain+'</span>';
+    const item=hint.item==='camp'?'好露营券':hint.item==='whistle'?'帮手哨子':'';
+    const note=item?'<small>用'+item+' · 预计'+format(hint.itemAt)+'可做</small>':'';
+    const use=hint.at!=null&&!same?button('apply-time','采用','tool-action','data-at="'+hint.at+'"'):'';
+    const info=help('给下一餐留 1 小时。'+(hint.manual?'按主料备齐时间估算。':'每半小时比较规划收益，增量按本餐最早可做时刻计算。')+
+      (item?'道具仅供参考，未计入背包。':''),'推荐时间说明');
+    el.innerHTML='<div><strong>'+e(title)+info+'</strong>'+dish+note+'</div>'+use;
+  };
+  worker.postMessage({job:'time',catalog:catalog.data,state,options:{...foodDraft},now});
 }
 function runMealPlanner(options,now){
   return new Promise((resolve,reject)=>{
@@ -485,6 +532,7 @@ function syncSegment(selector,slide=false){
   segmentPositions.set(selector,to);
 }
 function render(slide=false) {
+  if(page!=='food'){timeWorker?.terminate();timeWorker=null;}
   document.querySelector('.workspace-bar').hidden=page==='islands';
   const activeTab=page==='judge'?'box':page;
   document.querySelectorAll('.tabs [role=tab][data-page]').forEach(x=>x.setAttribute('aria-selected',String(x.dataset.page===activeTab)));
@@ -498,10 +546,10 @@ function showPage(path,{restore=false,replace=false,reveal=false}={}){
   if(restore&&path==='box/profile'){
     const saved=state.profiles.find(p=>p.id===navigation.selected());
     if(!saved){path='box';navigation.visit('box',{replace:true});}
-    else if(draft.id!==saved.id)loadPartner(saved,true);
+    else if(draft.id!==saved.id||judged)loadPartner(saved,false);
   }
   if(restore&&path==='box/new'&&profileBaseline)resetPartner();
-  if(restore&&path==='training'&&navigation.selected()){trainingId=navigation.selected();growthFilter='all';}
+  if(restore&&path==='training'&&navigation.selected()){trainingId=navigation.selected();growthFilter='all';growthSelected=true;}
   const next=['box/new','box/profile'].includes(path)?'judge':path.split('/')[0],changed=page!==next;
   const partnerId=path==='box/profile'?draft.id:path==='training'?trainingId:null;
   if(!restore)navigation.visit(path,{replace,partnerId});
@@ -538,7 +586,7 @@ function resetPartner(){
   draft=catalog.profile({speciesId:'9',level:1,skillLevel:1});profileBaseline=null;judged=false;
 }
 function returnToBox(){
-  if(history.state?.from==='box')navigation.leave('box');
+  if(history.state?.from==='box'||history.state?.from==='training')navigation.leave('box');
   else showPage('box',{replace:true,reveal:true});
 }
 function flushArchiveRender(){
@@ -570,6 +618,7 @@ function refreshReservePlans(){
   $('readyReservations').innerHTML=gameViews.readyReservations();
   const count=state.plans.length+Object.values(state.minimum).filter(n=>n>0).length;
   $('reserveCount').textContent=count||'';
+  refreshTimeHint();
   $('mealResult').classList.toggle('has-meal',Boolean(meal));
 }
 async function persist(operation){
@@ -630,7 +679,11 @@ async function action(name,target) {
   else if(name==='choose-island'){picturePicker.refresh('weekIslandId',target.dataset.id);updateWeekFields(target.dataset.id);openGameDialog('weekDialog',true);}
   else if(name==='judge'){draft=readProfile();judged=true;evalLevel=nullable('level')||30;renderJudge();revealTool($('content'),true);animateReveal($('gradePanel'));}
   else if(name==='revise-profile'){revealTool(document.querySelector('.partner-sheet'),true);}
-  else if(name==='eval'){draft=readProfile();judged=true;evalLevel=Number(target.dataset.level);renderJudge(true);document.querySelector('.grade-list [aria-pressed=true]')?.focus({preventScroll:true});}
+  else if(name==='eval'){
+    if(page==='training')renderPartnerGrade(trainingPartner(),Number(target.dataset.level));
+    else{draft=readProfile();judged=true;evalLevel=Number(target.dataset.level);renderJudge(true);}
+    document.querySelector('.grade-list [aria-pressed=true]')?.focus({preventScroll:true});
+  }
   else if(name==='leave-islands')navigation.leave('box');
   else if(name==='return-box')returnToBox();
   else if(name==='new-profile'){resetPartner();showPage('box/new',{reveal:true});}
@@ -642,10 +695,17 @@ async function action(name,target) {
     loadPartner(state.profiles.find(x=>x.id===draft.id)||state.profiles.at(-1),true);
     returnToBox();status(store instanceof AccountStore?'已保存到账号盒子':'已保存到本机盒子');
   }
+  else if(name==='view-profile'){
+    const saved=state.profiles.find(x=>x.id===target.dataset.id);if(!saved)return;
+    $('partnerInfo')?.remove();
+    $('content').insertAdjacentHTML('beforeend',gameViews.partnerInfo(saved,page==='box'));
+    openGameDialog('partnerInfo',true);
+  }
   else if(name==='edit-profile'){
     const saved=state.profiles.find(x=>x.id===target.dataset.id);if(!saved)return;
-    loadPartner(saved,true);showPage('box/profile',{reveal:true});
-    if(target.hasAttribute('data-edit-fields')&&mobileLayout())revealTool(document.querySelector('.partner-sheet'),true);
+    $('partnerInfo')?.close();
+    if(page==='training')navigation.select(saved.id);
+    loadPartner(saved,false);showPage('box/profile',{reveal:true});
   }
   else if(name==='manage-profile'){
     const profile=state.profiles.find(p=>p.id===target.dataset.id);
@@ -697,6 +757,14 @@ async function action(name,target) {
       if(!previous)throw new Error('上一餐已确认');
       editMealTime(previous);
     }else editMealTime(name==='prepare-next-meal'?nextMealPreparation(now,state.settings.mealHours,completedMealSlots(state),state).at:null);
+    refreshCookingTime($('cookingTime'),now);
+  }
+  else if(name==='apply-time'){
+    const now=new Date(),at=Number(target.dataset.at);
+    if(mealWindow(at).key!==mealWindow(preparationTiming(state,foodDraft,now).at).key){
+      renderFood();return;
+    }
+    editMealTime(new Date(Math.max(at,+now)).toISOString());
     refreshCookingTime($('cookingTime'),now);
   }
   else if(name==='plan-meal'){
@@ -1014,14 +1082,11 @@ function enrichChoices(field,items) {
   return items.map(raw=>{
     const item={...raw},key=String(item.id);
     const mon=['species','batchSpecies'].includes(field)?catalog.pokemon.get(key):null;
-    const owned=field==='trainingPartner'||/^member\d/.test(field)?state.profiles.find(p=>p.id===key):null;
+    const owned=/^member\d/.test(field)?state.profiles.find(p=>p.id===key):null;
     const recipe=catalog.recipes.get(key)||(key.startsWith('mixed-')?mixedRecipe(key.slice(6)):null);
     if(mon){item.specialty={kind:mon.specialty,label:SPECIALTY_LABELS[mon.specialty]||'复合',icon:SPECIALTY_ICONS[mon.specialty]};item.image=field==='species'&&draft.shiny?(mon.shinyImage||mon.image):mon.image;item.symbol='?';item.hint='No.'+String(mon.dex).padStart(3,'0')+(!mon.image?' · 暂无图片':'');item.search=mon.dex+' '+mon.key;item.kind='pokemon-option';}
     else if(owned){const sp=catalog.pokemon.get(owned.speciesId);item.name=owned.nickname||sp.name;item.image=owned.shiny?sp.shinyImage:sp.image;item.hint='Lv.'+(owned.level||'?')+' · '+sp.name;item.partnerMeta={level:'Lv.'+(owned.level||'?')};item.aliases=sp.aliases;
-      if(field==='trainingPartner'){
-        item.hint='Lv.'+(owned.level||'?')+' · '+(SPECIALTY_LABELS[sp.specialty]||'复合');
-        item.search=sp.name+' '+sp.dex;delete item.partnerMeta;
-      }else item.disabled=Array.from({length:5},(_,i)=>'member'+i).some(id=>id!==field&&val(id)===key);
+      item.disabled=Array.from({length:5},(_,i)=>'member'+i).some(id=>id!==field&&val(id)===key);
       item.kind='pokemon-option';}
     else if(recipe){item.image=recipe.image||mixedRecipe(state.dishType).image;item.hint=recipe.mixed||/^recognizedRecipe\d+$/.test(field)?'':('Lv.'+(state.settings.recipeLevels[recipe.id]||1)+' · '+recipe.quantity+' 个食材');item.foods=/^recognizedRecipe\d+$/.test(field)?[]:recipe.ingredients.map(x=>({...catalog.ingredients.get(x.id),quantity:x.quantity}));item.search=item.foods.map(x=>[x.name,...x.aliases].join(' ')).join(' ');item.kind='recipe-option';}
     else if(catalog.ingredients.has(key)){const food=catalog.ingredients.get(key);item.image=food.image;item.aliases=food.aliases;item.hint=/^recognizedFood\d+$/.test(field)?'':item.quantity?'×'+item.quantity:food.energy+' 基础能量';item.kind='ingredient-option';}
@@ -1261,8 +1326,6 @@ async function boot() {
         meal=null;teamResult=null;renderShared();if(focused&&field.isConnected)field.focus();status('营地加成已保存');
       } else if(event.target.id==='boxSort'){
         boxSort=event.target.value;renderBox();$('boxSort').focus({preventScroll:true});
-      } else if(event.target.id==='trainingPartner'){
-        trainingId=event.target.value;growthSelected=true;growthFilter='all';navigation.select(trainingId);renderTraining();
       } else if(/^member\d$/.test(event.target.id)){
         await perform(()=>teamSettings());teamResult=null;renderTeam();
       } else if(event.target.id==='goPlusEnabled'){
@@ -1299,6 +1362,7 @@ async function boot() {
         refreshReserveCards();
       } else if(event.target.id==='mealRecipe'){
         editMealDraft({mealRecipe:val('mealRecipe'),currentPlanId:''});
+        refreshTimeHint();
         $('readyReservations').innerHTML=gameViews.readyReservations();
       } else if(event.target.id==='currentRecipeLevel'){
         const level=nullable('currentRecipeLevel'),recipeId=meal?.recipe.id;

@@ -8,14 +8,7 @@ export const MAX_PLANNED_MEAL_USES=21;
 const boundedHours=(from,to)=>Math.max(0,Math.min(MAX_HOURS,(to-from)/HOUR));
 
 export function inventoryTime(state){
-  if(state.inventoryRecordedAt)return Date.parse(state.inventoryRecordedAt);
-  // Older archives only recorded the time of a confirmed cook.
-  let latest=null;
-  for(const meal of state.meals||[]){
-    const time=typeof meal?.time==='string'?Date.parse(meal.time):NaN;
-    if(Number.isFinite(time)&&(latest===null||time>latest))latest=time;
-  }
-  return latest;
+  return state.inventoryRecordedAt?Date.parse(state.inventoryRecordedAt):null;
 }
 
 export function inventoryHours(state,at,now=at){
