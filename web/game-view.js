@@ -40,6 +40,19 @@ export function subskillTone(id){
   if(id.includes('Bonus')||id==='Berry Finding S'||id==='Skill Level Up M')return 'gold';
   return id==='Skill Level Up S'||id.endsWith('M')||id.endsWith('L')?'blue':'';
 }
+// Team and research bonuses without a numeric rate in the production model.
+const bonusLabels=new Map([
+  ['Helping Bonus','+5%'],['Sleep EXP Bonus','+14%'],
+  ['Research EXP Bonus','+9%'],['Dream Shard Bonus','+6%']
+]);
+function subskillAmount(skill){
+  if(!skill)return '';
+  const fx=skill.effects;
+  const rate=fx.speed??fx.ingredient??fx.skill??fx.energyBonus;
+  if(rate!=null)return '+'+Math.round(rate*100)+'%';
+  const quantity=fx.berries??fx.carry??fx.skillLevel;
+  return quantity!=null?'+'+quantity:bonusLabels.get(skill.id)||'';
+}
 export function createGameViews(ctx) {
   const {e,image,monImage,select,number,input,checkbox,button,recipeChoices,help}=ctx;
   const growthView=createGrowthView(ctx);
@@ -225,18 +238,24 @@ export function createGameViews(ctx) {
       return '<div class="growth-board'+(selected?' has-selection':'')+'">'+heading+back+'</div>'+
         '<div class="training-layout">'+roster+'<div class="grow-detail"><div class="training-partner">'+picker+
         '</div><section class="training-plan">'+this.trainingPlan(advice,partner)+
-        '<details class="partner-assessment"><summary>评分与产出</summary><div id="trainingGrade"></div></details></section></div></div></div>';
+        '<details class="partner-assessment"><summary>评分与产出<span id="gradeValue"></span></summary><div id="trainingGrade" class="assessment"></div></details></section></div></div></div>';
     },
     partnerInfo(p,fromBox){
       const {catalog}=ctx.read(),s=catalog.pokemon.get(p.speciesId);
       const interval=p.observedFrequency||(p.level&&p.nature?actualFrequency(catalog,p):null);
       const field=(key,value)=>'<div><dt>'+key+'</dt><dd>'+e(value??'—')+'</dd></div>';
       const identity='<div class="info-identity">'+monImage(p,'')+'<div><strong>'+e(p.nickname||s.name)+'</strong>'+
-        '<small>'+[p.nickname?s.name:'','Lv.'+(p.level||'—'),SPECIALTY_LABELS[s.specialty],{male:'雄性',female:'雌性'}[p.gender],p.shiny?'异色':''].filter(Boolean).map(e).join(' · ')+'</small></div>'+berryLabel(catalog,p)+'</div>';
-      const facts='<dl class="partner-facts">'+field('性格',catalog.natures.get(p.nature)?.name)+field('携带上限',carryCapacity(catalog,p))+
-        field('帮忙间隔',interval?Math.floor(interval/60)+'分'+interval%60+'秒':null)+
-        field('共同睡眠',p.sleepHours==null?null:p.sleepHours+' 小时')+field('睡眠缎带',p.ribbon?[0,200,500,1000,2000][p.ribbon]+' 小时':'未佩戴')+'</dl>';
-      const subs=p.subskills.map((id,i)=>'<div class="info-sub'+(p.level<UNLOCKS[i]?' is-locked':'')+'"><small>Lv.'+UNLOCKS[i]+'</small><span>'+e(catalog.subskills.get(id)?.name||'—')+'</span></div>').join('');
+        '<small>'+[p.nickname?s.name:'','Lv.'+(p.level||'—'),{male:'雄性',female:'雌性'}[p.gender],p.shiny?'异色':''].filter(Boolean).map(e).join(' · ')+'</small></div>'+specialtyTag(s)+'</div>';
+      const carry=carryCapacity(catalog,p),berry=berryDetails(catalog,p);
+      const facts='<dl class="info-facts">'+field('性格',catalog.natures.get(p.nature)?.name)+
+        field('共同睡眠',p.sleepHours==null?null:p.sleepHours+' 小时')+field('睡眠缎带',p.ribbon?[0,200,500,1000,2000][p.ribbon]+' 小时':'未佩戴')+
+        field('携带上限',carry==null?null:carry+' 个')+field('帮忙间隔',interval?Math.floor(interval/60)+'分'+interval%60+'秒':null)+
+        '<div><dt>树果</dt><dd>'+(berry?image(berry.image,berry.name,'')+' ×'+(berry.quantity??'—'):'—')+'</dd></div></dl>';
+      const subs=p.subskills.map((id,i)=>{
+        const skill=catalog.subskills.get(id);
+        return '<div class="info-sub'+(p.level<UNLOCKS[i]?' is-locked':'')+'"><small>Lv.'+UNLOCKS[i]+'</small>'+
+          '<span>'+e(skill?.name||'—')+'</span><b>'+e(subskillAmount(skill))+'</b></div>';
+      }).join('');
       return modal('partnerInfo','伙伴资料','<div class="partner-info">'+identity+facts+ingredientRoute(catalog,p)+mainSkillCard(catalog,p,true)+subs+'</div>',
         (fromBox?'<button type="button" class="tool-action" data-page="training" data-id="'+e(p.id)+'">培养清单</button>':'')+
         button('edit-profile','编辑','primary','data-id="'+e(p.id)+'"'));

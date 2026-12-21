@@ -223,8 +223,13 @@ test('training uses the roster and opens read-only details before editing',()=>{
   assert.doesNotMatch(page,/切换伙伴|编辑资料/);
   assert.match(page,/查看资料/);
   assert.match(page,/评分与产出/);
+  assert.match(page,/id="trainingGrade" class="assessment"/);
   const info=ui.partnerInfo(partner,false);
   assert.match(info,/data-action="edit-profile"/);
+  assert.doesNotMatch(info,/class="partner-facts"/);
+  assert.equal(info.match(/<dt>/g).length,6);
+  assert.match(info,/Lv\.10<\/small><span>帮忙速度S<\/span><b>\+7%<\/b>/);
+  assert.match(info,/持有上限提升L<\/span><b>\+18<\/b>/);
   assert.doesNotMatch(info,/<input|<select|评分/);
   assert.doesNotMatch(page,/mini-route/);
   assert.match(page,/<dt>培养建议<\/dt>.*<dt>下一步<\/dt>/);

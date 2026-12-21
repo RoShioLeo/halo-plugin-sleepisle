@@ -203,9 +203,11 @@ function gradeDetails(partner,g,level,detailsOpen){
 }
 function renderPartnerGrade(partner,level){
   const g=lineGrade(catalog,partner,level,state.settings.threshold);
-  const label=g.score==null?(g.missing?.join('、')||'按用途比较'):fmt(g.score,1)+' 分';
-  $('trainingGrade').innerHTML='<strong>'+e(label)+'</strong>'+gradeDetails(partner,g,level,$('gradeDetails')?.open);
-  syncSegment('.grade-list',false);
+  const slide=!!$('trainingGrade').childElementCount;
+  $('gradeValue').textContent=g.score==null?'':'Lv.'+level+' · '+fmt(g.score,1)+' 分';
+  const missing=g.score==null?'<p class="grade-caption">'+e(g.missing?.join('、')||'按用途比较')+'</p>':'';
+  $('trainingGrade').innerHTML=gradeDetails(partner,g,level,$('gradeDetails')?.open)+missing;
+  syncSegment('.grade-list',slide);
 }
 function gradeView(detailsOpen) {
   if(!judged)return '';
