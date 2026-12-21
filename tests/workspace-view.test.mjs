@@ -322,6 +322,15 @@ test('the island graphic and weekly editor remain separate accessible controls',
   assert.match(html,/data-page="islands" aria-label="岛屿管理"/);
   assert.match(html,/data-dialog="weekDialog" aria-label="编辑本周小岛"/);
   assert.ok(html.split('</button>')[0].includes(settingsIcon));
+  assert.doesNotMatch(html,/week-camp/);
+  const state=initialState();
+  state.settings.goodCamp=true;
+  const active=createWeekViews({...context(state),image:(path,alt,cls)=>'<img class="'+cls+'" src="'+path+'">'}).summary();
+  assert.match(active,/class="week-bonus"><b[^>]*>[^<]+<\/b><span class="week-camp"[^>]*><img class="week-camp-badge"/);
+  assert.match(active,/aria-label="编辑本周小岛，好露营券生效"/);
+  assert.doesNotMatch(active.replace(/<[^>]*>/g,''),/好露营券|\d+\/\d+\s*–/);
+  state.week.key='';
+  assert.match(createWeekViews(context(state)).summary(),/本周待更新/);
 });
 
 test('bonus controls remain independent and the active island reflects the current settings',()=>{

@@ -19,15 +19,13 @@ export function createWeekViews(ctx){
     return '<div class="berry-selection-count"><span id="weekBerryCount">'+favorites.length+' / 3</span></div><div class="week-berry-grid">'+tiles+'</div><div id="weekPrimaryBerries">'+primaryFields(id,favorites,favorites[0])+'</div>';
   }
   function summary(){
-    const {state}=ctx.read(),island=islandById(state.islandId),monday=weekKey(),review=state.week.key!==monday;
-    const start=new Date(monday+'T12:00'),end=new Date(start);end.setDate(start.getDate()+6);
-    const date=d=>d.getMonth()+1+'/'+d.getDate();
-    const camp=state.settings.goodCamp?image('img/misc/camp.png','好露营券生效','week-camp-badge'):'';
+    const {state}=ctx.read(),island=islandById(state.islandId),review=state.week.key!==weekKey();
+    const camp=state.settings.goodCamp?'<span class="week-camp" title="好露营券生效">'+image('img/misc/camp.png','','week-camp-badge')+'</span>':'';
     return '<button type="button" class="week-management" data-page="islands" aria-label="岛屿管理" title="岛屿管理">'+
       '<span class="week-land-art">'+image(island.image,'','')+settingsIcon+'</span></button>'+
-      '<button type="button" class="week-summary" data-dialog="weekDialog" aria-label="编辑本周小岛">'+
-      '<span class="week-summary-copy"><span class="week-name"><strong>'+e(island.name)+'</strong><b title="岛屿加成">+'+state.settings.areaBonus+'%</b>'+camp+'</span>'+
-      '<small>'+(review?'本周待更新':'')+'<span>'+date(start)+' – '+date(end)+'</span></small></span>'+
+      '<button type="button" class="week-summary" data-dialog="weekDialog" aria-label="编辑本周小岛'+(camp?'，好露营券生效':'')+'">'+
+      '<span class="week-summary-copy"><span class="week-name"><strong>'+e(island.name)+'</strong>'+(review?'<small>本周待更新</small>':'')+'</span>'+
+      '<span class="week-bonus"><b title="岛屿加成">+'+state.settings.areaBonus+'%</b>'+camp+'</span></span>'+
       '<span class="week-summary-icons"><span class="week-dish-icon">'+image(mixedRecipe(state.dishType).image,'','')+
       '<small>'+e(DISH_TYPES[state.dishType])+'</small></span><span class="week-summary-berries">'+
       (state.favorites.length?berryImages(state.favorites):'<small>树果待选</small>')+'</span></span></button>';
