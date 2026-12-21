@@ -869,7 +869,7 @@ html[data-color-scheme=dark] .team-swap-side [data-swap=out]{color:#FFA789}
 }
 .training-actions>.game-entry+.game-entry,.training-grade{border-top:1px solid var(--line)}
 .training-actions>.game-entry:hover:not(:disabled){background:transparent;color:var(--accent)}
-:is(.training-actions,.training-grade) .game-icon{width:24px;height:24px;flex:none}
+:is(.training-actions,.training-grade,.grow-path>summary,.partner-assessment>summary) .game-icon{width:24px;height:24px;flex:none;border-radius:50%}
 .training-grade>.grade-list{margin-top:4px}
 .training-grade>:last-child{margin-bottom:0}
 .training-grade .metrics{margin:12px 0 16px;gap:0}
@@ -1481,8 +1481,11 @@ details[open]>summary::after{transform:rotate(90deg)}
 .grow-back svg{transform:rotate(180deg)}
 .grow-detail .training-actions>.game-entry,.grow-detail .grow-path>summary,.partner-assessment>summary{
   display:flex;align-items:center;gap:10px;min-height:var(--training-row);padding:8px 0;margin:0;
-  font-size:15px;line-height:22px;font-weight:500;cursor:pointer
+  font-size:15px;line-height:22px;font-weight:500;cursor:pointer;color:var(--ink)
 }
+.grow-detail :is(.grow-path,.partner-assessment)>summary:hover{color:var(--accent)}
+.grow-detail .grow-path>summary>span{text-align:right;min-width:0}
+.grow-detail .grow-path>summary::after,.partner-assessment>summary::after{color:var(--muted)}
 .grow-detail .training-actions>.game-entry{border-width:0}
 .grow-detail .training-actions>.game-entry+.game-entry{border-top:1px solid var(--line)}
 .grow-detail .entry-arrow,.grow-detail summary::after{width:16px;flex:none;justify-content:center}

@@ -238,7 +238,8 @@ export function createGameViews(ctx) {
       return '<div class="growth-board'+(selected?' has-selection':'')+'">'+heading+back+'</div>'+
         '<div class="training-layout">'+roster+'<div class="grow-detail"><div class="training-partner">'+picker+
         '</div><section class="training-plan">'+this.trainingPlan(advice,partner)+
-        '<details class="partner-assessment"><summary>评分与产出<span id="gradeValue"></span></summary><div id="trainingGrade" class="assessment"></div></details></section></div></div></div>';
+        '<details class="partner-assessment"><summary>'+image('img/misc/calendar-research.png','','game-icon')+
+        '评分与产出<span id="gradeValue"></span></summary><div id="trainingGrade" class="assessment"></div></details></section></div></div></div>';
     },
     partnerInfo(p,fromBox){
       const {catalog}=ctx.read(),s=catalog.pokemon.get(p.speciesId);

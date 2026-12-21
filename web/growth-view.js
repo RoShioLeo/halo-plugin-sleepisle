@@ -68,7 +68,8 @@ export function createGrowthView(ctx){
         '<small>'+e(s.unlock||'未记录解锁项')+(s.score==null?'':' · '+amount(s.score)+' 分')+'</small></div></li>';
     }).join('');
     const title=plan.focus.metric==='all'?'复合专精':plan.focus.name+(plan.focus.metric==='berry'?'能量':plan.focus.metric==='skill'?'发动':'');
-    return '<details class="grow-path"><summary>'+(plan.expense?'成长与花费':'成长路线')+'<span>'+e(title)+' / 日</span></summary>'+budget(plan)+
+    return '<details class="grow-path"><summary>'+image('img/misc/calendar-growth.png','','game-icon')+
+      (plan.expense?'成长与花费':'成长路线')+'<span>'+e(title)+' / 日</span></summary>'+budget(plan)+
       '<ol>'+rows+'</ol><p class="metadata">按各阶段已满足进化条件估算，不含本周加成。'+
       (plan.focus.pattern?'食材组合 '+plan.focus.pattern+'，按目标食材产量比较。':'')+'</p></details>';
   }
