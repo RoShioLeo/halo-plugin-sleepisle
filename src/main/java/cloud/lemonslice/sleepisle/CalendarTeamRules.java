@@ -30,7 +30,7 @@ final class CalendarTeamRules {
         Map.entry("惡","dark"), Map.entry("鋼","steel"), Map.entry("妖精","fairy"));
     private static final Map<String,String> BERRIES = Map.ofEntries(
         Map.entry("柿仔果","persim"), Map.entry("蘋野果","leppa"), Map.entry("橙橙果","oran"),
-        Map.entry("金枕果","grepa"), Map.entry("金玉果","durin"), Map.entry("莓莓果","rawst"),
+        Map.entry("萄葡果","grepa"), Map.entry("金枕果","durin"), Map.entry("莓莓果","rawst"),
         Map.entry("櫻子果","cheri"), Map.entry("零餘果","chesto"), Map.entry("勿花果","figy"),
         Map.entry("椰木果","pamtre"), Map.entry("芒芒果","mago"), Map.entry("木子果","lum"),
         Map.entry("文柚果","sitrus"), Map.entry("墨莓果","bluk"), Map.entry("番荔果","yache"),

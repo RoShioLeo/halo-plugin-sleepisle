@@ -13,6 +13,24 @@ import {searchTerms} from '../web/core/search.js';
 import {createGameViews} from '../web/game-view.js';
 
 const recognized=raw=>normalizePokemon(catalog,{pokemon:raw}).profile.speciesId;
+test('all berry names resolve to their own type, sprite and partner across Chinese scripts',()=>{
+  const pairs=[
+    ['persim','normal','柿仔果'],['leppa','fire','苹野果','蘋野果'],['oran','water','橙橙果'],
+    ['grepa','electric','萄葡果'],['durin','grass','金枕果'],['rawst','ice','莓莓果'],
+    ['cheri','fighting','樱子果','櫻子果'],['chesto','poison','零余果','零餘果'],['figy','ground','勿花果'],
+    ['pamtre','flying','椰木果'],['mago','psychic','芒芒果'],['lum','bug','木子果'],
+    ['sitrus','rock','文柚果'],['bluk','ghost','墨莓果'],['yache','dragon','番荔果'],
+    ['wiki','dark','异奇果','異奇果'],['belue','steel','靛莓果'],['pecha','fairy','桃桃果']
+  ];
+  assert.equal(catalog.berries.size,pairs.length);
+  for(const [id,type,name,tw=name] of pairs){
+    const berry=catalog.berries.get(id);
+    assert.deepEqual([berry.type,berry.name,berry.image],[type,name,'img/berries/'+id+'.png']);
+    for(const text of new Set([name,tw]))assert.equal(catalog.single('berries',text)?.id,id);
+  }
+  for(const p of catalog.pokemon.values())assert.equal(catalog.berries.get(p.berry)?.type,p.type,p.id);
+  assert.equal(recognized({speciesName:'六尾',berryName:'蘋野果'}),'37');
+});
 test('box potential takes the best grade on each legal line without mutating the actual partner',()=>{
   for(const s of catalog.pokemon.values()){
     if(!s.available)continue;

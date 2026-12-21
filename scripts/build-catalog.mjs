@@ -28,13 +28,17 @@ for (const match of read('ingredients.ts').matchAll(/export const (\w+): Ingredi
 const ingMap = Object.fromEntries(ingredients.map(x=>[x.id,x]));
 const berryDefs = {
  normal:['persim','柿仔果',28],fire:['leppa','苹野果',27],water:['oran','橙橙果',31],
- electric:['grepa','金枕果',25],grass:['durin','金玉果',30],ice:['rawst','莓莓果',32],
+ electric:['grepa','萄葡果',25],grass:['durin','金枕果',30],ice:['rawst','莓莓果',32],
  fighting:['cheri','樱子果',27],poison:['chesto','零余果',32],ground:['figy','勿花果',29],
  flying:['pamtre','椰木果',24],psychic:['mago','芒芒果',26],bug:['lum','木子果',24],
- rock:['sitrus','文柚果',30],ghost:['bluk','墨莓果',26],dragon:['yache','释陀果',35],
+ rock:['sitrus','文柚果',30],ghost:['bluk','墨莓果',26],dragon:['yache','番荔果',35],
  dark:['wiki','异奇果',31],steel:['belue','靛莓果',33],fairy:['pecha','桃桃果',26]
 };
-const berries = Object.entries(berryDefs).map(([type,[id,name,base]])=>({id,type,name,base,image:'img/berries/'+id+'.png'}));
+const traditionalBerries={leppa:'蘋野果',cheri:'櫻子果',chesto:'零餘果',wiki:'異奇果'};
+const berries = Object.entries(berryDefs).map(([type,[id,name,base]])=>({
+  id,type,name,base,image:'img/berries/'+id+'.png',
+  ...(traditionalBerries[id]?{aliases:[traditionalBerries[id]]}:{})
+}));
 const updated='2026-12-08';
 const pokemonAliases={
  'Growlithe (Hisui)':['卡蒂狗（洗翠的样子）','卡蒂狗（洗翠的樣子）','洗翠卡蒂狗','Hisuian Growlithe','Growlithe (Hisuian Form)'],
