@@ -412,7 +412,7 @@ export function createGameViews(ctx) {
       const clock='<div class="field cooking-time"><span class="field-caption"><label for="cookingTime">料理时间</label>'+
         help(forecast.help,'食材预测说明')+button('cook-now','此刻','cook-now',timing.currentMealDone?'disabled title="这餐已确认"':'')+'</span>'+
         '<input id="cookingTime" type="time" step="60" aria-describedby="cookingTimeDate" value="'+e(forecast.clock)+'"></div>';
-      const preparation='<div class="forecast-preparation">'+clock+prepare+'</div><div id="mealTimeHint" aria-live="polite" hidden></div>'+
+      const preparation='<div class="forecast-preparation">'+clock+prepare+'</div><div id="mealTimeHint" role="status" aria-atomic="true" aria-busy="true"></div>'+
         button('plan-meal','规划'+forecast.mealLabel,'primary meal-plan-action','id="planMeal"');
       const inventory='<details id="supplyDetails"><summary>背包与食材收益</summary>'+
         '<div class="section-caption"><h3>背包 · '+total+'</h3><button type="button" class="tool-action" data-dialog="inventoryDialog">手动修改</button></div>'+
@@ -423,7 +423,7 @@ export function createGameViews(ctx) {
       const cooking='<section class="game-panel cooking-sheet"><input type="hidden" id="dishType" value="'+type+'">'+
         '<div class="meal-choice-heading"><span>'+e(DISH_TYPES[type])+'</span>'+
         '<button type="button" class="tool-action" data-dialog="foodConditions">规划条件 · <span id="capacityTotal">'+forecast.capacity+'</span> 锅位</button></div>'+
-        foodMealRecipe(forecast.mealLabel)+'<div id="readyReservations" aria-live="polite">'+readyReservations()+'</div>'+preparation+inventory+options+'</section>';
+        foodMealRecipe(forecast.mealLabel)+preparation+'<div id="readyReservations" aria-live="polite">'+readyReservations()+'</div>'+inventory+options+'</section>';
       return '<div class="split game-split meal-layout"><section class="game-panel result-panel" id="mealResult" tabindex="-1">'+result+'</section>'+
         cooking+'</div>'+
         bag+reserve+planEditor+conditions+levels+recipeSupplyDialog({...ctx,modal},now);

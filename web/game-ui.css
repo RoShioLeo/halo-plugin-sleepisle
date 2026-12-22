@@ -379,9 +379,9 @@ html{scrollbar-gutter:stable}
 .cooking-slot .field-caption{justify-content:flex-end}
 .cooking-time>input{width:100%;min-width:0;min-height:46px;padding-inline:10px;border-radius:12px;font-variant-numeric:tabular-nums}
 .cooking-time .help-popup{white-space:pre-line}
-.forecast-preparation .cooking-slot{flex:1.7 1 165px}
+.forecast-preparation .cooking-slot{flex:1.7 1 152px}
 .cooking-slot .meal-timing{margin:0}
-.cooking-slot .meal-timing button{min-height:36px;padding:4px;font-size:13px;white-space:nowrap}
+.cooking-slot .meal-timing button{min-height:36px;padding:4px 2px;font-size:13px;white-space:nowrap}
 .capture-kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 .recipe-levels-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-top:16px}
 .recipe-level-tile{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;padding:12px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
@@ -1488,7 +1488,7 @@ details[open]>summary::after{transform:rotate(90deg)}
 #partnerInfo>.dialog-heading,#partnerInfo>.dialog-actions{padding-inline:var(--dialog-padding)}
 #partnerInfo>.dialog-body{margin:0;scrollbar-width:thin;scrollbar-gutter:auto;padding:0}
 #partnerInfo .partner-info{width:calc(100cqi - 2 * var(--dialog-padding));margin-inline-start:var(--dialog-padding);padding-block:12px}
-.info-identity,#mealTimeHint:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:12px}
+.info-identity{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .info-identity>img{width:64px;height:64px;object-fit:contain}
 .info-identity>div{flex:1;min-width:0;overflow-wrap:anywhere}
 .info-identity strong{font-size:18px}
@@ -1517,14 +1517,28 @@ details[open]>summary::after{transform:rotate(90deg)}
   .grow-detail .training-plan{--training-row:52px}
   .growth-board.has-selection .grow-heading{margin-bottom:12px}
 }
-#mealTimeHint{border-top:1px solid var(--line);margin:14px 0 0;padding-top:12px;font-size:14px}
-#mealTimeHint>div{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;min-width:0}
-#mealTimeHint strong,#mealTimeHint>div>span{display:inline-flex;align-items:center;gap:6px}
+.skeleton{display:block;background:color-mix(in srgb,var(--muted) 17%,transparent);border-radius:4px}
+@media(prefers-reduced-motion:no-preference){
+  .skeleton{animation:skeleton-pulse 1.25s ease-in-out infinite alternate}
+  @keyframes skeleton-pulse{from{opacity:.5}to{opacity:1}}
+}
+/* Keep the plan action anchored through loading, dish, item and empty states. */
+#mealTimeHint{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  border-top:1px solid var(--line);margin-top:14px;padding-top:12px;min-height:calc(13px + 4rem);
+  font-size:14px;line-height:20px;font-variant-numeric:tabular-nums
+}
+#mealTimeHint .hint-placeholder{flex:1;display:grid;gap:12px}
+.hint-placeholder .skeleton:first-child{width:min(50%,132px);height:14px}
+.hint-placeholder .skeleton:last-child{width:min(70%,196px);height:12px}
+#mealTimeHint .hint-copy{min-width:0;display:grid;gap:2px}
+#mealTimeHint .hint-summary,.hint-dish{display:flex;align-items:center;gap:8px}
 #mealTimeHint strong{color:var(--isle-green);white-space:nowrap}
-#mealTimeHint>div>span,#mealTimeHint small{font-size:12px;color:var(--muted)}
-#mealTimeHint img{width:28px;height:28px;object-fit:contain}
-#mealTimeHint small{width:100%}
-#mealTimeHint .tool-action{flex:none;color:var(--isle-green);background:var(--sleep-mint);padding:0 12px;border-radius:10px}
+#mealTimeHint small,#mealTimeHint .hint-dish{color:var(--muted);font-size:12px;line-height:18px}
+#mealTimeHint .hint-dish{gap:6px;overflow-wrap:anywhere}
+#mealTimeHint img{flex:none;width:22px;height:22px;object-fit:contain}
+#mealTimeHint .tool-action{flex:none;min-height:44px;color:var(--isle-green);background:var(--sleep-mint);padding:0 12px;border-radius:10px}
+#readyReservations:not(:empty){margin-bottom:16px}
 .grow-decision{padding:4px 0}
 .grow-tags{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px}
 .grow-tags>span:not(.inline-help){font-size:13px;line-height:20px;padding:4px 10px;border-radius:10px;background:var(--surface)}

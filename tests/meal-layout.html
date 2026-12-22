@@ -1,0 +1,84 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>食材规划布局检查</title>
+<pre id="report"></pre>
+<iframe title="食材规划" height="900" style="border:0"></iframe>
+<script type="module">
+import {initialState,STORAGE_KEY} from './core/storage.js';
+
+const frame=document.querySelector('iframe'),report=document.querySelector('#report');
+const check=(ok,message)=>{if(!ok)throw new Error(message);};
+const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function until(ready){
+  for(let i=0;i<150;i++){if(ready())return;await pause(40);}
+  throw new Error('等待超时 '+ready);
+}
+async function verify(){
+  const win=frame.contentWindow;
+  const get=selector=>win.document.querySelector(selector);
+  const box=selector=>get(selector).getBoundingClientRect();
+  await until(()=>get('#mealTimeHint[aria-busy="false"]'));
+  await win.document.fonts.ready;
+  check(!get('[data-action="adjust-meal"]'),'多余的重算按钮');
+  const pending=[];
+  win.Worker=class {
+    postMessage(message){check(message.job==='time','意外的请求');pending.push(this);}
+    terminate(){}
+  };
+  const choose=async slot=>{
+    const n=pending.length;
+    get('[data-action="prepare-'+slot+'-meal"]').click();
+    if(slot!=='previous')await until(()=>pending.length>n);
+    await pause(40);
+    return pending.at(-1);
+  };
+  const result={at:Date.now()+3600000,recipeId:'HONEY_GATHER_CHOCOLATE_WAFFLES',
+    usedQuantity:102,capacity:115,item:'whistle',itemAt:Date.now()};
+  for(const width of [320,360,390,768,1024,1280]){
+    frame.width=width;
+    await pause(250);
+    const reference=box('#planMeal'),clockTop=box('#cookingTime').top;
+    const measure=label=>{
+      const clock=box('#cookingTime'),slot=box('.meal-timing'),plan=box('#planMeal');
+      const delta=plan.top-reference.top;
+      const key=width+' '+label;
+      check(Math.abs(delta)<=1,key+' 规划按钮偏移 '+delta);
+      check(Math.abs(clock.top-clockTop)<=1,key+' 料理时间偏移');
+      check(Math.abs(plan.left-clock.left)<=1&&Math.abs(plan.right-slot.right)<=1,key+' 左右边距');
+      check(Math.abs(clock.top-slot.top)<=1&&Math.abs(clock.bottom-slot.bottom)<=1,key+' 控件上下边缘');
+      check(win.document.documentElement.scrollWidth<=win.innerWidth,key+' 横向溢出');
+      const hint=get('#mealTimeHint');
+      check(hint.scrollWidth<=hint.clientWidth&&hint.scrollHeight<=hint.clientHeight+1,key+' 提示溢出');
+    };
+    const stale=await choose('next');
+    check(get('#mealTimeHint[aria-busy="true"] .skeleton'),'缺少骨架');
+    measure('加载中');
+    const current=await choose('current');
+    stale.onmessage({data:{result}});
+    check(get('#mealTimeHint .skeleton'),'旧结果覆盖了新请求');
+    current.onmessage({data:{result}});
+    check(get('#mealTimeHint [data-action="apply-time"]'),'缺少采用按钮');
+    measure('长菜名和道具');
+    (await choose('next')).onmessage({data:{result:null}});
+    measure('无结果');
+    (await choose('current')).onerror();
+    measure('失败');
+    await choose('previous');
+    measure('上一餐');
+    (await choose('current')).onmessage({data:{result:{...result,manual:true,item:null}}});
+    measure('手选菜谱');
+    report.textContent+=width+'px 通过\n';
+  }
+}
+try{
+  check(location.hostname==='127.0.0.1'&&!localStorage.getItem(STORAGE_KEY),'请使用空白本地预览环境');
+  const state=initialState();
+  state.inventory={milk:25};state.dishType='dessert';
+  localStorage.setItem(STORAGE_KEY,JSON.stringify(state));
+  try{frame.src='./#/food';await verify();}
+  finally{frame.remove();localStorage.removeItem(STORAGE_KEY);}
+  report.dataset.result='pass';
+}catch(error){
+  report.textContent+=error.stack;report.dataset.result='fail';
+}
+</script>

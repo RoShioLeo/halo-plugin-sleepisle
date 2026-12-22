@@ -299,7 +299,7 @@ function mealView(now=new Date()) {
     const needed={...meal.used};
     for(const use of earlierMealUses(state,slot))for(const id of Object.keys(needed))needed[id]+=use.used[id]||0;
     const wait=waitForIngredients(needed,state.inventory,currentForecast(catalog,state),elapsed);
-    return heading+notice(meal.issues,true)+(!previousMeal&&!wait.ready?'<p class="metadata">'+(wait.hours==null?'队伍无法补齐缺料':'预计还需 '+wait.hours+' 小时备齐')+'</p>':'')+'<div class="actions">'+button('adjust-meal','调整用料')+'</div>';
+    return heading+notice(meal.issues,true)+(!previousMeal&&!wait.ready?'<p class="metadata">'+(wait.hours==null?'队伍无法补齐缺料':'预计还需 '+wait.hours+' 小时备齐')+'</p>':'');
   }
   const rows=ingredients().filter(x=>(meal.used[x.id]||0)>0);
   const depleted=new Set(meal.cooked?[]:exhaustedExtras(meal).map(([id])=>id));
@@ -311,7 +311,7 @@ function mealView(now=new Date()) {
   const table='<div class="table-wrap"><table><thead><tr><th>食材</th><th>总量</th>'+
     (meal.cooked?'':'<th>主料</th><th>追加</th><th>剩余</th>')+'</tr></thead><tbody>'+amounts+'</tbody></table></div>';
   const confirmMeal=meal.projected?'':laterMeal?'<span class="metadata">未到餐次</span>':button('confirm-meal','已按此做饭','primary');
-  const actions=meal.cooked?'':'<div class="actions">'+confirmMeal+button('adjust-meal','调整用料','quiet')+'</div>';
+  const actions=meal.cooked||!confirmMeal?'':'<div class="actions">'+confirmMeal+'</div>';
   return heading+'<div class="meal-items">'+table+'<details id="mealDetails"><summary>配餐明细</summary>'+metrics+'</details></div>'+actions;
 }
 function renderFood(){
@@ -382,29 +382,42 @@ function refreshTimeHint(now=new Date()){
   const el=$('mealTimeHint');
   if(!el)return;
   const timing=preparationTiming(state,foodDraft,now);
-  el.hidden=timing.previousMeal;el.replaceChildren();
-  if(el.hidden)return;
-  const worker=timeWorker=new Worker(new URL('planning-worker.js',import.meta.url),{type:'module'});
+  const show=html=>{
+    el.innerHTML=html;
+    el.setAttribute('aria-busy','false');
+  };
+  const message=text=>show('<small>'+e(text)+'</small>');
+  if(timing.previousMeal)return message('上一餐仅用现有库存');
+  el.setAttribute('aria-busy','true');
+  el.innerHTML='<div class="hint-placeholder" aria-hidden="true"><i class="skeleton"></i><i class="skeleton"></i></div>';
+  let worker;
+  try{worker=timeWorker=new Worker(new URL('planning-worker.js',import.meta.url),{type:'module'});}
+  catch{return message('暂时无法估算');}
   const close=()=>{worker.terminate();if(worker===timeWorker)timeWorker=null;};
-  worker.onerror=()=>{close();el.hidden=true;};
+  const failed=()=>{
+    if(timeWorker===worker&&el.isConnected)message('暂时无法估算');
+    close();
+  };
+  worker.onmessageerror=worker.onerror=failed;
   worker.onmessage=({data})=>{
     if(timeWorker!==worker||!el.isConnected){close();return;}
     close();
     const hint=data.result;
-    if(!hint){el.hidden=true;return;}
+    if(!hint)return message(data.error?'暂时无法估算':'暂无可推荐的料理');
     const format=at=>at<=+now?'现在':(new Date(at).toDateString()!==now.toDateString()?'明天 ':'')+new Date(at).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});
     const same=hint.at!=null&&Math.floor(hint.at/60000)===Math.floor(+timing.at/60000);
     const full=!hint.manual&&hint.usedQuantity===hint.capacity;
     const title=hint.at==null?hint.reason:hint.at<=+now?(full?'建议现在做':'现在可做'):(hint.manual?'最早可做 ':'建议 ')+format(hint.at);
     const recipe=getRecipe(catalog,hint.recipeId);
-    const portion=full?'预计满锅':'预计 '+hint.usedQuantity+'/'+hint.capacity+' 份';
-    const dish=hint.manual?'':'<span>'+image(recipe.image,'','')+e(recipe.name)+' · '+portion+'</span>';
+    const portion=hint.manual?'':full?'预计满锅':'预计 '+hint.usedQuantity+'/'+hint.capacity+' 份';
+    const dish=hint.manual?'':'<span class="hint-dish">'+image(recipe.image,'','')+e(recipe.name)+'</span>';
     const item=hint.item==='camp'?'好露营券':hint.item==='whistle'?'帮手哨子':'';
     const note=item?'<small>用'+item+' · 预计'+format(hint.itemAt)+'可做</small>':'';
     const use=hint.at!=null&&!same?button('apply-time','采用','tool-action','data-at="'+hint.at+'"'):'';
-    el.innerHTML='<div><strong>'+e(title)+'</strong>'+dish+note+'</div>'+use;
+    show('<div class="hint-copy"><div class="hint-summary"><strong>'+e(title)+'</strong><small>'+portion+'</small></div>'+dish+note+'</div>'+use);
   };
-  worker.postMessage({job:'time',catalog:catalog.data,state,options:{...foodDraft},now});
+  try{worker.postMessage({job:'time',catalog:catalog.data,state,options:{...foodDraft},now});}
+  catch{failed();}
 }
 function runMealPlanner(options,now){
   return new Promise((resolve,reject)=>{
@@ -775,11 +788,6 @@ async function action(name,target) {
     target.innerHTML=loadingDots+'正在规划';
     try{await recommendMeal(recipeId);renderFood();revealTool($('mealResult'));}
     finally{if(target.isConnected)target.textContent=label;}
-  }
-  else if(name==='adjust-meal'){
-    const plan=state.mealPlanning;
-    await recommendMeal(plan.recipeId,plan.selectionMode,{...plan,...savedPreparation(plan),suggested:false});
-    renderFood();status('用料已更新');
   }
   else if(name==='save-recipe-levels'){
     const levels=[...document.querySelectorAll('#recipeLevelsGrid [data-recipe-level]')].filter(field=>formDraft.edited(field.id)).map(field=>{

@@ -111,6 +111,6 @@ function fixedMeal(catalog,state,saved){
   const shortages=Object.entries(saved.used).filter(([id,n])=>(state.inventory[id]||0)<n)
     .map(([id,n])=>catalog.ingredients.get(id).name+'缺少 '+(n-(state.inventory[id]||0)));
   if(!result.ok||!sameCounts(result.used,saved.used))return {...result,ok:false,planId:saved.id,used:{...saved.used},base,
-    extra:extraCaps,issues:shortages.length?shortages:result.issues||['原方案不可用，请调整用料或换菜。']};
+    extra:extraCaps,issues:shortages.length?shortages:result.issues||['原方案不可用，请重新规划。']};
   return {...result,planId:saved.id};
 }
