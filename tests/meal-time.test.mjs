@@ -36,9 +36,10 @@ test('time suggestions leave one hour, handle midnight, previous meals and the l
   const result=suggestMealTime(catalog,s,milk,at(10,30));
   assert.equal(result.at,null);assert.equal(result.item,'whistle');
 });
-test('waiting for extra filler alone never postpones a meal, even across midnight',()=>{
+test('a full pot never waits for more filler, even across midnight',()=>{
   for(const h of [8,12,18,21,23,1]){
     const s=fixture(8),now=at(h,17);
+    s.settings.actualPot=8;
     s.inventoryRecordedAt=now.toISOString();
     const hint=suggestMealTime(catalog,s,{mealRecipe:'auto'},now);
     assert.equal(hint.at,+now);
@@ -47,8 +48,39 @@ test('waiting for extra filler alone never postpones a meal, even across midnigh
     assert.equal(hint.item,undefined);
   }
 });
+test('automatic timing waits for a fuller pot, but never waits all evening just to add filler',()=>{
+  const now=at(18);
+  for(const [stock,expected,amount] of [[49,at(19),51],[50,at(18,30),51],[45,now,45]]){
+    const s=fixture(stock);
+    s.inventoryRecordedAt=now.toISOString();
+    const hint=suggestMealTime(catalog,s,{},now);
+    assert.equal(hint.at,+expected);
+    assert.equal(hint.usedQuantity,amount);
+    assert.equal(hint.capacity,51);
+    assert.equal(hint.recipeId,milk.mealRecipe);
+    assert.equal(suggestMealTime(catalog,s,milk,now).at,+now);
+  }
+  const s=fixture(8);
+  s.inventoryRecordedAt=now.toISOString();
+  const hint=suggestMealTime(catalog,s,{},now);
+  assert.ok(hint.at>now&&hint.at<at(21));
+  assert.ok(hint.usedQuantity>8&&hint.usedQuantity<51);
+  const planned=selectSingleMeal(catalog,s,planningPreparation(catalog,s,{forecastAt:new Date(hint.at).toISOString()},now),now);
+  assert.equal(hint.usedQuantity,planned.usedQuantity);
+  assert.equal(hint.strength,planned.strength);
+});
+test('protected ingredients never count toward a full pot',()=>{
+  const s=fixture(51),now=at(18);
+  s.inventoryRecordedAt=now.toISOString();
+  s.minimum.milk=2;
+  const hint=suggestMealTime(catalog,s,{},now);
+  assert.equal(hint.at,+at(19));
+  assert.equal(hint.usedQuantity,51);
+  assert.equal(s.inventory.milk,51);
+});
 test('a better recipe can justify a short wait, but not waiting past 22:00',()=>{
   const s=fixture(6),auto={mealRecipe:'auto'};
+  s.settings.actualPot=7;
   s.inventoryRecordedAt=at(18).toISOString();
   const hint=suggestMealTime(catalog,s,auto,at(18));
   assert.equal(hint.recipeId,milk.mealRecipe);

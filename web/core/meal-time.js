@@ -47,6 +47,27 @@ function* mealTimes(start,end){
   if(end>start)yield end;
 }
 
+// Compare later portions of the same dish with the first feasible one.
+// Use the planner's actual allocation, including reserves and collision checks.
+function chooseServing(portions){
+  const first=portions[0];
+  let best=first,bestGain=0;
+  if(first.usedQuantity===first.capacity)return first;
+  for(const meal of portions.slice(1)){
+    if(meal.usedQuantity<=first.usedQuantity||meal.strength<=first.strength)continue;
+    const wait=(meal.at-first.at)/hour;
+    const fill=(meal.usedQuantity-first.usedQuantity)/meal.capacity;
+    // Bound the energy gain even when the first pot is nearly empty.
+    const energy=(meal.strength-first.strength)/meal.strength;
+    const full=meal.usedQuantity===meal.capacity;
+    if(!full&&meal.usedQuantity-first.usedQuantity===1)continue;
+    const gain=(fill+energy)/2+(full ? .09 : 0)-.025*wait-.045*wait*wait;
+    if(gain>bestGain){best=meal;bestGain=gain;}
+    if(full)break;
+  }
+  return best;
+}
+
 export function suggestMealTime(catalog,state,draft,now=new Date()){
   const range=recommendationWindow(state,draft,now);
   if(!range)return null;
@@ -79,29 +100,33 @@ export function suggestMealTime(catalog,state,draft,now=new Date()){
     const itemAt=earliest(start,end,t=>enough(t,item));
     return {at:null,manual,recipeId,item:itemAt==null?null:item,itemAt,reason:recipe.quantity>pot.total?'锅位不足':'预留时间内难以备齐'};
   }
-  // Compare each recipe at its first appearance only. More filler alone
-  // should never move a meal later. Discount waiting in the ranking only.
-  const seen=new Set();
-  let best=null,bestValue=-Infinity,initial=null,previous='';
+  // Rank dishes at first availability, then decide how long to wait for
+  // extra ingredients without switching away from the chosen recipe.
+  const dishes=new Map();
+  let chosen=null,bestValue=-Infinity,initial=null,previous='';
   for(const at of mealTimes(start,forecast.available?end:start)){
     const s=ingredientsAt(at),key=JSON.stringify(s.inventory);
     if(key===previous)continue;
     previous=key;
     const result=selectSingleMeal(catalog,state,options(at),now);
-    if(!result?.ok||!result.usedQuantity||seen.has(result.recipe.id))continue;
-    seen.add(result.recipe.id);
+    if(!result?.ok||!result.usedQuantity)continue;
+    const id=result.recipe.id;
+    const serving={at,recipeId:id,strength:result.strength,used:result.used,
+      usedQuantity:result.usedQuantity,capacity:result.capacity.total,priority:result.priority};
     if(at===start)initial=result.strength;
-    const value=result.strength/(1+0.10*(at-start)/hour);
-    if(result.priority||value>bestValue){
-      bestValue=value;
-      best={at,recipeId:result.recipe.id,strength:result.strength,used:result.used};
-      if(result.priority){
-        best.priority=true;
-        break;
+    if(!dishes.has(id)){
+      dishes.set(id,[]);
+      const value=serving.strength/(1+0.10*(at-start)/hour);
+      if(!chosen?.priority&&(serving.priority||value>bestValue)){
+        chosen=serving;
+        bestValue=value;
       }
     }
+    dishes.get(id).push(serving);
+    if(chosen.priority&&chosen.recipeId===id&&result.emptySlots===0)break;
   }
-  if(!best)return null;
+  if(!chosen)return null;
+  const best=chooseServing(dishes.get(chosen.recipeId));
   const {used,...suggestion}=best;
   if(best.at-start>=hour){
     const boosted=ingredientsAt(start,true);
