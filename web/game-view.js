@@ -17,16 +17,16 @@ import {EVOLUTION_CANDY_ART,EVOLUTION_ITEM_ART} from './core/evolution-material-
 import {createEvolutionView} from './evolution-view.js';
 import {TRAINING_LABELS,TRAINING_LEVEL_CAP} from './core/training-advice.js';
 import {currentForecast,forecastSettings} from './core/week.js';
-import {MEAL_STRATEGIES} from './core/meal-strategy.js';
+import {MEAL_STRATEGIES,mealPreferences} from './core/meal-strategy.js';
 import {reservationStatus} from './core/single-meal.js';
 import {inventoryTime,preparationState} from './core/preparation.js';
 
 const clockFormat=new Intl.DateTimeFormat('zh-CN',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 const dateFormat=new Intl.DateTimeFormat('zh-CN',{month:'numeric',day:'numeric'});
 export const mealStrategyHelp={
-  balanced:'整周能量相近时，优先练级，可指定目标菜谱。',
+  balanced:'保留至少 90% 的预计收益。未指定目标时，优先做本周没做过的低等级菜。',
   energy:'优先提高整周总能量，略偏向周日。',
-  even:'优先练等级低、本周做得少的菜谱。',
+  even:'先做本周没做过的低等级菜，再轮流练级。',
   target:'优先让目标菜谱获得更多经验。'
 };
 const filterEmpty=(forSearch=true)=>'<div class="filter-empty"'+(forSearch?' data-filter-empty hidden':'')+'>'+emptyState('img/mainskill/helps.png','无匹配结果')+'</div>';
@@ -169,14 +169,11 @@ export function createGameViews(ctx) {
     }).join('')+'<button type="button" class="reserve-plan-add" data-dialog="reservePlanDialog" aria-haspopup="dialog"><span aria-hidden="true">+</span><strong>添加预留</strong></button>'+summary;
   }
   function mealStrategyFields(state){
-    const target=state.settings.mealTargetId;
-    const targetId=ctx.read().catalog.recipes.get(target)?.type===state.dishType?target:'';
-    const selected=state.settings.mealStrategy;
-    const strategy=selected==='target'&&!targetId?'balanced':selected;
+    const {mode:strategy,targetId}=mealPreferences(ctx.read().catalog,state);
     const options=Object.entries(MEAL_STRATEGIES).map(([id,label])=>'<option value="'+id+'"'+(strategy===id?' selected':'')+'>'+label+'</option>').join('');
     const description=mealStrategyHelp[strategy];
     return '<div class="meal-strategy-settings"><div class="field"><span class="field-caption"><label for="mealStrategy">规划策略</label>'+help(description,'规划策略说明')+'</span><select id="mealStrategy">'+options+'</select></div>'+
-      '<div id="mealTargetField"'+(['balanced','target'].includes(strategy)?'':' hidden')+'>'+select('mealTarget','目标菜谱',[{id:'',name:'未指定'},...recipeChoices(state.dishType,false)],targetId)+'</div></div>';
+      '<div id="mealTargetField"'+(['balanced','target'].includes(strategy)?'':' hidden')+'>'+select('mealTarget','目标菜谱',[{id:'',name:'未指定'},...recipeChoices(state.dishType,false)],targetId||'')+'</div></div>';
   }
   function foodMealRecipe(mealLabel){
     const {state,foodDraft,recommendedRecipeId}=ctx.read();

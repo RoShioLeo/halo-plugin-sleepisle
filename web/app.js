@@ -401,7 +401,7 @@ function refreshTimeHint(now=new Date()){
     const item=hint.item==='camp'?'好露营券':hint.item==='whistle'?'帮手哨子':'';
     const note=item?'<small>用'+item+' · 预计'+format(hint.itemAt)+'可做</small>':'';
     const use=hint.at!=null&&!same?button('apply-time','采用','tool-action','data-at="'+hint.at+'"'):'';
-    const info=help((hint.manual?'按主料备齐时间估算。':'同一道菜优先早做。每多等 1 小时，换菜需要多约 10% 能量。')+
+    const info=help((hint.manual?'按主料备齐时间估算。':hint.priority?'这道菜等级较低，备齐就做。':'同一道菜优先早做。每多等 1 小时，换菜需要多约 10% 能量。')+
       '早、午餐预留 1 小时，晚餐最多等到 22:00。'+
       (item?'道具仅供参考，未计入背包。':''),'推荐时间说明');
     el.innerHTML='<div><strong>'+e(title)+info+'</strong>'+dish+note+'</div>'+use;

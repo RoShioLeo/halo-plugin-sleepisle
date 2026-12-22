@@ -68,9 +68,10 @@ function audit(state,meal){
   assert.ok(meal.ok&&total(meal.used)>0&&total(meal.used)<=potCapacity(state.settings).total);
   assert.ok(recipe.ingredients.every(i=>(meal.used[i.id]||0)>=i.quantity));
   for(const [id,n] of Object.entries(meal.used))assert.ok(Number.isInteger(n)&&n>=0&&n<=(state.inventory[id]||0)-(reserved[id]||0));
-  const raw=recipe.ingredients.reduce((s,i)=>s+i.quantity*catalog.ingredients.get(i.id).energy,0);
+  const percent=Math.round(catalog.data.recipeLevels[level]*100);
+  const main=Math.floor((recipe.baseEnergy*percent+50)/100);
   const added=Object.entries(meal.used).reduce((s,[id,n])=>s+(n-(recipe.ingredients.find(i=>i.id===id)?.quantity||0))*catalog.ingredients.get(id).energy,0);
-  assert.equal(meal.strength,Math.round((Math.round(raw*(1+recipe.bonus/100)*catalog.data.recipeLevels[level])+added)*(1+state.settings.areaBonus/100)));
+  assert.equal(meal.strength,Math.floor((main+added)*(100+state.settings.areaBonus)/100));
 }
 
 function ledger(state){return {energy:0,practice:0,targetXp:0,counts:Object.fromEntries(state.meals.map(m=>[m.recipeId,state.meals.filter(x=>x.recipeId===m.recipeId).length])),served:{},trace:[]};}

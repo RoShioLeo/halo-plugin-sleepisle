@@ -40,19 +40,26 @@ function earliest(start,end,ready){
   return hi*minute;
 }
 
+function* mealTimes(start,end){
+  yield start;
+  const step=30*minute;
+  for(let t=Math.floor(start/step)*step+step;t<end;t+=step)yield t;
+  if(end>start)yield end;
+}
+
 export function suggestMealTime(catalog,state,draft,now=new Date()){
   const range=recommendationWindow(state,draft,now);
   if(!range)return null;
   const {start,end}=range,forecast=currentForecast(catalog,state);
-  const recipeId=draft.mealRecipe||'auto',manual=recipeId!=='auto';
+  const reserved=state.plans.find(p=>p.id===draft.currentPlanId);
+  const recipeId=reserved?.recipeId||draft.mealRecipe||'auto',manual=recipeId!=='auto';
   const options=at=>({recipeId,forecastAt:new Date(at).toISOString(),hours:forecast.available?inventoryHours(state,at,now):0,
     currentPlanId:draft.currentPlanId||null,avoidOtherRecipes:draft.avoidOtherRecipes!==false});
   const ingredientsAt=(at,whistle=false)=>{
     const s=whistle?withWhistle(state,forecast):state;
     return preparationState(catalog,s,options(at),now,forecast);
   };
-  const base=ingredientsAt(start);
-  if(draft.currentPlanId&&!base.plans.some(p=>p.id===draft.currentPlanId))return null;
+  if(draft.currentPlanId&&(!reserved||!ingredientsAt(start).plans.some(p=>p.id===reserved.id)))return null;
   if(manual){
     const recipe=getRecipe(catalog,recipeId);
     if(!recipe||recipe.type!==state.dishType)return null;
@@ -67,7 +74,7 @@ export function suggestMealTime(catalog,state,draft,now=new Date()){
       const item=at-start>=hour&&enough(start,'whistle')?'whistle':null;
       return {at,recipeId,item,itemAt:item?start:null,manual};
     }
-    const pot=potCapacity(base.settings);
+    const base=ingredientsAt(start),pot=potCapacity(base.settings);
     const item=recipe.quantity>pot.total&&!pot.manual&&!base.settings.goodCamp?'camp':'whistle';
     const itemAt=earliest(start,end,t=>enough(t,item));
     return {at:null,manual,recipeId,item:itemAt==null?null:item,itemAt,reason:recipe.quantity>pot.total?'锅位不足':'预留时间内难以备齐'};
@@ -76,25 +83,23 @@ export function suggestMealTime(catalog,state,draft,now=new Date()){
   // should never move a meal later. Discount waiting in the ranking only.
   const seen=new Set();
   let best=null,bestValue=-Infinity,initial=null,previous='';
-  const sample=at=>{
+  for(const at of mealTimes(start,forecast.available?end:start)){
     const s=ingredientsAt(at),key=JSON.stringify(s.inventory);
-    if(key===previous)return;
+    if(key===previous)continue;
     previous=key;
     const result=selectSingleMeal(catalog,state,options(at),now);
-    if(!result?.ok||!result.usedQuantity||seen.has(result.recipe.id))return;
+    if(!result?.ok||!result.usedQuantity||seen.has(result.recipe.id))continue;
     seen.add(result.recipe.id);
     if(at===start)initial=result.strength;
     const value=result.strength/(1+0.10*(at-start)/hour);
-    if(value>bestValue){
+    if(result.priority||value>bestValue){
       bestValue=value;
       best={at,recipeId:result.recipe.id,strength:result.strength,used:result.used};
+      if(result.priority){
+        best.priority=true;
+        break;
+      }
     }
-  };
-  sample(start);
-  if(forecast.available&&end>start){
-    const step=30*minute;
-    for(let t=Math.floor(start/step)*step+step;t<end;t+=step)sample(t);
-    sample(end);
   }
   if(!best)return null;
   const {used,...suggestion}=best;
