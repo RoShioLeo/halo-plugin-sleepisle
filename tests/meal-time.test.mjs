@@ -5,7 +5,7 @@ import {initialState} from '../web/core/storage.js';
 import {recommendationWindow,suggestMealTime} from '../web/core/meal-time.js';
 import {currentForecast} from '../web/core/week.js';
 import {mealWindow} from '../web/core/meal-planner.js';
-import {planningPreparation} from '../web/core/preparation.js';
+import {planningPreparation,preparationTiming} from '../web/core/preparation.js';
 import {selectSingleMeal} from '../web/core/single-meal.js';
 
 const at=(h,m=0)=>new Date(2026,10,30,h,m);
@@ -29,12 +29,43 @@ test('target time is the first whole minute with all ingredients, from bag impor
 });
 test('time suggestions leave one hour, handle midnight, previous meals and the last hour',()=>{
   const s=fixture();
-  for(const [h,limit] of [[7,11],[14,17],[20,27]])assert.equal(recommendationWindow(s,{},at(h)).end,+at(limit));
+  for(const [h,limit] of [[7,11],[14,17],[20,22],[23,23],[1,1]])assert.equal(recommendationWindow(s,{},at(h)).end,+at(limit));
   assert.equal(recommendationWindow(s,{},at(17,30)).end,+at(17,30));
   assert.equal(suggestMealTime(catalog,s,{...milk,forecastAt:at(8).toISOString()},at(13)),null);
   s.inventoryRecordedAt=at(10,30).toISOString();
   const result=suggestMealTime(catalog,s,milk,at(10,30));
   assert.equal(result.at,null);assert.equal(result.item,'whistle');
+});
+test('waiting for extra filler alone never postpones a meal, even across midnight',()=>{
+  for(const h of [8,12,18,21,23,1]){
+    const s=fixture(8),now=at(h,17);
+    s.inventoryRecordedAt=now.toISOString();
+    const hint=suggestMealTime(catalog,s,{mealRecipe:'auto'},now);
+    assert.equal(hint.at,+now);
+    assert.equal(hint.recipeId,milk.mealRecipe);
+    assert.equal(hint.initial,hint.strength);
+    assert.equal(hint.item,undefined);
+  }
+});
+test('a better recipe can justify a short wait, but not waiting past 22:00',()=>{
+  const s=fixture(6),auto={mealRecipe:'auto'};
+  s.inventoryRecordedAt=at(18).toISOString();
+  const hint=suggestMealTime(catalog,s,auto,at(18));
+  assert.equal(hint.recipeId,milk.mealRecipe);
+  assert.equal(hint.at,+at(18,30));
+  assert.ok(hint.strength>hint.initial);
+  s.inventoryRecordedAt=at(21,50).toISOString();
+  assert.equal(suggestMealTime(catalog,s,auto,at(21,50)).at,+at(21,50));
+  assert.equal(suggestMealTime(catalog,s,milk,at(21,50)).at,null);
+  assert.equal(suggestMealTime(catalog,s,milk,at(22,30)).at,+at(22,30));
+  assert.equal(+preparationTiming(s,{forecastAt:at(27).toISOString()},at(18)).at,+at(27));
+});
+test('upcoming breakfast starts at the saved breakfast hour, not the day reset',()=>{
+  const s=fixture(8),next={...milk,forecastAt:at(28).toISOString()};
+  assert.equal(suggestMealTime(catalog,s,next,at(20)).at,+at(32));
+  s.settings.mealHours=[7,12,18];
+  assert.equal(suggestMealTime(catalog,s,next,at(20)).at,+at(31));
+  assert.equal(suggestMealTime(catalog,s,milk,at(6)).at,+at(6));
 });
 test('camp only suggested when it actually fixes the meal and no manual override is set',()=>{
   const s=fixture(7);s.currentTeam=[];s.settings.basePot=5;

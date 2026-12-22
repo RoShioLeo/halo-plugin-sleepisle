@@ -1,17 +1,21 @@
 import {getRecipe,planMeal,potCapacity} from './food.js';
-import {mealWindow} from './meal-planner.js';
+import {mealWindow,mealTimeInWindow,validMealHours} from './meal-planner.js';
 import {inventoryHours,preparationState,preparationTiming} from './preparation.js';
 import {selectSingleMeal} from './single-meal.js';
 import {currentForecast} from './week.js';
 
 const minute=60000,hour=60*minute;
-// Only consider times inside the chosen meal. The last hour is for the next meal.
+// Use local meal dates: a 01:00 dinner belongs to the preceding evening.
 export function recommendationWindow(state,draft,now){
   const timing=preparationTiming(state,draft,now);
   if(timing.previousMeal)return null;
   const slot=mealWindow(timing.at);
-  const start=Math.max(+now,+slot.start);
-  return {start,end:Math.max(start,+slot.end-hour)};
+  const hours=state.settings?.mealHours;
+  const breakfast=validMealHours(hours)?hours[0]:8;
+  const earliestStart=slot.index===0&&timing.laterMeal?mealTimeInWindow(slot,breakfast):slot.start;
+  const start=Math.max(+now,+earliestStart);
+  const cutoff=slot.index===2?+mealTimeInWindow(slot,22):+slot.end-hour;
+  return {start,end:Math.max(start,cutoff)};
 }
 
 // A whistle only brings forward ordinary team production. Never add expected
@@ -68,16 +72,23 @@ export function suggestMealTime(catalog,state,draft,now=new Date()){
     const itemAt=earliest(start,end,t=>enough(t,item));
     return {at:null,manual,recipeId,item:itemAt==null?null:item,itemAt,reason:recipe.quantity>pot.total?'锅位不足':'预留时间内难以备齐'};
   }
-  // Compare the weekly planner's suggestions, keeping the earliest in a tie.
-  let best=null,initial=null,previous='';
+  // Compare each recipe at its first appearance only. More filler alone
+  // should never move a meal later. Discount waiting in the ranking only.
+  const seen=new Set();
+  let best=null,bestValue=-Infinity,initial=null,previous='';
   const sample=at=>{
     const s=ingredientsAt(at),key=JSON.stringify(s.inventory);
     if(key===previous)return;
     previous=key;
     const result=selectSingleMeal(catalog,state,options(at),now);
-    if(!result?.ok||!result.usedQuantity)return;
+    if(!result?.ok||!result.usedQuantity||seen.has(result.recipe.id))return;
+    seen.add(result.recipe.id);
     if(at===start)initial=result.strength;
-    if(!best||result.strength>best.strength)best={at,recipeId:result.recipe.id,strength:result.strength,used:result.used};
+    const value=result.strength/(1+0.10*(at-start)/hour);
+    if(value>bestValue){
+      bestValue=value;
+      best={at,recipeId:result.recipe.id,strength:result.strength,used:result.used};
+    }
   };
   sample(start);
   if(forecast.available&&end>start){

@@ -413,7 +413,7 @@ export function createGameViews(ctx) {
         '<div class="meal-timing" role="group" aria-label="选择餐次">'+slotButton('previous','上一餐',timing.previousMealDone)+
         slotButton('current','本餐',timing.currentMealDone)+slotButton('next','下一餐')+'</div></div>';
       const clock='<div class="field cooking-time"><span class="field-caption"><label for="cookingTime">料理时间</label>'+
-        help(forecast.help,'食材预测说明')+'</span>'+
+        help(forecast.help,'食材预测说明')+button('cook-now','此刻','cook-now',timing.currentMealDone?'disabled title="这餐已确认"':'')+'</span>'+
         '<input id="cookingTime" type="time" step="60" aria-describedby="cookingTimeDate" value="'+e(forecast.clock)+'"></div>';
       const preparation='<div class="forecast-preparation">'+clock+prepare+'</div><div id="mealTimeHint" aria-live="polite" hidden></div>'+
         button('plan-meal','规划'+forecast.mealLabel,'primary meal-plan-action','id="planMeal"');

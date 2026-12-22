@@ -373,6 +373,10 @@ html{scrollbar-gutter:stable}
 .forecast-preparation{display:flex;align-items:flex-end;flex-wrap:wrap;gap:8px;margin-top:24px}
 .forecast-preparation .field{margin:0;min-width:0;max-width:100%}
 .forecast-preparation .cooking-time{flex:1 1 112px}
+.cooking-time .field-caption{display:flex;gap:4px;align-items:center;white-space:nowrap}
+#content .cooking-time .cook-now{margin:-6px 0 -6px auto;min-height:32px;padding:0 2px;border:0;background:transparent;color:var(--isle-green);font-size:13px;font-weight:600;line-height:20px}
+#content .cooking-time .cook-now:hover:not(:disabled){text-decoration:underline;text-underline-offset:3px}
+.cooking-slot .field-caption{justify-content:flex-end}
 .cooking-time>input{width:100%;min-width:0;min-height:46px;padding-inline:10px;border-radius:12px;font-variant-numeric:tabular-nums}
 .cooking-time .help-popup{white-space:pre-line}
 .forecast-preparation .cooking-slot{flex:1.7 1 165px}

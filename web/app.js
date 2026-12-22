@@ -394,14 +394,15 @@ function refreshTimeHint(now=new Date()){
     if(!hint){el.hidden=true;return;}
     const format=at=>at<=+now?'现在':(new Date(at).toDateString()!==now.toDateString()?'明天 ':'')+new Date(at).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});
     const same=hint.at!=null&&Math.floor(hint.at/60000)===Math.floor(+timing.at/60000);
-    const title=hint.at==null?hint.reason:(hint.manual?'最早可做 ':'建议 ')+format(hint.at);
+    const title=hint.at==null?hint.reason:hint.at<=+now?(hint.manual?'现在可做':'建议现在做'):(hint.manual?'最早可做 ':'建议 ')+format(hint.at);
     const recipe=getRecipe(catalog,hint.recipeId);
     const gain=hint.initial&&hint.strength>hint.initial?' · 能量 +'+fmt(hint.strength-hint.initial):'';
     const dish=hint.manual?'':'<span>'+image(recipe.image,'','')+e(recipe.name)+gain+'</span>';
     const item=hint.item==='camp'?'好露营券':hint.item==='whistle'?'帮手哨子':'';
     const note=item?'<small>用'+item+' · 预计'+format(hint.itemAt)+'可做</small>':'';
     const use=hint.at!=null&&!same?button('apply-time','采用','tool-action','data-at="'+hint.at+'"'):'';
-    const info=help('给下一餐留 1 小时。'+(hint.manual?'按主料备齐时间估算。':'每半小时比较规划收益，增量按本餐最早可做时刻计算。')+
+    const info=help((hint.manual?'按主料备齐时间估算。':'同一道菜优先早做。每多等 1 小时，换菜需要多约 10% 能量。')+
+      '早、午餐预留 1 小时，晚餐最多等到 22:00。'+
       (item?'道具仅供参考，未计入背包。':''),'推荐时间说明');
     el.innerHTML='<div><strong>'+e(title)+info+'</strong>'+dish+note+'</div>'+use;
   };
@@ -752,8 +753,9 @@ async function action(name,target) {
     for(const saved of dialogSnapshots.get($('reserveDialog'))||[])if(saved.el.matches('[data-minimum]'))saved.value='0';
     refreshReservePlans();
   }
-  else if(['prepare-previous-meal','prepare-current-meal','prepare-next-meal'].includes(name)){
+  else if(['cook-now','prepare-previous-meal','prepare-current-meal','prepare-next-meal'].includes(name)){
     const now=new Date();
+    if(name==='cook-now'&&completedMealSlots(state).has(mealWindow(now).key)){renderFood();return;}
     if(name==='prepare-previous-meal'){
       const previous=previousMealTime(state,now);
       if(!previous)throw new Error('上一餐已确认');
