@@ -40,6 +40,7 @@ class CaptureService : Service() {
     private var width = 0
     private var height = 0
     private var request: Kind? = null
+    private var pending: Batch? = null
     private val dpi get() = resources.displayMetrics.densityDpi
     private val callback = object : MediaProjection.Callback() {
         override fun onStop() = stopSelf()
@@ -85,7 +86,7 @@ class CaptureService : Service() {
             // One virtual display per consent. Leave its surface detached between explicit requests.
             display = checkNotNull(session.createVirtualDisplay("SleepIsle", width, height, dpi,
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, null, null, handler))
-            ball = FloatingBall(this, ::capture) { stopSelf() }
+            ball = FloatingBall(this, ::capture, { stopSelf() }, ::recognize, ::undoLast, ::cancelBatch)
             ball?.show()
             running = true
         } catch (_: Exception) {
@@ -134,12 +135,52 @@ class CaptureService : Service() {
         detach()
         request = null
         hint("没有收到画面，请确认游戏窗口可见后重试")
+        restoreOverlay()
+    }
+
+    private fun restoreOverlay() {
+        MealWindow.hideForCapture(false)
         ball?.show()
+        ball?.updateBatch(pending?.takeIf { it.kind == Kind.Pokemon }?.count ?: 0)
+    }
+
+    private fun cancelBatch() {
+        val old = pending ?: return
+        pending = null
+        Batch.io.execute { old.discard() }
+        ball?.updateBatch(0)
+    }
+
+    private fun undoLast() {
+        val batch = pending ?: return
+        if (batch.count <= 1) return cancelBatch()
+        batch.undoFrame()
+        ball?.updateBatch(batch.count)
+    }
+
+    private fun recognize() {
+        val batch = pending ?: return
+        if (runCatching { batch.submit() }.isFailure) {
+            cancelBatch()
+            hint("截图已过期，请重新截取")
+            return
+        }
+        pending = null
+        ball?.updateBatch(0)
+        returnToApp()
+    }
+
+    private fun returnToApp() {
+        notifications.notify(NOTICE, notification("截图已就绪，点此返回眠岛"))
+        handler.postDelayed({
+            runCatching { openInbox() }.onFailure { hint("请返回眠岛识别") }
+        }, 150)
     }
 
     private fun capture(kind: Kind) {
         if (request != null || !running) return
         request = kind
+        MealWindow.hideForCapture(true)
         // Let the overlay disappear from the compositor before requesting a fresh frame.
         handler.postDelayed({
             runCatching { attach() }.onFailure { timeout.run() }
@@ -157,25 +198,32 @@ class CaptureService : Service() {
             reader = null
             current.setOnImageAvailableListener(null, null)
             runCatching { display?.surface = null }
+            val previous = pending
             Batch.io.execute {
                 val result = runCatching {
                     val bitmap = try { image.use { pixels(it) } } finally { current.close() }
                     try {
-                        Batch.screenshot(applicationContext, kind, bitmap)
+                        val batch = previous ?: Batch.startCapture(applicationContext, kind)
+                        try {
+                            batch.addFrame(bitmap)
+                            batch
+                        } catch (error: Exception) {
+                            if (previous == null) batch.discard()
+                            throw error
+                        }
                     } finally { bitmap.recycle() }
                 }
                 handler.post {
-                    if (ball == null) return@post
-                    request = null
-                    ball?.show()
-                    if (result.isFailure) hint("截图处理失败，请重新截取")
-                    else {
-                        notifications.notify(NOTICE, notification("截图已就绪，点此返回眠岛"))
-                        // Allow Android to see the visible overlay before attempting the return.
-                        handler.postDelayed({
-                            runCatching { openInbox() }.onFailure { hint("请返回眠岛识别") }
-                        }, 150)
+                    if (ball == null) {
+                        result.getOrNull()?.discard()
+                        return@post
                     }
+                    request = null
+                    result.onSuccess { pending = it }.onFailure {
+                        hint(if (it is IllegalArgumentException) it.message ?: "截图处理失败" else "截图处理失败，请重新截取")
+                    }
+                    restoreOverlay()
+                    if (result.isSuccess && kind != Kind.Pokemon) recognize()
                 }
             }
         }, handler)
@@ -219,6 +267,8 @@ class CaptureService : Service() {
 
     override fun onDestroy() {
         running = false
+        cancelBatch()
+        MealWindow.hideForCapture(false)
         handler.removeCallbacksAndMessages(null)
         runCatching { ball?.remove() }
         ball = null

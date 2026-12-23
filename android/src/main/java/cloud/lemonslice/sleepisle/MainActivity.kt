@@ -21,6 +21,8 @@ class MainActivity : Activity() {
     private lateinit var bridge: InboxBridge
     private var workers: ServiceWorkerController? = null
     private val header by lazy { assets.open("header.js").bufferedReader().use { it.readText() } }
+    private val mealScript by lazy { assets.open("meal.js").bufferedReader().use { it.readText() } }
+    private val mealWindow by lazy { MealWindow(this) }
     private var picker: ValueCallback<Array<Uri>>? = null
     private var kind: Kind? = null
     private var networkError = false
@@ -88,6 +90,7 @@ class MainActivity : Activity() {
                 return bridge.intercept(req.url.toString())
             }
             override fun onPageStarted(view: WebView, url: String, icon: Bitmap?) {
+                mealWindow.close()
                 networkError = false
                 bridge.started()
             }
@@ -156,7 +159,7 @@ class MainActivity : Activity() {
 
     private fun enableBall() {
         AlertDialog.Builder(this).setTitle("悬浮截屏识别")
-            .setMessage("授权后切回游戏，拖动悬浮球可换位置。点开后选择宝可梦、食材或菜谱，眠岛会截取一张画面并提交识别。建议只共享游戏窗口。\n\n可从悬浮球或通知随时停止。")
+            .setMessage("建议只共享游戏窗口。点「宝可梦」后可继续截图，点「识别」一起提交。食材和菜谱截图后直接识别。\n\n可从通知随时停止。")
             .setNegativeButton("取消", null).setPositiveButton("继续") { _, _ ->
                 if (Settings.canDrawOverlays(this)) requestCapture()
                 else runCatching {
@@ -193,6 +196,8 @@ class MainActivity : Activity() {
         super.onActivityResult(request, result, data)
         when (request) {
             OVERLAY -> requestCapture()
+            MEAL_OVERLAY -> if (Settings.canDrawOverlays(this)) openMeal()
+                else hint("请允许眠岛显示悬浮窗")
             CAPTURE -> if (result == RESULT_OK && data != null) {
                 runCatching {
                     startForegroundService(Intent(this, CaptureService::class.java).putExtra("grant", data))
@@ -226,6 +231,10 @@ class MainActivity : Activity() {
 
     private fun handleAction(action: String) {
         when (action) {
+            "meal" -> if (Settings.canDrawOverlays(this)) openMeal() else runCatching {
+                startActivityForResult(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:$packageName")), MEAL_OVERLAY)
+            }.onFailure { hint("请在系统设置中允许眠岛显示悬浮窗") }
             "import" -> AlertDialog.Builder(this).setTitle("导入截图")
                 .setItems(Kind.entries.map { it.label }.toTypedArray()) { _, i ->
                     kind = Kind.entries[i]
@@ -235,6 +244,26 @@ class MainActivity : Activity() {
                 stopService(Intent(this, CaptureService::class.java))
             } else enableBall()
         }
+    }
+
+    private fun openMeal() {
+        if (!onToolPage()) return
+        web.evaluateJavascript("($mealScript)('$HOME')") { json ->
+            if (!isDestroyed && !isFinishing && onToolPage()) {
+                runCatching { mealWindow.show(MealCard.parse(json)) }
+                    .onFailure { hint("无法显示配餐，请重新规划后再试") }
+            }
+        }
+    }
+
+    override fun onConfigurationChanged(config: android.content.res.Configuration) {
+        super.onConfigurationChanged(config)
+        mealWindow.fit()
+    }
+
+    override fun onRestart() {
+        super.onRestart()
+        mealWindow.close()
     }
 
     private fun showInbox() {
@@ -285,6 +314,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        mealWindow.close()
         picker?.onReceiveValue(null)
         workers?.setServiceWorkerClient(null)
         bridge.cancel()
@@ -297,5 +327,6 @@ class MainActivity : Activity() {
         private const val OVERLAY = 11
         private const val NOTIFY = 12
         private const val CAPTURE = 13
+        private const val MEAL_OVERLAY = 14
     }
 }

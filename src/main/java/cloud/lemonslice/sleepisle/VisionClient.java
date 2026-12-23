@@ -46,8 +46,10 @@ public final class VisionClient {
         avocado 嫩亮鱷梨、nut 一口堅果。
         kind=inventory 的返回结构：
         {"kind":"inventory","items":[{"name":"食材名或上述ID","quantity":整数或null}],
-         "reportedUsed":已持有总数或null,"capacity":背包容量或null,"warnings":[]}
-        包包页按每格配对名称与数量，重叠截图同一食材不相加。容量不是食材数量。不根据总数补猜看不清的数字。
+         "reportedUsed":已持有总数或null,"capacity":背包容量或null,"complete":布尔值,"warnings":[]}
+        包包页按每格配对名称与数量。图标清楚但数量被遮挡时必须保留食材，quantity 填 null，不猜数字。重叠截图优先采用清晰读数，同一食材不相加。
+        只有整批截图从头到尾覆盖全部已持有食材、每格均已列出、各图总数一致时 complete 才为 true。截断、漏格、筛选、总数冲突或无法确认时为 false。
+        例如 245/360 的 reportedUsed 是 245，capacity 是 360。总数看不清或冲突填 null。
         kind=recipes 的返回结构：
         {"kind":"recipes","recipes":[{"name":"菜谱完整名称","level":实际菜谱等级整数或null}],"warnings":[]}
         从菜谱列表或详情页读取菜名及其自身的 Lv. 等级，不要把能量、食材数量、经验值或等级上限当成等级。

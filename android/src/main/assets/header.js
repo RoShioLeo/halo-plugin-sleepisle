@@ -16,6 +16,10 @@
 
   const style = document.createElement('style');
   style.textContent = `
+    #mealResult .meal-head {gap:8px}
+    #appMealWindow {display:inline-flex;align-items:center;justify-content:center;flex:none;
+      text-decoration:none;color:var(--isle-green);min-height:44px;padding:0 12px;margin-left:auto;
+      font-size:14px;border-radius:10px;background:var(--sleep-mint)}
     #appHeader {display:flex;align-items:center;justify-content:space-between;gap:4px;
       position:relative;min-height:60px;padding:6px 0 2px}
     #appHeader .brand {padding:0;gap:10px;min-width:0}
@@ -77,6 +81,22 @@
       </svg>
     </button>`;
   document.head.append(style);
+  const content = document.getElementById('content');
+  const addMealWindow = () => {
+    const bag = content?.querySelector('#mealResult .update-bag');
+    if (!bag || document.getElementById('appMealWindow') ||
+        !content.querySelector('#mealResult .meal-items tbody tr td:nth-child(5)')) return;
+    const pin = document.createElement('a');
+    pin.href = home + '.android-action/meal';
+    pin.id = 'appMealWindow';
+    pin.textContent = '浮窗';
+    pin.setAttribute('aria-label', '打开配餐浮窗');
+    bag.before(pin);
+  };
+  if (content) {
+    new MutationObserver(addMealWindow).observe(content, {childList:true});
+    addMealWindow();
+  }
   nav.before(header);
   nav.id = 'appMenu';
   nav.hidden = true;

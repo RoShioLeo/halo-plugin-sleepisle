@@ -86,6 +86,42 @@ class ImportTest {
         frame.recycle()
     }
 
+    @Test fun capturesStayPrivateUntilSubmittedAsOneOrderedBatch() {
+        val draft = Batch.startCapture(app, Kind.Pokemon)
+        fun add(width: Int) {
+            val image = Bitmap.createBitmap(width, 64, Bitmap.Config.ARGB_8888)
+            try { draft.addFrame(image) } finally { image.recycle() }
+        }
+        add(11)
+        add(12)
+        draft.undoFrame()
+        add(13)
+        assertNull(Batch.next())
+        draft.submit()
+        val result = requireNotNull(Batch.next())
+        assertEquals(Kind.Pokemon,result.kind)
+        assertTrue(result.capture)
+        assertEquals(2,result.count)
+        assertNull(Batch.next())
+        val url = HOME+".android/"+result.token+"/"
+        assertTrue(result.response(url+"0")!!.data.use { it.readBytes().isNotEmpty() })
+        assertTrue(result.response(url+"1")!!.data.use { it.readBytes().isNotEmpty() })
+        assertNull(result.response(url+"2"))
+        result.discard()
+        assertNull(result.response(url+"0"))
+    }
+
+    @Test fun cancelledBatchCannotBeDelivered() {
+        val draft = Batch.startCapture(app, Kind.Pokemon)
+        val image = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
+        repeat(30) { draft.addFrame(image) }
+        assertThrows(IllegalArgumentException::class.java) { draft.addFrame(image) }
+        draft.discard()
+        assertThrows(IllegalStateException::class.java) { draft.submit() }
+        assertNull(Batch.next())
+        image.recycle()
+    }
+
     @Test fun opensTheCorrectPageWithoutRawFileAccess() {
         val controller = org.robolectric.Robolectric.buildActivity(MainActivity::class.java).setup()
         val decor = controller.get().findViewById<android.view.ViewGroup>(android.R.id.content)
@@ -119,6 +155,35 @@ class ImportTest {
         icon.performClick()
         menu.getChildAt(3).performClick()
         assertTrue(stopped)
+        ball.remove()
+    }
+
+    @Test fun batchMenuKeepsThePlayerInGameUntilExplicitRecognition() {
+        val actions = mutableListOf<String>()
+        val ball = FloatingBall(app, { actions.add(it.code) }, { actions.add("stop") },
+            { actions.add("recognize") }, { actions.add("undo") }, { actions.add("cancel") })
+        ball.show()
+        val manager = app.getSystemService(android.view.WindowManager::class.java)
+        val windows = org.robolectric.shadow.api.Shadow.extract<org.robolectric.shadows.ShadowWindowManagerImpl>(manager)
+        val root = windows.views.filterIsInstance<android.widget.LinearLayout>().single()
+        val menu = root.getChildAt(1) as android.widget.LinearLayout
+        root.getChildAt(0).performClick()
+        menu.getChildAt(0).performClick()
+        ball.show()
+        ball.updateBatch(1)
+        assertEquals(android.view.View.VISIBLE,menu.visibility)
+        menu.getChildAt(0).performClick()
+        assertEquals(listOf("pokemon-batch","pokemon-batch"),actions)
+        ball.show()
+        ball.updateBatch(2)
+        assertEquals("识别 2 张",(menu.getChildAt(1) as android.widget.Button).text.toString())
+        menu.getChildAt(2).performClick()
+        ball.updateBatch(1)
+        menu.getChildAt(1).performClick()
+        ball.updateBatch(30)
+        assertEquals("识别 30 张",(menu.getChildAt(0) as android.widget.Button).text.toString())
+        menu.getChildAt(2).performClick()
+        assertEquals(listOf("undo","recognize","cancel"),actions.takeLast(3))
         ball.remove()
     }
 }

@@ -7,18 +7,29 @@ export function normalizeBag(catalog,raw) {
   const emptyBag=raw.reportedUsed===0||raw.reportedUsed==='0';
   if(!Array.isArray(raw.items)||(!raw.items.length&&!emptyBag)||raw.items.length>100)throw new Error('AI 没有返回可核对的食材记录');
   const items=[],warnings=Array.isArray(raw.warnings)?raw.warnings.map(String).slice(0,30):[];
+  let invalid=false;
   for(const input of raw.items) {
     const name=String(input.name||input.id||'').slice(0,100),ingredient=catalog.single('ingredients',name);
-    let quantity=null;try{quantity=number(input.quantity,'识别数量');}catch{warnings.push(name+'的数量无法确定');}
+    let quantity=null;try{quantity=number(input.quantity,'识别数量');}catch{invalid=true;warnings.push(name+'的数量无法确定');}
     const found=ingredient?items.find(x=>x.id===ingredient.id):null;
-    if(found&&found.quantity===quantity)continue;
+    if(found&&(found.quantity===quantity||quantity==null))continue;
+    if(found&&found.quantity==null){found.quantity=quantity;continue;}
     if(found){found.conflict=true;warnings.push(name+'数量不一致，请核对');}
     items.push({id:ingredient?.id||null,rawName:name,quantity,conflict:Boolean(found)});
     if(!ingredient)warnings.push('无法匹配食材：'+name);
   }
   let reportedUsed=null,capacity=null;
-  try{reportedUsed=number(raw.reportedUsed,'背包已持有数量',20000);capacity=number(raw.capacity,'背包容量',20000);}catch{warnings.push('背包总数或容量需要核对');}
-  const sum=items.reduce((a,x)=>a+(x.quantity||0),0);
+  try{reportedUsed=number(raw.reportedUsed,'背包已持有数量',20000);capacity=number(raw.capacity,'背包容量',20000);}catch{invalid=true;warnings.push('背包总数或容量需要核对');}
+  let sum=items.reduce((a,x)=>a+(x.quantity||0),0);
+  const missing=items.filter(x=>x.quantity==null);
+  if(raw.complete===true&&!invalid&&missing.length===1&&reportedUsed!=null&&
+    (capacity==null||capacity>=reportedUsed)&&items.every(x=>x.id&&!x.conflict)){
+    const remainder=reportedUsed-sum;
+    if(remainder>0&&remainder<=9999){
+      Object.assign(missing[0],{quantity:remainder,inferred:true});
+      sum=reportedUsed;
+    }
+  }
   if(reportedUsed!==null&&sum!==reportedUsed)warnings.push('可见食材合计 '+sum+'，背包显示 '+reportedUsed+'。请检查有无遗漏');
   return {kind:'inventory',items,reportedUsed,capacity,sum,warnings};
 }

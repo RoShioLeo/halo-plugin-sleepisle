@@ -14,7 +14,10 @@ import kotlin.math.abs
 class FloatingBall(
     private val context: Context,
     private val capture: (Kind) -> Unit,
-    private val stop: () -> Unit
+    private val stop: () -> Unit,
+    private val submit: () -> Unit = {},
+    private val undo: () -> Unit = {},
+    private val cancel: () -> Unit = {}
 ) {
     private val windows = context.getSystemService(WindowManager::class.java)
     private val metrics get() = context.resources.displayMetrics
@@ -86,6 +89,13 @@ class FloatingBall(
 
     init {
         root.addView(ball, diameter, diameter)
+        menu.visibility = View.GONE
+        root.addView(menu, -1, -2)
+        updateBatch(0)
+    }
+
+    fun updateBatch(count: Int) {
+        menu.removeAllViews()
         fun item(label: String, action: () -> Unit) {
             menu.addView(Button(context, null, android.R.attr.borderlessButtonStyle).apply {
                 text = label
@@ -94,16 +104,21 @@ class FloatingBall(
                 setOnClickListener { action() }
             }, -1, dp(48))
         }
-        Kind.entries.forEach { kind ->
-            item(kind.label) {
-                root.visibility = View.INVISIBLE
-                expand(false)
-                capture(kind)
-            }
+        fun take(kind: Kind) {
+            root.visibility = View.INVISIBLE
+            expand(false)
+            capture(kind)
         }
-        item("停止") { stop() }
-        menu.visibility = View.GONE
-        root.addView(menu, -1, -2)
+        if (count > 0) {
+            if (count < Kind.Pokemon.max) item("再截一张") { take(Kind.Pokemon) }
+            item("识别 $count 张") { submit() }
+            item("撤销上张") { undo() }
+            item("取消本批") { cancel() }
+        } else {
+            Kind.entries.forEach { kind -> item(kind.label) { take(kind) } }
+            item("停止") { stop() }
+        }
+        if (count > 0 || expanded) expand(count > 0)
     }
 
     fun show() {
@@ -113,14 +128,14 @@ class FloatingBall(
     }
 
     private fun expand(open: Boolean) {
-        expanded = open
-        if (open) {
+        if (open && !expanded) {
             savedX = layout.x
             savedY = layout.y
         }
+        expanded = open
         menu.visibility = if (open) View.VISIBLE else View.GONE
         ball.contentDescription = if (open) "收起" else "展开截屏识别"
-        layout.width = if (open) dp(104) else diameter
+        layout.width = if (open) dp(116) else diameter
         layout.height = if (open) diameter + dp(48) * menu.childCount + dp(8) else diameter
         layout.x = savedX + (diameter - layout.width) / 2
         layout.y = savedY

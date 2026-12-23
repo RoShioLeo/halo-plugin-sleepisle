@@ -85,6 +85,39 @@ class Batch private constructor(
 
     fun discard() { dir.deleteRecursively() }
 
+    fun addFrame(bitmap: Bitmap) {
+        check(capture && dir.exists() && !expired(dir)) { "截图已过期，请重新截取" }
+        require(count < kind.max) { "最多截取 ${kind.max} 张" }
+        val file = File(dir, count.toString())
+        val limit = if (kind == Kind.Pokemon) 50 else 10
+        val available = limit * MIB - types.indices.sumOf { File(dir, it.toString()).length() }
+        try {
+            for (quality in listOf(95, 86, 75)) {
+                file.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.JPEG, quality, it)) }
+                if (file.length() in 1..minOf(5L * MIB, available)) break
+            }
+            require(file.length() in 1..5L * MIB) { "单张截图不能超过 5 MiB" }
+            require(file.length() <= available) { "截图合计不能超过 $limit MiB，请先识别当前批次" }
+            types.add("image/jpeg")
+        } catch (e: Exception) {
+            file.delete()
+            throw e
+        }
+    }
+
+    fun undoFrame() {
+        check(capture && count > 0)
+        val index = types.lastIndex
+        File(dir, index.toString()).delete()
+        types.removeAt(index)
+    }
+
+    fun submit() {
+        check(count > 0 && dir.exists() && !expired(dir))
+        while (waiting.size >= 3) waiting.poll()?.discard()
+        waiting.add(this)
+    }
+
     companion object {
         val io = Executors.newSingleThreadExecutor()
         // Only the app can enqueue batches. Exported launcher intents carry no file paths or auto-run flag.
@@ -100,15 +133,18 @@ class Batch private constructor(
         fun prune(context: Context) {
             File(context.cacheDir, "incoming").listFiles()?.filter(::expired)?.forEach { it.deleteRecursively() }
         }
-        private fun enqueue(context: Context, kind: Kind, capture: Boolean, write: Batch.() -> Unit) {
+        private fun create(context: Context, kind: Kind, capture: Boolean): Batch {
             prune(context)
             val dir = File(context.cacheDir, "incoming/" + UUID.randomUUID())
             check(dir.mkdirs())
-            val batch = Batch(kind, capture, dir)
+            return Batch(kind, capture, dir)
+        }
+        fun startCapture(context: Context, kind: Kind) = create(context, kind, true)
+        private fun enqueue(context: Context, kind: Kind, capture: Boolean, write: Batch.() -> Unit) {
+            val batch = create(context, kind, capture)
             try {
                 batch.write()
-                while (waiting.size >= 3) waiting.poll()?.discard()
-                waiting.add(batch)
+                batch.submit()
             } catch (e: Exception) {
                 batch.discard()
                 throw e
@@ -127,15 +163,7 @@ class Batch private constructor(
             }
         }
         fun screenshot(context: Context, kind: Kind, bitmap: Bitmap) {
-            enqueue(context, kind, true) {
-                val file = File(dir, "0")
-                for (quality in listOf(95, 86, 75)) {
-                    file.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.JPEG, quality, it)) }
-                    if (file.length() in 1..5L * MIB) break
-                }
-                require(file.length() in 1..5L * MIB)
-                types.add("image/jpeg")
-            }
+            enqueue(context, kind, true) { addFrame(bitmap) }
         }
     }
 }
