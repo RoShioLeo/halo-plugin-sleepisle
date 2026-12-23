@@ -38,7 +38,7 @@ export function createEvolutionView(ctx,{modal,materials,specialtyTag}){
         fields.map(([,value,digits])=>'<td>'+fmt(value(row),digits)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></details>';
   };
 
-  return (catalog,p,settings)=>{
+  return (catalog,p,settings,branchPick)=>{
     const [current,...targets]=evolutionComparison(catalog,p,settings);
     const confirmed=ctx.evolutionMaterials(),now=new Date(),byParent=new Map();
     const stages=targets.flatMap(stage=>{
@@ -62,7 +62,8 @@ export function createEvolutionView(ctx,{modal,materials,specialtyTag}){
         (immediate&&requirements.known?'<label class="checkbox evolution-material-check"><input type="checkbox" data-evolution-materials="'+
           e(stage.species.id)+'" aria-label="'+e(stage.species.name)+'材料已备齐"'+(confirmed.includes(stage.species.id)?' checked':'')+'><span>材料已备齐</span></label>':'');
     };
-    const readyBadge=stage=>stage.immediate&&stage.requirements.ready?'<small class="evolution-ready">可进化</small>':'';
+    const readyBadge=stage=>(branchPick?.tied.some(s=>s.id===stage.species.id)?'<small class="evolution-ready">推荐</small>':'')+
+      (stage.immediate&&stage.requirements.ready?'<small class="evolution-ready">可进化</small>':'');
     const lineFrom=start=>{
       const route=[start];
       while(children(route.at(-1)).length===1)route.push(children(route.at(-1))[0]);

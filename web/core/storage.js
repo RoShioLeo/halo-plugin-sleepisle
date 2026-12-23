@@ -206,6 +206,7 @@ export class Store {
     return globalThis.window && globalThis.navigator?.locks ? navigator.locks.request(this.key,run) : run();
   }
   saveProfile(expected,profile,baseline=this.load().profiles.find(p=>p.id===profile.id)) {
+    if(baseline&&baseline.id!==profile.id)throw archiveChanged('伙伴记录已变化，请重新打开后再保存');
     const normalized=this.catalog.profile(profile);
     if(!normalized.id)normalized.id=uuid();
     return this.mutate(expected,s=>{
@@ -278,8 +279,7 @@ export class Store {
       s.completedMeal=slot;
       if(single)Object.assign(s.mealPlanning,{status:'cooked',recipeLevel:meal.recipeLevel,capacity:meal.capacity.total,strength:meal.strength,
         currentPlanId:s.plans.some(p=>p.id===s.mealPlanning.currentPlanId)?s.mealPlanning.currentPlanId:null});
-      s.inventoryRecordedAt=new Date(now).toISOString();
-      s.meals.push({id:uuid(),slot,slotOffset:new Date(slot).getTimezoneOffset(),time:s.inventoryRecordedAt,recipeId:meal.recipe.id,recipe:meal.recipe.name,used:meal.used});
+      s.meals.push({id:uuid(),slot,slotOffset:new Date(slot).getTimezoneOffset(),time:new Date(now).toISOString(),recipeId:meal.recipe.id,recipe:meal.recipe.name,used:meal.used});
     });
   }
   importBackup(expected,input) {

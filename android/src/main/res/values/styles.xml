@@ -1,0 +1,10 @@
+<resources>
+    <style name="SleepIsle" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#365E50</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:statusBarColor">#FFFFFF</item>
+        <item name="android:navigationBarColor">#365E50</item>
+        <item name="android:windowBackground">#FFFFFF</item>
+    </style>
+    <string name="receiving">正在导入%1$s截图…</string>
+</resources>

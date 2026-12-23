@@ -87,7 +87,7 @@ test('editing into an evolved form recalculates the panel on the same team membe
   assert.equal(evolved.speciesId,'9');assert.equal(carryCapacity(catalog,evolved),30);
   assert.equal(actualFrequency(catalog,evolved),frequency(catalog,evolved));
   assert.notEqual(actualFrequency(catalog,evolved),2000);
-  assert.equal(changeProfileSpecies(catalog,p,'25').id,null);
+  assert.equal(changeProfileSpecies(catalog,p,'25').id,p.id);
   assert.equal(changeProfileSpecies(catalog,p,'7'),p);
   assert.equal(evolveProfile(catalog,p,'9').skillLevel,p.skillLevel+2);
   assert.deepEqual(fields(p),[2000,33]);

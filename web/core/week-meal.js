@@ -1,7 +1,7 @@
-import {bestMeal,consumeReservation,mixedRecipe,planMeal,potCapacity,reserveInventory} from './food.js';
+import {availableMeals,bestMeal,consumeReservation,mixedRecipe,planMeal,potCapacity,reserveInventory} from './food.js';
 import {firstUncookedWindow,mealWindow,nextMealTime,validMealHours} from './meal-planner.js';
 import {weekKey} from './week.js';
-import {bestMealScenario,mealOrder,scoreMeal} from './meal-strategy.js';
+import {bestMealScenario,firstMealPriority,mealOrder,scoreMeal} from './meal-strategy.js';
 import {evaluateWeekMenu,weekMenus} from './week-menu.js';
 
 function remainingSlots(settings,{now,at,hours,supply,completed},first) {
@@ -96,21 +96,29 @@ export function selectWeekMeal(catalog,config,type,timing,strategy,recipeId=null
   const future=remainingSlots(config.settings,timing,firstWindow).map(slot=>({...slot,sunday:slot.settings.sunday,plans:futurePlans,currentPlanId:null}));
   const slots=[first,...future];
   const protectedTargets=reserveInventory(catalog,config.inventory,futurePlans,config.minimum).target;
+  const priority=firstMealPriority(catalog,type,config.recipeLevels,strategy,recipeId);
+  const choices=recipeId?[planMeal(catalog,{...config,recipeId})]:
+    availableMeals(catalog,config,type).filter(meal=>meal.usedQuantity>0);
+  if(!choices[0]?.ok||!choices[0].usedQuantity)return choices[0]||null;
   const training=strategy.mode==='balanced'?(strategy.targetId?'target':'even'):strategy.mode;
   const policies=new Set(strategy.mode==='balanced'?['energy',training,'even']:['energy',training]),scenarios=[];
   for(const policy of policies){
     const compare=mealOrder(policy,strategy.targetId,strategy.counts);
-    const immediate=pick(catalog,type,config,config.inventory,first,config.minimum,recipeId,compare);
-    if(!immediate?.ok||!immediate.usedQuantity)return immediate||null;
-    const objective={...strategy,policy};
-    const evaluate=(firstMeal,target)=>estimateWeek(catalog,type,config,slots,firstMeal,protectedTargets,objective,target);
-    const baseline=evaluate(immediate);
-    if(baseline)scenarios.push(baseline);
-    for(const {first,target} of candidateHolds(catalog,type,config,slots,protectedTargets,immediate,recipeId,compare)){
-      const scenario=evaluate(first,target);
-      if(scenario)scenarios.push(scenario);
+    const ranked=choices.slice().sort(compare),immediate=ranked[0];
+    const evaluate=(meal,target)=>{
+      const result=estimateWeek(catalog,type,config,slots,meal,protectedTargets,{...strategy,policy},target);
+      if(result)scenarios.push(result);
+    };
+    evaluate(immediate);
+    for(const hold of candidateHolds(catalog,type,config,slots,protectedTargets,immediate,recipeId,compare)){
+      evaluate(hold.first,hold.target);
     }
+    // Do not let the ordinary top picks hide a feasible low-level recipe.
+    const preferred=ranked.find(priority);
+    if(preferred&&preferred!==immediate)evaluate(preferred);
   }
   scenarios.push(...weekMenus(catalog,config,type,slots,protectedTargets,strategy,recipeId));
-  return scenarios.length?bestMealScenario(scenarios,strategy).first:null;
+  if(!scenarios.length)return null;
+  const best=bestMealScenario(scenarios,strategy,priority).first;
+  return priority(best)?{...best,priority:true}:best;
 }

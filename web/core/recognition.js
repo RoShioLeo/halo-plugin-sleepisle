@@ -1,4 +1,4 @@
-import { UNLOCKS, INGREDIENT_UNLOCKS, integer } from './catalog.js';
+import { UNLOCKS, INGREDIENT_UNLOCKS, integer, normalizeName } from './catalog.js';
 const number = (value,label,max=9999) => {
   if(value==null||value==='')return null;
   return integer(String(value).replace(/[x×,，\s]|個|个/g,''),0,max,label);
@@ -7,18 +7,29 @@ export function normalizeBag(catalog,raw) {
   const emptyBag=raw.reportedUsed===0||raw.reportedUsed==='0';
   if(!Array.isArray(raw.items)||(!raw.items.length&&!emptyBag)||raw.items.length>100)throw new Error('AI 没有返回可核对的食材记录');
   const items=[],warnings=Array.isArray(raw.warnings)?raw.warnings.map(String).slice(0,30):[];
+  let invalid=false;
   for(const input of raw.items) {
     const name=String(input.name||input.id||'').slice(0,100),ingredient=catalog.single('ingredients',name);
-    let quantity=null;try{quantity=number(input.quantity,'识别数量');}catch{warnings.push(name+'的数量无法确定');}
+    let quantity=null;try{quantity=number(input.quantity,'识别数量');}catch{invalid=true;warnings.push(name+'的数量无法确定');}
     const found=ingredient?items.find(x=>x.id===ingredient.id):null;
-    if(found&&found.quantity===quantity)continue;
+    if(found&&(found.quantity===quantity||quantity==null))continue;
+    if(found&&found.quantity==null){found.quantity=quantity;continue;}
     if(found){found.conflict=true;warnings.push(name+'数量不一致，请核对');}
     items.push({id:ingredient?.id||null,rawName:name,quantity,conflict:Boolean(found)});
     if(!ingredient)warnings.push('无法匹配食材：'+name);
   }
   let reportedUsed=null,capacity=null;
-  try{reportedUsed=number(raw.reportedUsed,'背包已持有数量',20000);capacity=number(raw.capacity,'背包容量',20000);}catch{warnings.push('背包总数或容量需要核对');}
-  const sum=items.reduce((a,x)=>a+(x.quantity||0),0);
+  try{reportedUsed=number(raw.reportedUsed,'背包已持有数量',20000);capacity=number(raw.capacity,'背包容量',20000);}catch{invalid=true;warnings.push('背包总数或容量需要核对');}
+  let sum=items.reduce((a,x)=>a+(x.quantity||0),0);
+  const missing=items.filter(x=>x.quantity==null);
+  if(raw.complete===true&&!invalid&&missing.length===1&&reportedUsed!=null&&
+    (capacity==null||capacity>=reportedUsed)&&items.every(x=>x.id&&!x.conflict)){
+    const remainder=reportedUsed-sum;
+    if(remainder>0&&remainder<=9999){
+      Object.assign(missing[0],{quantity:remainder,inferred:true});
+      sum=reportedUsed;
+    }
+  }
   if(reportedUsed!==null&&sum!==reportedUsed)warnings.push('可见食材合计 '+sum+'，背包显示 '+reportedUsed+'。请检查有无遗漏');
   return {kind:'inventory',items,reportedUsed,capacity,sum,warnings};
 }
@@ -72,11 +83,56 @@ export function confirmedRecipeLevels(catalog,rows) {
     return {id:item.id,level:integer(item.level,1,70,'菜谱等级')};
   });
 }
+function recognizedSpecies(catalog,raw,warnings){
+  const name=raw.speciesName||raw.name||raw.speciesId;
+  if(!name)return null;
+  const form=String(raw.form||raw.formName||raw.variant||'').trim();
+  const named=catalog.match('pokemon',name);
+  const byId=catalog.pokemon.get(String(raw.speciesId));
+  // A manual correction passes only the selected catalog ID.
+  if(!form&&byId&&!raw.speciesName&&!raw.name)return byId;
+  const ordinary=/^(普通|一般|通常|原始|normal|regular|base|standard)(?:形态|形態|的樣子|的样子| form)?$/i.test(form);
+  let candidates=named;
+  if(form&&!ordinary){
+    const baseName=(catalog.pokemon.get(String(name))?.name||String(name)).split(/[（(]/)[0].trim();
+    const full=catalog.match('pokemon',baseName+form);
+    candidates=full.filter(s=>!named.length||named.some(x=>x===s||x.dex===s.dex&&!x.id.includes('-')));
+  }
+  if(byId&&byId.id.includes('-')&&candidates.some(s=>s===byId||s.dex===byId.dex&&!s.id.includes('-')))candidates=[byId];
+  if(candidates.length!==1)return null;
+  const base=candidates[0];
+  const explicit=base.id.includes('-')||ordinary;
+  const family=[...catalog.pokemon.values()].filter(s=>s.dex===base.dex&&s.available);
+  if(family.length<2||!base.available)return base;
+  const evidence=[];
+  const berry=catalog.single('berries',raw.berryName||raw.berry?.name||raw.berry);
+  if(berry)evidence.push(s=>s.berry===berry.id);
+  const skill=normalizeName(raw.mainSkillName||raw.mainSkill?.name||raw.mainSkill);
+  if(skill)evidence.push(s=>{
+    const meta=catalog.data.mainSkills[s.mainSkill];
+    return [s.mainSkill,meta?.name,...(meta?.aliases||[])].some(x=>normalizeName(x)===skill);
+  });
+  for(const item of Array.isArray(raw.ingredients)?raw.ingredients:[]){
+    const id=catalog.single('ingredients',item?.name||item?.id)?.id;
+    const slot=Number(item?.slot)||INGREDIENT_UNLOCKS.indexOf(Number(item?.unlockLevel))+1;
+    if(id&&[1,2,3].includes(slot))evidence.push(s=>s.ingredientOptions[slot-1].some(x=>x.id===id));
+  }
+  const reliable=evidence.filter(matches=>family.some(matches));
+  const options=family.filter(s=>reliable.every(matches=>matches(s)));
+  if(explicit)return options.includes(base)?base:null;
+  if(options.length===1){
+    if(options[0]!==base)warnings.push('根据面板信息匹配为'+options[0].name+'，请核对形态');
+    return options[0];
+  }
+  if(!options.includes(base))return null;
+  warnings.push('存在同名形态，请核对头像与形态');
+  return base;
+}
 export function normalizePokemon(catalog,input) {
   const raw=Array.isArray(input.pokemon)?input.pokemon[0]:(input.pokemon||input);
   if(Array.isArray(input.pokemon)&&input.pokemon.length!==1)throw new Error('请按同一只宝可梦分组识别，再分别保存');
   const warnings=Array.isArray(input.warnings)?input.warnings.map(String).slice(0,30):[];
-  const species=catalog.single('pokemon',raw.speciesName||raw.name||raw.speciesId);
+  const species=recognizedSpecies(catalog,raw,warnings);
   if(!species)throw new Error('无法确定种类或形态，请手动选择；AI 识别到：'+String(raw.speciesName||raw.name||'未知').slice(0,80));
   const nature=catalog.single('natures',raw.nature?.name||raw.nature);
   if(!nature)warnings.push('性格未能匹配，请核对');

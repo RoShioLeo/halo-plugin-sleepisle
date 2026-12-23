@@ -2,7 +2,13 @@
 
 SleepIsle Lab / 眠岛研究所 is an unofficial, noncommercial learning project. Original plugin code is MIT licensed. Game names and imagery are not included in that grant.
 
+## Local search
+
+The offline phonetic table in `web/core/pinyin-data.js` is generated from [pinyin-pro](https://github.com/zh-lx/pinyin-pro) 3.29.5. The generated file includes its MIT license and copyright notice.
+
 ## Game data and calculation references
+
+The growth estimates also use the experience and Dream Shard tables from [nitoyon/pokesleep-tool Exp.ts](https://github.com/nitoyon/pokesleep-tool/blob/90e612cd33a7230dba2faedb2434555395bb2951/src/util/Exp.ts) under the MIT license in `licenses/nitoyon-MIT.txt`.
 
 - [nitoyon/pokesleep-tool](https://github.com/nitoyon/pokesleep-tool), revision `90e612cd33a7230dba2faedb2434555395bb2951`, MIT. Species parameters, multilingual names, natures, berries and main skill tables are adapted into a generated catalog. The efficiency grading approach is informed by `src/util/PokemonRating.ts`; SleepIsle uses its own legal-configuration maximum and makes no claim to reproduce that tool's displayed score. Copyright and license: `licenses/nitoyon-MIT.txt`.
 

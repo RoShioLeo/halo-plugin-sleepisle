@@ -23,6 +23,16 @@ class CalendarTeamRulesTest {
         return null;
     }
 
+    @Test void distinguishesElectricGrassAndDragonFavorites() {
+        for (var row : new String[][]{{"萄葡果","電","grepa"},{"金枕果","草","durin"},{"番荔果","龍","yache"}}) {
+            var article=parse("萌綠之島","・活動營地的「這週的卡比獸喜歡的樹果」中，必定會有1種樹果是"
+                +row[0]+"（"+row[1]+"屬性），另外2種樹果會隨機決定。");
+            var rules=CalendarSource.publicArticle(article).path("teamRules");
+            assertEquals(1,rules.size(),row[0]);
+            assertEquals(row[2],modifier(rules.get(0),"favoriteBerry").path("value").asText());
+        }
+    }
+
     @Test void holidayUsesTheRewardTargetAndNeverAssumesAnExpertMainBerry() {
         var article=parse("萌綠之島、 萌綠之島EX","""
             ・冰屬性幫手寶可夢在幫忙時撿來的食材數量會增加1個。<br>

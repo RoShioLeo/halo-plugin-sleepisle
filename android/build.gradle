@@ -1,0 +1,48 @@
+buildscript {
+    repositories { google(); mavenCentral(); gradlePluginPortal() }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.13.1'
+        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.2.20'
+    }
+}
+apply plugin: 'com.android.application'
+apply plugin: 'org.jetbrains.kotlin.android'
+
+repositories { google(); mavenCentral() }
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.17'
+}
+
+android {
+    namespace 'cloud.lemonslice.sleepisle'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'cloud.lemonslice.sleepisle'
+        minSdk 26
+        targetSdk 36
+        versionCode 3
+        versionName '0.2.0'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = '17' }
+    testOptions.unitTests.includeAndroidResources = true
+}
+
+def copyLogo = tasks.register('copyLogo', Sync) {
+    from('../web/img/misc/app-192.png')
+    rename { 'sleepisle.png' }
+    into layout.buildDirectory.dir('generated/brand/drawable-nodpi')
+}
+android.sourceSets.main.res.srcDir layout.buildDirectory.dir('generated/brand')
+preBuild.dependsOn copyLogo
+def copyMealIcons = tasks.register('copyMealIcons', Sync) {
+    from('../web/img/ingredient') { include '*.png' }
+    into layout.buildDirectory.dir('generated/meal/ingredients')
+}
+android.sourceSets.main.assets.srcDir layout.buildDirectory.dir('generated/meal')
+preBuild.dependsOn copyMealIcons

@@ -151,7 +151,7 @@ function context(state=initialState()){
   const empty=()=>'';
   const ctx={read:()=>({catalog,state,draft:example,teamType:'curry',currentTeamReport:{available:true,score:100}}),
     e:String,fmt:(n,d=0)=>n.toFixed(d),image:empty,monImage:empty,help:empty,number:empty,input:empty,
-    button:(action,label,cls,extra)=>'<button '+extra+'>'+label+'</button>'};
+    button:(action,label,cls,extra)=>'<button data-action="'+action+'" '+extra+'>'+label+'</button>'};
   return ctx;
 }
 test('partner skill cards use base values and show help only when there is a detail',()=>{
@@ -208,24 +208,29 @@ test('box controls use the identity of the partner in their own card',()=>{
   assert.equal(cards.length,2);
   cards.forEach(([card],i)=>{
     const {id}=state.profiles[i];
-    assert.equal(card.match(/data-action="edit-profile" data-id="([^"]+)"/)?.[1],id);
+    assert.equal(card.match(/data-action="view-profile" data-id="([^"]+)"/)?.[1],id);
     assert.equal(card.match(/data-eligible="([^"]+)"/)?.[1],id);
     assert.ok(card.includes('data-id="'+id+'" aria-haspopup="dialog"'));
     assert.match(card,/>管理<\/button>/);
   });
 });
 
-test('training keeps the partner switch visible and labels the verdict and action separately',()=>{
+test('training uses the roster and opens read-only details before editing',()=>{
   const state=initialState(),partner=profile('157');
   state.profiles=[partner];
-  const ui=createGameViews({...context(state),select:(id,label,choices,value,options)=>{
-    assert.equal(id,'trainingPartner');
-    assert.equal(value,partner.id);
-    assert.equal(options.inlineLabel,true);
-    return label;
-  }});
+  const ui=createGameViews(context(state));
   const page=ui.trainingPage(partner,trainingAdvice(catalog,partner));
-  assert.match(page,/切换伙伴/);
+  assert.doesNotMatch(page,/切换伙伴|编辑资料/);
+  assert.match(page,/查看资料/);
+  assert.match(page,/评分与产出/);
+  assert.match(page,/id="trainingGrade" class="assessment"/);
+  const info=ui.partnerInfo(partner,false);
+  assert.match(info,/data-action="edit-profile"/);
+  assert.doesNotMatch(info,/class="partner-facts"/);
+  assert.equal(info.match(/<dt>/g).length,6);
+  assert.match(info,/Lv\.10<\/small><span>帮忙速度S<\/span><b>\+7%<\/b>/);
+  assert.match(info,/持有上限提升L<\/span><b>\+18<\/b>/);
+  assert.doesNotMatch(info,/<input|<select|评分/);
   assert.doesNotMatch(page,/mini-route/);
   assert.match(page,/<dt>培养建议<\/dt>.*<dt>下一步<\/dt>/);
   assert.match(page,/技能强化.*training-preview/);
@@ -317,6 +322,15 @@ test('the island graphic and weekly editor remain separate accessible controls',
   assert.match(html,/data-page="islands" aria-label="岛屿管理"/);
   assert.match(html,/data-dialog="weekDialog" aria-label="编辑本周小岛"/);
   assert.ok(html.split('</button>')[0].includes(settingsIcon));
+  assert.doesNotMatch(html,/week-camp/);
+  const state=initialState();
+  state.settings.goodCamp=true;
+  const active=createWeekViews({...context(state),image:(path,alt,cls)=>'<img class="'+cls+'" src="'+path+'">'}).summary();
+  assert.match(active,/class="week-bonus"><b[^>]*>[^<]+<\/b><span class="week-camp"[^>]*><img class="week-camp-badge"/);
+  assert.match(active,/aria-label="编辑本周小岛，好露营券生效"/);
+  assert.doesNotMatch(active.replace(/<[^>]*>/g,''),/好露营券|\d+\/\d+\s*–/);
+  state.week.key='';
+  assert.match(createWeekViews(context(state)).summary(),/本周待更新/);
 });
 
 test('bonus controls remain independent and the active island reflects the current settings',()=>{

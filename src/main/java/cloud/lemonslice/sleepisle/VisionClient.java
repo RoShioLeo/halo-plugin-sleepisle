@@ -46,8 +46,10 @@ public final class VisionClient {
         avocado 嫩亮鱷梨、nut 一口堅果。
         kind=inventory 的返回结构：
         {"kind":"inventory","items":[{"name":"食材名或上述ID","quantity":整数或null}],
-         "reportedUsed":已持有总数或null,"capacity":背包容量或null,"warnings":[]}
-        包包页按每格配对名称与数量，重叠截图同一食材不相加。容量不是食材数量。不根据总数补猜看不清的数字。
+         "reportedUsed":已持有总数或null,"capacity":背包容量或null,"complete":布尔值,"warnings":[]}
+        包包页按每格配对名称与数量。图标清楚但数量被遮挡时必须保留食材，quantity 填 null，不猜数字。重叠截图优先采用清晰读数，同一食材不相加。
+        只有整批截图从头到尾覆盖全部已持有食材、每格均已列出、各图总数一致时 complete 才为 true。截断、漏格、筛选、总数冲突或无法确认时为 false。
+        例如 245/360 的 reportedUsed 是 245，capacity 是 360。总数看不清或冲突填 null。
         kind=recipes 的返回结构：
         {"kind":"recipes","recipes":[{"name":"菜谱完整名称","level":实际菜谱等级整数或null}],"warnings":[]}
         从菜谱列表或详情页读取菜名及其自身的 Lv. 等级，不要把能量、食材数量、经验值或等级上限当成等级。
@@ -56,12 +58,16 @@ public final class VisionClient {
         仅收录名称可见的菜谱；底部只露出等级、名称被遮挡的条目不要返回。
         多张菜谱图重叠时同名同等级只记一次；等级冲突则分别返回并标记 warnings，交由用户确认。
         kind=pokemon 的返回结构：
-        {"kind":"pokemon","pokemon":{"speciesName":种类名或null,"nickname":昵称或"",
+        {"kind":"pokemon","pokemon":{"speciesName":种类名或null,"form":形态或null,"nickname":昵称或"",
+         "berryName":树果原名或null,"mainSkillName":主技能原名或null,
          "level":实际等级或null,"nature":性格名或null,"mainSkillLevel":主技能等级或null,
          "carryLimit":当前携带上限或null,"frequencySeconds":显示帮忙间隔总秒数或null,
          "ribbon":缎带0至4或null,"shiny":true或false或null,
          "ingredients":[{"slot":1,"name":"食材名或ID","quantity":整数或null,"unlockLevel":1,"locked":false}],
          "subskills":[{"slot":1,"name":"副技能名","unlockLevel":10,"locked":false}]},"warnings":[]}
+        结合头像、外观、树果和主技能区分同名形态。昵称与种类分开，异色单独填 shiny。
+        例如洗翠卡蒂狗填 speciesName 为卡蒂狗、form 为洗翠。阿罗拉、帕底亚、节日装扮、
+        南瓜大小和颤弦蝾螈高低调也要分别填写。形态看不清时填 null，并在 warnings 提醒核对。
         槽位的 1/30/60 和 10/25/50/70/80 是对应解锁等级，不是实际等级。无法确定槽位时填 null。
         截图没有食材槽时 ingredients 留空。不要根据种类猜测 AAA/ABB/ABC。
         kind=pokemon-batch 的返回结构：

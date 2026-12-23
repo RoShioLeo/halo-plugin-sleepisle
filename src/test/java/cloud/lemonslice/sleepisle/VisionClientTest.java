@@ -64,7 +64,10 @@ class VisionClientTest {
         request.put("kind","pokemon-batch");
         var images=(com.fasterxml.jackson.databind.node.ArrayNode)request.path("images");
         images.add(images.get(0));
-        var content=client.payload(config("https://vision.example/v1",10),request).path("messages").path(1).path("content");
+        var messages=client.payload(config("https://vision.example/v1",10),request).path("messages");
+        var prompt=messages.path(0).path("content").asText();
+        assertTrue(prompt.contains("洗翠卡蒂狗")&&prompt.contains("berryName")&&prompt.contains("mainSkillName"));
+        var content=messages.path(1).path("content");
         assertTrue(content.path(1).path("text").asText().contains("第 1 张"));
         assertTrue(content.path(3).path("text").asText().contains("第 2 张"));
         String grouped="""

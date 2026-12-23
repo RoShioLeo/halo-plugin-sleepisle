@@ -97,10 +97,15 @@ test('recipe training uses confirmed cooks from this week and can focus on an in
 
 test('Sunday preference is small and balanced training preserves the weekly energy floor',()=>{
   const scenario=(id,energy,sundayEnergy,practice,targetExperience)=>({first:{recipe:{id},strength:energy,usedQuantity:10},energy,sundayEnergy,practice,targetExperience});
-  const choices=[scenario('energy',1000,0,1,0),scenario('sunday',980,980,3,0),scenario('training',940,940,10,500)];
+  const choices=[scenario('energy',1000,0,1,0),scenario('sunday',980,980,3,0),scenario('training',899,899,10,500)];
   assert.equal(bestMealScenario([...choices],{mode:'energy'}).first.recipe.id,'sunday');
   assert.equal(bestMealScenario([...choices],{mode:'balanced',targetId:tea}).first.recipe.id,'sunday');
   assert.equal(bestMealScenario([...choices],{mode:'target',targetId:tea}).first.recipe.id,'training');
+  const low=m=>m.recipe.id==='training';
+  assert.equal(bestMealScenario(choices,{mode:'balanced'},low).first.recipe.id,'sunday');
+  assert.equal(bestMealScenario(choices,{mode:'even'},low).first.recipe.id,'training');
+  choices[2]=scenario('training',900,900,1,0);
+  assert.equal(bestMealScenario(choices,{mode:'balanced'},low).first.recipe.id,'training');
 });
 
 test('balanced cooking protects its next target when delivery falls one ingredient short',()=>{

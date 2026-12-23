@@ -1,7 +1,8 @@
 import {UNLOCKS,INGREDIENT_UNLOCKS} from './catalog.js';
 import {evolutionEligibility} from './evolution-advice.js';
 import {evolutionTargets,evolveProfile} from './evolution.js';
-import {grade,production,profileAtLevel} from './math.js';
+import {production,profileAtLevel} from './math.js';
+import {lineGrade,preferredBranch} from './evolution-grade.js';
 import {MAIN_SKILL_DETAILS} from './skill-details-data.js';
 
 export const TRAINING_LEVEL_CAP=70;
@@ -10,14 +11,19 @@ const SKILL_ROLES={teamEnergy:'全队回活力',randomEnergy:'回复活力',self
   strength:'增加能量',pot:'料理扩锅',helps:'帮忙支援',shards:'获取梦之碎片'};
 
 export function trainingContext(catalog,{profiles=[],currentTeam=[],settings={},plans=[],inventory={},dishType}={}){
-  const goals=new Set(),target=catalog.recipes.get(settings.mealTargetId);
+  const gaps=new Map(),goals=new Set(),target=catalog.recipes.get(settings.mealTargetId);
   const addMissing=(recipe,servings=1)=>{
-    for(const item of recipe?.ingredients||[])if((inventory[item.id]||0)<item.quantity*servings)goals.add(item.id);
+    for(const item of recipe?.ingredients||[]){
+      const missing=item.quantity*servings-(inventory[item.id]||0);
+      if(missing<=0)continue;
+      goals.add(item.id);
+      if(!gaps.has(item.id))gaps.set(item.id,{recipe,missing});
+    }
   };
   if(target?.type===dishType)addMissing(target);
   for(const plan of plans)addMissing(catalog.recipes.get(plan.recipeId),plan.servings);
   const peers=profiles.map(profile=>({profile,report:production(catalog,profile,settings)})).filter(x=>x.report.available);
-  return {settings,goals,peers,currentTeam};
+  return {settings,goals,gaps,peers,currentTeam,dishType};
 }
 
 function roleFor(catalog,p,context){
@@ -43,14 +49,6 @@ function contribution(report,role){
   if(role.metric==='berry')return report.berryEnergy;
   if(role.metric==='ingredient')return report.ingredients[role.id]||0;
   return report.triggers*(Number.isFinite(report.effect.amount)?report.effect.amount:1);
-}
-
-function suppliesRole(catalog,profile,report,role){
-  if(role.metric==='ingredient')return (report.ingredients[role.id]||0)>0;
-  const species=catalog.pokemon.get(profile.speciesId);
-  if(role.metric==='berry')return species.berry===role.id;
-  const kind=catalog.data.mainSkills[species.mainSkill]?.kind;
-  return (SKILL_ROLES[kind]?kind:species.mainSkill)===role.id;
 }
 
 function usefulSubskill(skill,role){
@@ -91,12 +89,7 @@ function directEvolutions(catalog,p,confirmedTargets){
 
 function evolutionStep(catalog,p,role,context,routes){
   if(!routes.length)return null;
-  if(routes.length>1){
-    const team=context.peers.filter(({profile})=>context.currentTeam.includes(profile.id));
-    const lacksHealer=team.length===5&&!team.some(({report})=>report.effect.kind==='teamEnergy');
-    const option=lacksHealer&&routes.find(({species})=>catalog.data.mainSkills[species.mainSkill]?.kind==='teamEnergy');
-    return {kind:'choose',action:'选择进化方向',note:option?'考虑'+option.species.name:null};
-  }
+  if(routes.length>1)return {kind:'choose',action:'选择进化方向'};
   const next=routes[0],{species,eligibility}=next,name=species.name;
   const targetRole=roleFor(catalog,next.profile,context);
   const changesPurpose=targetRole.metric!==role.metric||(role.metric!=='ingredient'&&targetRole.id!==role.id);
@@ -157,26 +150,22 @@ export function trainingAdvice(catalog,p,context=trainingContext(catalog),{confi
       note:available?report.missing.slice(0,3).join('、'):null};
   }
 
-  const output=contribution(report,role),compareAt=new Map();
-  const peer=peers.find(({profile,report:other})=>{
-    if(profile.id===p.id||profile.eligible===false||!suppliesRole(catalog,profile,other,role))return false;
-    const amount=contribution(other,role);
-    if(amount<=output+1e-6)return false;
-    if(profile.level<=p.level)return true;
-    if(!compareAt.has(profile.level))compareAt.set(profile.level,contribution(production(catalog,profileAtLevel(catalog,p,profile.level),settings),role));
-    const later=compareAt.get(profile.level);
-    return later===null?currentTeam.includes(profile.id):later<=amount+1e-6;
-  });
+  const output=contribution(report,role);
   const threshold=settings.threshold??80,milestone=nextMilestone(catalog,p,role,settings,output);
-  const scoreLevels=[25,...(role.metric==='ingredient'?[30,60]:[50]),TRAINING_LEVEL_CAP];
-  const scores=scoreLevels.map(level=>grade(catalog,p,level,threshold))
-    .filter(g=>g.available).map(g=>g.scores[role.metric]);
-  const meetsLine=scores.some(score=>score!=null&&score>=threshold);
-  const teamHasRole=peers.some(({profile,report})=>currentTeam.includes(profile.id)&&suppliesRole(catalog,profile,report,role));
-  const fillsNeed=!teamHasRole&&(role.metric==='ingredient'&&context.goals.has(role.id)||
-    role.metric==='skill'&&role.id==='teamEnergy'&&currentTeam.length===5);
-  const tier=(!peer&&(meetsLine||fillsNeed))?'priority':
-    (onTeam||!peer&&output>0&&(role.metric!=='berry'||(settings.favorites||[]).includes(role.id)))?'use':'keep';
+  // The box rates everyone at Lv.30. Also consider the actual level and reachable unlocks.
+  // A teammate's production or place in the roster cannot lower this individual's potential.
+  const future=[...UNLOCKS,...INGREDIENT_UNLOCKS].filter(n=>n>p.level&&n<=TRAINING_LEVEL_CAP);
+  const levels=new Set([30,p.level,...future.sort((a,b)=>a-b)]);
+  const scores=[...levels].map(level=>lineGrade(catalog,p,level,threshold))
+    .filter(g=>g.available&&g.scores[role.metric]!=null)
+    .map(g=>({level:g.level,score:g.scores[role.metric],speciesId:g.speciesId}));
+  const qualified=scores.find(g=>g.score>=threshold);
+  const basis=qualified||scores[0];
+  const fillsNeed=role.metric==='ingredient'&&context.goals.has(role.id)||
+    role.id==='teamEnergy'&&currentTeam.length===5&&!peers.some(({profile,report})=>
+      currentTeam.includes(profile.id)&&report.effect.kind==='teamEnergy');
+  const tier=qualified?'priority':
+    (fillsNeed||output>0&&(role.metric!=='berry'||(settings.favorites||[]).includes(role.id)))?'use':'keep';
   const evolution=evolutionStep(catalog,p,role,context,routes);
   const levelStep=milestone?{action:'升至 Lv.'+milestone.level,note:milestone.detail,slot:milestone.slot}:null;
   const main=upgrades.main,waitingForSkillLevel=p.subskills.some((id,i)=>
@@ -185,12 +174,21 @@ export function trainingAdvice(catalog,p,context=trainingContext(catalog),{confi
   const seedAdvice=improvingMain&&(evolution?.kind==='evolve'||evolution?.kind==='choose')?'确定进化后再用种子':
     improvingMain&&waitingForSkillLevel?'解锁技能等级提升后再用种子':null;
 
+  const branch=preferredBranch(catalog,p,context);
+  const choice=branch?.tied.length===1&&routes.length>1?routes.find(r=>r.species.id===branch.species.id):null;
   let next;
-  if(tier==='keep')next={action:'暂缓培养',note:peer?'同用途已有'+(peer.profile.nickname||catalog.pokemon.get(peer.profile.speciesId).name):null};
+  if(tier==='keep')next={action:'暂缓培养'};
+  else if(choice&&tier==='priority'){
+    const gate=choice.eligibility;
+    const unmet=gate.conditions.find(c=>c.status!=='met'&&c.kind!=='materials');
+    next={action:gate.ready?'进化为'+choice.species.name:unmet?'核对进化条件':'准备进化材料',
+      note:unmet?.text,materials:{candy:gate.candy,items:gate.items}};
+  }
   else if(evolution&&tier==='priority')next=evolution;
   else if(tier==='priority'&&improvingMain&&!seedAdvice&&(onTeam||fillsNeed))next={action:'将主技能升至 Lv.'+(main.level+1)};
   else if(tier==='priority'&&levelStep)next=levelStep;
-  else next={action:onTeam?'积累睡眠经验':'加入队伍'};
-  return {tier,role,upgrades,routes,evolution,seedAdvice,fillsNeed,...next,
+  else if(tier==='priority')next={action:p.level>=TRAINING_LEVEL_CAP?'保持现状':'积累睡眠经验'};
+  else next={action:onTeam?'继续上阵':'按需上阵'};
+  return {tier,role,upgrades,routes,evolution,seedAdvice,fillsNeed,basis,threshold,branch,...next,
     later:next===evolution&&evolution.kind==='evolve'&&milestone?.level>(evolution.level??p.level)?milestone:null};
 }

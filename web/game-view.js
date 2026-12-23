@@ -1,6 +1,10 @@
 import { UNLOCKS,INGREDIENT_UNLOCKS } from './core/catalog.js';
+import {createGrowthView,keepLabel} from './growth-view.js';
+import {compareGrowth,KEEP_LABELS} from './core/growth.js';
+import {searchTerms} from './core/search.js';
 import {chevronRightIcon,loadingDots} from './icons.js';
-import { grade,actualFrequency,carryCapacity } from './core/math.js';
+import {lineGrade} from './core/evolution-grade.js';
+import { actualFrequency,carryCapacity } from './core/math.js';
 import {calendarIcon} from './core/calendar.js';
 import {describeTeamEffects} from './core/team-event-rules.js';
 import { potCapacity,reserveInventory,DISH_TYPES,mixedRecipe } from './core/food.js';
@@ -8,22 +12,21 @@ import {mealWindow} from './core/meal-planner.js';
 import { mainSkillDetails,berryDetails,SPECIALTY_LABELS,SPECIALTY_ICONS } from './core/pokemon-details.js';
 import { specialtyBadge,ingredientCount,emptyState } from './picker.js';
 import {recipeSupplyDialog} from './recipe-supply-view.js';
-import {evolutionTargets} from './core/evolution.js';
 import {EVOLUTION_ITEM_NAMES} from './core/evolution-advice.js';
 import {EVOLUTION_CANDY_ART,EVOLUTION_ITEM_ART} from './core/evolution-material-data.js';
 import {createEvolutionView} from './evolution-view.js';
 import {TRAINING_LABELS,TRAINING_LEVEL_CAP} from './core/training-advice.js';
 import {currentForecast,forecastSettings} from './core/week.js';
-import {MEAL_STRATEGIES} from './core/meal-strategy.js';
+import {MEAL_STRATEGIES,mealPreferences} from './core/meal-strategy.js';
 import {reservationStatus} from './core/single-meal.js';
 import {inventoryTime,preparationState} from './core/preparation.js';
 
 const clockFormat=new Intl.DateTimeFormat('zh-CN',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 const dateFormat=new Intl.DateTimeFormat('zh-CN',{month:'numeric',day:'numeric'});
 export const mealStrategyHelp={
-  balanced:'整周能量相近时，优先练级，可指定目标菜谱。',
+  balanced:'保留至少 90% 的预计收益。未指定目标时，优先做本周没做过的低等级菜。',
   energy:'优先提高整周总能量，略偏向周日。',
-  even:'优先练等级低、本周做得少的菜谱。',
+  even:'先做本周没做过的低等级菜，再轮流练级。',
   target:'优先让目标菜谱获得更多经验。'
 };
 const filterEmpty=(forSearch=true)=>'<div class="filter-empty"'+(forSearch?' data-filter-empty hidden':'')+'>'+emptyState('img/mainskill/helps.png','无匹配结果')+'</div>';
@@ -37,8 +40,22 @@ export function subskillTone(id){
   if(id.includes('Bonus')||id==='Berry Finding S'||id==='Skill Level Up M')return 'gold';
   return id==='Skill Level Up S'||id.endsWith('M')||id.endsWith('L')?'blue':'';
 }
+// Team and research bonuses without a numeric rate in the production model.
+const bonusLabels=new Map([
+  ['Helping Bonus','+5%'],['Sleep EXP Bonus','+14%'],
+  ['Research EXP Bonus','+9%'],['Dream Shard Bonus','+6%']
+]);
+function subskillAmount(skill){
+  if(!skill)return '';
+  const fx=skill.effects;
+  const rate=fx.speed??fx.ingredient??fx.skill??fx.energyBonus;
+  if(rate!=null)return '+'+Math.round(rate*100)+'%';
+  const quantity=fx.berries??fx.carry??fx.skillLevel;
+  return quantity!=null?'+'+quantity:bonusLabels.get(skill.id)||'';
+}
 export function createGameViews(ctx) {
   const {e,image,monImage,select,number,input,checkbox,button,recipeChoices,help}=ctx;
+  const growthView=createGrowthView(ctx);
   const icon=(name,cls='game-icon')=>image('img/mainskill/'+name+'.png','',cls);
   function memberContent(profile,role,name){
     const label='<span class="member-role">'+e(role)+'</span>';
@@ -58,8 +75,9 @@ export function createGameViews(ctx) {
       [...items].map(({id,name:label,image:art})=>'<label class="box-filter-option"><input type="checkbox" name="'+name+'" value="'+e(id)+'"'+(selected.includes(id)?' checked':'')+'><span>'+image(art,'','')+'<span>'+e(label)+'</span></span></label>').join('')+'</div></fieldset>';
     const specialties=Object.entries(SPECIALTY_LABELS).map(([id,name])=>({id,name,image:SPECIALTY_ICONS[id]}));
     const body='<form id="boxFilterForm" class="box-filter-form"><div class="box-filter-basics">'+
-      input('boxMinScore','评分 ≥',filters.minScore,'type="number" name="minScore" min="0" max="100" step="0.1" inputmode="decimal" placeholder="不限"')+
+      input('boxMinScore','Lv.30 评分 ≥',filters.minScore,'type="number" name="minScore" min="0" max="100" step="0.1" inputmode="decimal" placeholder="不限"')+
       '<label class="checkbox"><input type="checkbox" name="shiny"'+(filters.shiny?' checked':'')+'>只看异色</label></div>'+
+      group('培养建议','growth',Object.entries(KEEP_LABELS).map(([id,name])=>({id,name})),filters.growth||[])+
       group('擅长','specialty',specialties,filters.specialties)+group('树果','berry',catalog.berries.values(),filters.berries)+
       group('食材槽','ingredient',catalog.ingredients.values(),filters.ingredients)+'</form>';
     return modal('boxFilterDialog','筛选伙伴',body,button('clear-box-filters','清除筛选','quiet')+
@@ -71,7 +89,7 @@ export function createGameViews(ctx) {
     return '<div class="frequency-summary"><span>树果 '+help(explanation,'树果数量说明')+'</span>'+
       '<strong title="'+e(berry.name)+'">'+image(berry.image,berry.name,'helping-berry')+'×'+(berry.quantity??'—')+'</strong></div>';
   }
-  function mainSkillCard(catalog,p){
+  function mainSkillCard(catalog,p,readOnly=false){
     const skill=mainSkillDetails(catalog,p);
     const info=skill.detail?help(skill.detail,skill.name+'详情'):'';
     return '<div class="main-skill-card">'+image(skill.icon,'','game-icon')+
@@ -79,7 +97,7 @@ export function createGameViews(ctx) {
       '<p class="main-skill-effect">'+e(skill.description)+'</p>'+
       (skill.valueText?'<span class="main-skill-amount">'+e(skill.valueText)+'</span>':'')+
       (skill.levelNote?'<span class="main-skill-level-note">'+e(skill.levelNote)+'</span>':'')+
-      '</div><div class="main-skill-control"><span>Lv.</span>'+ctx.countInput('skillLevel','主技能等级',p.skillLevel,1,8)+'</div></div>';
+      '</div><div class="main-skill-control"><span>Lv.</span>'+(readOnly?(p.skillLevel||'—'):ctx.countInput('skillLevel','主技能等级',p.skillLevel,1,8))+'</div></div>';
   }
   function evolutionMaterials(catalog,speciesId,{candy,items},label='进化材料'){
     const chip=(name,count,sprite)=>countWithName({name,image:sprite?'img/evolution/'+sprite+'.png':null},count);
@@ -101,10 +119,11 @@ export function createGameViews(ctx) {
     };
     const unlocked=sub.filter(item=>item.unlocked),later=sub.filter(item=>!item.unlocked&&item.level<=TRAINING_LEVEL_CAP);
     const empty=complete?'当前无可强化项':partner.level?'核对已解锁副技能':'填写宝可梦等级';
+    const tips=advice.growth?.seed;
     const now=unlocked.length?'<ul class="training-upgrades">'+unlocked.map(row).join('')+'</ul>':'<p class="metadata">'+empty+'</p>';
     const hint=!complete&&unlocked.length?'核对已解锁副技能':unlocked.length>1?'随机强化一项':'';
     const body='<section class="training-skill-panel"><div class="training-skill-line"><h3>'+image(skillIcon,'','game-icon')+'主技能</h3><strong>'+mainLevels+'</strong></div>'+
-      (advice.seedAdvice?'<p class="metadata">'+e(advice.seedAdvice)+'</p>':'')+'</section><section class="training-skill-panel"><h3>副技能</h3>'+now+
+      (tips||advice.seedAdvice?'<p class="metadata">'+e(tips?.mainTip||advice.seedAdvice)+'</p>':'')+'</section><section class="training-skill-panel"><h3>副技能</h3>'+(tips?'<p class="metadata">'+e(tips.subTip)+'</p>':'')+now+
       (hint?'<p class="metadata">'+e(hint)+'</p>':'')+(later.length?'<details class="plain"><summary>查看未解锁项</summary><ul class="training-upgrades">'+later.map(row).join('')+'</ul></details>':'')+'</section>';
     return modal('trainingSkills','技能强化',body,'<button type="button" class="primary" data-dialog-close>完成</button>');
   }
@@ -150,14 +169,11 @@ export function createGameViews(ctx) {
     }).join('')+'<button type="button" class="reserve-plan-add" data-dialog="reservePlanDialog" aria-haspopup="dialog"><span aria-hidden="true">+</span><strong>添加预留</strong></button>'+summary;
   }
   function mealStrategyFields(state){
-    const target=state.settings.mealTargetId;
-    const targetId=ctx.read().catalog.recipes.get(target)?.type===state.dishType?target:'';
-    const selected=state.settings.mealStrategy;
-    const strategy=selected==='target'&&!targetId?'balanced':selected;
+    const {mode:strategy,targetId}=mealPreferences(ctx.read().catalog,state);
     const options=Object.entries(MEAL_STRATEGIES).map(([id,label])=>'<option value="'+id+'"'+(strategy===id?' selected':'')+'>'+label+'</option>').join('');
     const description=mealStrategyHelp[strategy];
     return '<div class="meal-strategy-settings"><div class="field"><span class="field-caption"><label for="mealStrategy">规划策略</label>'+help(description,'规划策略说明')+'</span><select id="mealStrategy">'+options+'</select></div>'+
-      '<div id="mealTargetField"'+(['balanced','target'].includes(strategy)?'':' hidden')+'>'+select('mealTarget','目标菜谱',[{id:'',name:'未指定'},...recipeChoices(state.dishType,false)],targetId)+'</div></div>';
+      '<div id="mealTargetField"'+(['balanced','target'].includes(strategy)?'':' hidden')+'>'+select('mealTarget','目标菜谱',[{id:'',name:'未指定'},...recipeChoices(state.dishType,false)],targetId||'')+'</div></div>';
   }
   function foodMealRecipe(mealLabel){
     const {state,foodDraft,recommendedRecipeId}=ctx.read();
@@ -196,6 +212,7 @@ export function createGameViews(ctx) {
         ? '缺少'+missing.map(text=>text.slice(2)).join('、')
         : missing.join('、');
       const issues=reason&&!singleIssue?'<p class="grade-missing">'+e(reason)+'</p>':'';
+      if(advice?.growth&&advice.growth.kind!=='missing')description=advice.growth.kind==='wait'?'先观望':'建议留用';
       const level=g.level===draft.level?'Lv.'+g.level:'预览 Lv.'+g.level;
       const dex='No.'+String(species.dex).padStart(3,'0');
       return '<button type="button" class="grade-summary" data-picker="species" aria-haspopup="dialog">'+monImage(draft,'')+
@@ -204,18 +221,47 @@ export function createGameViews(ctx) {
         '<span class="grade-verdict'+(!scored||g.score<state.settings.threshold?' below':'')+'">'+(scored?'<strong>'+ctx.fmt(g.score,1)+'</strong>':'')+'<span>'+e(description)+'</span></span>'+
         '<span class="visually-hidden">更换宝可梦</span>'+chevronRightIcon+'</button>'+issues;
     },
-    trainingPage(partner,advice){
+    trainingPage(partner,advice,plans=[],filter='all',selected=false){
       const {catalog,state}=ctx.read();
-      const heading='<div class="game-topline"><h2>培养优化</h2>';
+      const heading='<div class="game-topline grow-heading"><h2>培养清单'+help('默认先看离关键提升不超过 5 级的伙伴。同类建议优先看预计用糖少的。点开成长路线可查产出和花费','培养排序说明')+'</h2>';
       if(!partner)return heading+'</div>'+emptyState('img/misc/box.png','盒子暂无伙伴','<button type="button" class="primary" data-page="box">前往盒子</button>');
-      const choices=state.profiles.map(p=>({id:p.id,name:p.nickname||catalog.pokemon.get(p.speciesId).name}));
-      const edit=button('edit-profile','编辑资料','tool-action','data-id="'+e(partner.id)+'" data-edit-fields');
-      const picker=select('trainingPartner','切换伙伴',choices,partner.id,{inlineLabel:true});
-      const evolution=evolutionTargets(catalog,partner).length?evolutionDialog(catalog,partner,forecastSettings(state)):'';
-      const missing=advice.missing?.length?'<p class="grade-missing">'+e(advice.missing.join('、'))+'</p>':'';
-      return heading+edit+'</div><div class="training-layout"><div class="training-partner">'+picker+
-        '</div><section class="training-plan">'+missing+
-        this.trainingAdvice(advice,partner)+'</section></div>'+evolution;
+      const species=catalog.pokemon.get(partner.speciesId);
+      const picker='<button type="button" class="picture-choice" data-action="view-profile" data-id="'+e(partner.id)+'" aria-haspopup="dialog">'+
+        monImage(partner,'')+'<span class="choice-copy"><strong>'+e(partner.nickname||species.name)+'</strong>'+
+        '<small>Lv.'+(partner.level||'—')+' · '+e(SPECIALTY_LABELS[species.specialty]||'复合')+'</small></span><span class="choice-action">查看资料</span>'+chevronRightIcon+
+        '</button>';
+      const roster=growthView.roster(plans,partner.id,filter);
+      const back='<button type="button" class="tool-action grow-back" data-growth-back>'+chevronRightIcon+'清单</button>';
+      return '<div class="growth-board'+(selected?' has-selection':'')+'">'+heading+back+'</div>'+
+        '<div class="training-layout">'+roster+'<div class="grow-detail"><div class="training-partner">'+picker+
+        '</div><section class="training-plan">'+this.trainingPlan(advice,partner)+
+        '<details class="partner-assessment"><summary>'+image('img/misc/calendar-research.png','','game-icon')+
+        '评分与产出<span id="gradeValue"></span></summary><div id="trainingGrade" class="assessment"></div></details></section></div></div></div>';
+    },
+    partnerInfo(p,fromBox){
+      const {catalog}=ctx.read(),s=catalog.pokemon.get(p.speciesId);
+      const interval=p.observedFrequency||(p.level&&p.nature?actualFrequency(catalog,p):null);
+      const field=(key,value)=>'<div><dt>'+key+'</dt><dd>'+e(value??'—')+'</dd></div>';
+      const identity='<div class="info-identity">'+monImage(p,'')+'<div><strong>'+e(p.nickname||s.name)+'</strong>'+
+        '<small>'+[p.nickname?s.name:'','Lv.'+(p.level||'—'),{male:'雄性',female:'雌性'}[p.gender],p.shiny?'异色':''].filter(Boolean).map(e).join(' · ')+'</small></div>'+specialtyTag(s)+'</div>';
+      const carry=carryCapacity(catalog,p),berry=berryDetails(catalog,p);
+      const facts='<dl class="info-facts">'+field('性格',catalog.natures.get(p.nature)?.name)+
+        field('共同睡眠',p.sleepHours==null?null:p.sleepHours+' 小时')+field('睡眠缎带',p.ribbon?[0,200,500,1000,2000][p.ribbon]+' 小时':'未佩戴')+
+        field('携带上限',carry==null?null:carry+' 个')+field('帮忙间隔',interval?Math.floor(interval/60)+'分'+interval%60+'秒':null)+
+        '<div><dt>树果</dt><dd>'+(berry?image(berry.image,berry.name,'')+' ×'+(berry.quantity??'—'):'—')+'</dd></div></dl>';
+      const subs=p.subskills.map((id,i)=>{
+        const skill=catalog.subskills.get(id);
+        return '<div class="info-sub'+(p.level<UNLOCKS[i]?' is-locked':'')+'"><small>Lv.'+UNLOCKS[i]+'</small>'+
+          '<span>'+e(skill?.name||'—')+'</span><b>'+e(subskillAmount(skill))+'</b></div>';
+      }).join('');
+      return modal('partnerInfo','伙伴资料','<div class="partner-info">'+identity+facts+ingredientRoute(catalog,p)+mainSkillCard(catalog,p,true)+subs+'</div>',
+        (fromBox?'<button type="button" class="tool-action" data-page="training" data-id="'+e(p.id)+'">培养清单</button>':'')+
+        button('edit-profile','编辑','primary','data-id="'+e(p.id)+'"'));
+    },
+    trainingPlan(advice,partner){
+      const {catalog,state}=ctx.read();
+      const evolution=advice.routes.length?evolutionDialog(catalog,partner,forecastSettings(state),advice.branch):'';
+      return this.trainingAdvice(advice,partner)+evolution;
     },
     trainingAdvice(advice,partner=ctx.read().draft){
       const {catalog}=ctx.read();
@@ -228,16 +274,26 @@ export function createGameViews(ctx) {
       const later=advice.later?detail('Lv.'+advice.later.level+' '+advice.later.detail,advice.later.slot):'';
       const skill=mainSkillDetails(catalog,partner);
       const skillPreview='<span class="training-preview">'+e(skill.name)+(partner.skillLevel?' · Lv.'+partner.skillLevel:'')+'</span>';
-      const forms=advice.routes.slice(0,3).map(route=>monImage(route.profile,'training-form')).join('');
+      const branch=advice.branch;
+      const routes=branch?[...advice.routes].sort((a,b)=>Number(b.species===branch.species)-Number(a.species===branch.species)):advice.routes;
+      const forms=routes.slice(0,3).map(route=>monImage(route.profile,'training-form')).join('');
       const remaining=advice.routes.length-3;
       const targets='<span class="training-preview">'+forms+(remaining>0?'+'+remaining:'')+
         (advice.routes.length===1?e(advice.routes[0].species.name):'')+'</span>';
       const evolves=advice.routes.length?opener('evolutionDialog',(advice.routes.length>1?'进化方向':'进化路线')+targets,icon('energy')):'';
+      const basis=advice.basis?'<div class="training-detail">Lv.'+advice.basis.level+' '+e(catalog.pokemon.get(advice.basis.speciesId).name)+' '+Number(advice.basis.score.toFixed(1))+' 分 · 留用线 '+advice.threshold+'</div>':'';
+      const sameBasis=branch&&advice.basis?.level===branch.level&&branch.tied.some(s=>s.id===advice.basis.speciesId);
+      const recommendationLine=branch?'<div class="training-detail branch-pick"><strong>'+
+        (branch.tied.length>1?'并列推荐 ':'推荐方向 ')+e(branch.tied.map(s=>s.name).join('、'))+'</strong>'+
+        '<span>Lv.'+branch.level+' · '+Number(branch.score.toFixed(1))+' 分'+(sameBasis?' · 留用线 '+advice.threshold:'')+'</span>'+
+        help('按同等级分支评分比较，分数相同时优先考虑当前队伍搭配。'+
+          (branch.energy==null?'缺少产出资料，暂不比较收益。':'按 Lv.'+branch.energyLevel+' '+(branch.teamSize>1?'搭配 '+(branch.teamSize-1)+' 名队友':'单独上阵')+'估算，合计约 '+Math.round(branch.energy).toLocaleString('zh-CN')+' 能量 / 日。')+
+          '不计随机食材、扩锅等间接技能收益。实际进化条件见进化路线。','进化分支推荐依据')+'</div>':'';
       const recommendation=advice.tier==='missing'?'':'<section class="training-card"><dl class="training-heading">'+
         '<div><dt>培养建议</dt><dd>'+trainingBadge(advice.tier)+'</dd></div>'+
         '<div><dt>下一步</dt><dd class="training-action">'+e(advice.action)+'</dd></div></dl>'+
-        note+(advice.materials?evolutionMaterials(catalog,partner.speciesId,advice.materials):'')+later+'</section>';
-      return recommendation+'<div class="training-actions">'+evolves+opener('trainingSkills','技能强化'+skillPreview,image(skill.icon,'','game-icon'))+'</div>'+
+        (sameBasis?'':basis)+recommendationLine+note+(advice.materials?evolutionMaterials(catalog,partner.speciesId,advice.materials):'')+later+'</section>';
+      return (advice.growth?growthView.decision(advice.growth):recommendation)+'<div class="training-actions">'+evolves+opener('trainingSkills','技能强化'+skillPreview,image(skill.icon,'','game-icon'))+'</div>'+
         trainingSkills(advice,skill.icon,partner);
     },
     teamLoading() {
@@ -305,12 +361,10 @@ export function createGameViews(ctx) {
         '<div class="team-supply-heading"><h3 class="team-section-title">食材收益 / 日</h3>'+help('只算普通帮忙，不含技能食材和食材券。','食材收益说明')+'</div><div class="team-result-supply">'+supply+'</div>'+
         '</details><div class="team-result-actions">'+button('use-recommended',isCurrent?'已是当前队伍':'设为当前队伍',isCurrent?'':'primary','data-index="'+selected+'"'+(isCurrent?' disabled':''))+'</div></div></article>';
     },
-    profileActions(judged=false) {
-      const {draft}=ctx.read();
+    profileActions(judged=false,editing=false,fromTraining=false) {
       return '<div class="game-topline"><div class="profile-heading">'+
-        '<button type="button" class="quiet icon-button" data-action="return-box" aria-label="返回盒子" title="返回盒子">'+chevronRightIcon+'</button>'+
-        '<h2 class="profile-title">'+(judged?'鉴定结果':'伙伴资料')+'</h2></div><div class="game-top-actions">'+
-        (draft.id?'<button type="button" class="tool-action" data-page="training" data-id="'+e(draft.id)+'">培养优化</button>':'')+
+        '<button type="button" class="quiet icon-button" data-action="return-box" aria-label="返回'+(fromTraining?'培养清单':'盒子')+'">'+chevronRightIcon+'</button>'+
+        '<h2 class="profile-title">'+(editing?'编辑资料':judged?'评分与培养':'伙伴资料')+'</h2></div><div class="game-top-actions">'+
         (judged?button('revise-profile','编辑资料','tool-action'):'')+'</div></div>';
     },
     profile(judged=false) {
@@ -332,8 +386,8 @@ export function createGameViews(ctx) {
         traits+helping+'</div>';
       const abilities='<div class="partner-abilities">'+ingredientSlots+mainSkillCard(catalog,p)+
         '<div class="section-caption"><h3>副技能</h3></div>'+skills(catalog,p)+'</div>';
-      const actions='<div class="actions main-actions">'+button('save-profile',p.id?'保存修改':'保存到盒子')+
-        button('judge','选宠鉴定','primary')+'</div>';
+      const actions='<div class="actions main-actions">'+button('save-profile',p.id?'保存修改':'保存到盒子',p.id||judged?'primary':'')+
+        (p.id?'':button('judge',judged?'查看评分':'选宠鉴定',judged?'tool-action':'primary'))+'</div>';
       return '<section class="game-panel partner-sheet">'+identity+abilities+actions+
         modal('profileDetails','更多资料',details,'<button type="button" class="primary" data-dialog-close>完成</button>','data-profile-dialog')+
         '</section>';
@@ -356,9 +410,9 @@ export function createGameViews(ctx) {
         '<div class="meal-timing" role="group" aria-label="选择餐次">'+slotButton('previous','上一餐',timing.previousMealDone)+
         slotButton('current','本餐',timing.currentMealDone)+slotButton('next','下一餐')+'</div></div>';
       const clock='<div class="field cooking-time"><span class="field-caption"><label for="cookingTime">料理时间</label>'+
-        help(forecast.help,'食材预测说明')+'</span>'+
+        help(forecast.help,'食材预测说明')+button('cook-now','此刻','cook-now',timing.currentMealDone?'disabled title="这餐已确认"':'')+'</span>'+
         '<input id="cookingTime" type="time" step="60" aria-describedby="cookingTimeDate" value="'+e(forecast.clock)+'"></div>';
-      const preparation='<div class="forecast-preparation">'+clock+prepare+'</div>'+
+      const preparation='<div class="forecast-preparation">'+clock+prepare+'</div><div id="mealTimeHint" role="status" aria-atomic="true" aria-busy="true"></div>'+
         button('plan-meal','规划'+forecast.mealLabel,'primary meal-plan-action','id="planMeal"');
       const inventory='<details id="supplyDetails"><summary>背包与食材收益</summary>'+
         '<div class="section-caption"><h3>背包 · '+total+'</h3><button type="button" class="tool-action" data-dialog="inventoryDialog">手动修改</button></div>'+
@@ -369,7 +423,7 @@ export function createGameViews(ctx) {
       const cooking='<section class="game-panel cooking-sheet"><input type="hidden" id="dishType" value="'+type+'">'+
         '<div class="meal-choice-heading"><span>'+e(DISH_TYPES[type])+'</span>'+
         '<button type="button" class="tool-action" data-dialog="foodConditions">规划条件 · <span id="capacityTotal">'+forecast.capacity+'</span> 锅位</button></div>'+
-        foodMealRecipe(forecast.mealLabel)+'<div id="readyReservations" aria-live="polite">'+readyReservations()+'</div>'+preparation+inventory+options+'</section>';
+        foodMealRecipe(forecast.mealLabel)+preparation+'<div id="readyReservations" aria-live="polite">'+readyReservations()+'</div>'+inventory+options+'</section>';
       return '<div class="split game-split meal-layout"><section class="game-panel result-panel" id="mealResult" tabindex="-1">'+result+'</section>'+
         cooking+'</div>'+
         bag+reserve+planEditor+conditions+levels+recipeSupplyDialog({...ctx,modal},now);
@@ -434,32 +488,52 @@ export function createGameViews(ctx) {
         '</div></section><section id="teamResults" class="game-team-results">'+result+'</section>'+locks+goPlus;
     },
     box() {
-      const {catalog,state,boxFilters,boxSearch}=ctx.read();
-      const {specialties,berries,ingredients,shiny,minScore}=boxFilters;
+      const {catalog,state,boxFilters,boxSearch,boxSort='team'}=ctx.read();
+      const {specialties,berries,ingredients,shiny,minScore,growth=[]}=boxFilters;
       const positions=new Map(state.currentTeam.map((id,index)=>[id,index]));
       const rank=id=>positions.get(id)??positions.size;
+      const scores=new Map();
+      const scoreOf=p=>{
+        if(!scores.has(p.id))scores.set(p.id,lineGrade(catalog,p,30,state.settings.threshold));
+        return scores.get(p.id);
+      };
+      const byGrowth=(a,b)=>ctx.planFor?compareGrowth(ctx.planFor(a),ctx.planFor(b)):0;
+      const sorts={
+        team:['上阵优先',(a,b)=>rank(a.id)-rank(b.id)||byGrowth(a,b)],
+        growth:['培养优先',byGrowth],
+        score:['评分从高到低',(a,b)=>(scoreOf(b).score??-1)-(scoreOf(a).score??-1)],
+        level:['等级从高到低',(a,b)=>(b.level||0)-(a.level||0)],
+        dex:['图鉴编号',(a,b)=>catalog.pokemon.get(a.speciesId).dex-catalog.pokemon.get(b.speciesId).dex],
+        newest:['最近录入'],oldest:['最早录入']
+      };
       const profiles=state.profiles.filter(profile=>{
         const species=catalog.pokemon.get(profile.speciesId);
-        return (!shiny||profile.shiny)&&(!specialties.length||specialties.includes(species.specialty))&&
+        return (!growth.length||growth.includes(ctx.planFor(profile).kind))&&(!shiny||profile.shiny)&&(!specialties.length||specialties.includes(species.specialty))&&
           (!berries.length||berries.includes(species.berry))&&(!ingredients.length||profile.ingredients.some(id=>ingredients.includes(id)));
-      }).sort((a,b)=>rank(a.id)-rank(b.id));
+      });
+      if(boxSort==='newest')profiles.reverse();
+      else if(sorts[boxSort]?.[1])profiles.sort(sorts[boxSort][1]);
       const cards=profiles.map(p=>{
-        const s=catalog.pokemon.get(p.speciesId),g=grade(catalog,p,30,state.settings.threshold);
+        const s=catalog.pokemon.get(p.speciesId),g=scoreOf(p);
         const score=g.available&&g.score!==null?ctx.fmt(g.score,1):null;
         if(minScore!==null&&(score===null||Number(score)<minScore))return '';
-        const gradeLabel=g.available&&g.score===null?'':'<span class="card-grade" title="Lv.30 同种效率">'+(score??(s.available?'待补':'参数待补'))+'</span>';
+        const gradeLabel=g.available&&g.score===null?'':'<span class="card-grade" title="Lv.30 · '+e(catalog.pokemon.get(g.speciesId).name)+' · 进化路线最高分">'+(score??(s.available?'待补':'参数待补'))+'</span>';
         const label=e((p.nickname||s.name)+' Lv.'+(p.level||'?'));
         const manage=button('manage-profile','管理','quiet partner-menu','data-id="'+e(p.id)+'" aria-haspopup="dialog" aria-label="管理'+label+'"');
-        return '<article class="partner-card" aria-label="'+label+'" data-filter-text="'+e([p.nickname,s.name,s.key,...s.aliases].join(' '))+'">'+
+        return '<article class="partner-card" aria-label="'+label+'" data-filter-text="'+e(searchTerms(p.nickname,s.name,s.key,s.dex,...s.aliases))+'">'+
           '<div class="partner-card-badges">'+(positions.has(p.id)?'<span class="on-team">上阵中</span>':specialtyTag(s))+gradeLabel+'</div>'+
-          '<button type="button" class="partner-card-main" data-action="edit-profile" data-id="'+e(p.id)+'" aria-label="查看'+label+'的鉴定结果">'+monImage(p,'')+
+          '<button type="button" class="partner-card-main" data-action="view-profile" data-id="'+e(p.id)+'" aria-label="查看'+label+'的资料" aria-haspopup="dialog">'+monImage(p,'')+
           '<span class="partner-name"><strong>'+e(p.nickname||s.name)+'</strong><small>Lv.'+(p.level||'?')+'</small></span>'+
           (p.nickname?'<small>'+e(s.name)+'</small>':'')+'<span class="partner-facts">'+(positions.has(p.id)?specialtyTag(s):'')+berryLabel(catalog,p)+'</span>'+
-          ingredientRoute(catalog,p)+'</button><div class="partner-card-actions"><label class="checkbox"><input type="checkbox" data-eligible="'+e(p.id)+'" aria-label="'+label+'参与组队"'+(p.eligible?' checked':'')+'>参与组队</label>'+manage+'</div></article>';
+          keepLabel(ctx.planFor?.(p))+ingredientRoute(catalog,p)+'</button><div class="partner-card-actions"><label class="checkbox"><input type="checkbox" data-eligible="'+e(p.id)+'" aria-label="'+label+'参与组队"'+(p.eligible?' checked':'')+'>参与组队</label>'+manage+'</div></article>';
       }).join('');
-      const filterCount=specialties.length+berries.length+ingredients.length+Number(shiny)+Number(minScore!==null);
+      const filterCount=growth.length+specialties.length+berries.length+ingredients.length+Number(shiny)+Number(minScore!==null);
+      const sort='<label class="box-sort tool-action" title="'+sorts[boxSort][0]+'">'+
+        '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l4-4 4 4M7 3v18m6-4 4 4 4-4M17 21V3"/></svg>'+
+        '<span>'+sorts[boxSort][0]+'</span><select id="boxSort" aria-label="盒子排序">'+
+        Object.entries(sorts).map(([key,[label]])=>'<option value="'+key+'"'+(key===boxSort?' selected':'')+'>'+label+'</option>').join('')+'</select></label>';
       const toolbar='<div class="box-toolbar"><div class="box-search-actions"'+(state.profiles.length?'':' hidden')+'>'+
-        '<input id="boxSearch" type="search" data-filter="pokemonBox" value="'+e(boxSearch)+'" placeholder="搜索名字 / 昵称" aria-label="搜索盒子伙伴">'+
+        '<input id="boxSearch" type="search" data-filter="pokemonBox" value="'+e(boxSearch)+'" placeholder="名字 / 昵称 / 拼音" aria-label="搜索盒子伙伴、昵称或拼音">'+sort+
         '<button type="button" class="tool-action box-filter-trigger" data-dialog="boxFilterDialog" aria-haspopup="dialog"'+(filterCount?' data-active':'')+'>筛选'+(filterCount?' · '+filterCount:'')+'</button></div>'+
         toolDialog('boxSettings','留用线 '+state.settings.threshold)+'</div>';
       const grid=state.profiles.length?cards+filterEmpty(Boolean(cards)):emptyState('img/misc/box.png','盒子暂无伙伴');

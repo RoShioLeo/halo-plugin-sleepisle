@@ -91,7 +91,7 @@ html{scrollbar-gutter:stable}
 .brand-row .brand>img{flex:none}
 .week-overview{
   --week-pad:12px;
-  display:grid;grid-template-columns:minmax(320px,2fr) minmax(0,3fr);align-items:stretch;column-gap:4px;
+  display:grid;grid-template-columns:minmax(368px,2fr) minmax(0,3fr);align-items:stretch;column-gap:4px;
   padding:10px 8px;margin-bottom:12px;background:var(--sleep-mint);border-radius:20px
 }
 .week-overview:has(.week-agenda[hidden]){grid-template-columns:minmax(0,1fr)}
@@ -100,7 +100,7 @@ html{scrollbar-gutter:stable}
   width:100%;min-width:0;padding:8px var(--week-pad);border:0;border-radius:17px;text-align:left;
   background:transparent;transition:background-color .15s ease
 }
-.week-summary{display:flex;gap:12px;justify-content:flex-start}
+.week-summary{gap:12px}
 .week-overview :is(.week-summary,.agenda-toggle):hover:not(:disabled){background:transparent}
 @media(hover:hover){
   .week-overview :is(.week-summary,.agenda-toggle):hover:not(:disabled){background:color-mix(in srgb,var(--paper) 48%,transparent)}
@@ -109,11 +109,19 @@ html{scrollbar-gutter:stable}
 .week-overview :is(.week-summary,.agenda-toggle):focus-visible{outline-offset:-2px}
 .week-land-art{display:grid;place-items:center;flex:none}
 .week-land-art img{width:76px;height:76px;object-fit:contain}
-.week-summary-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:4px;line-height:1.4}
-.week-summary-copy>small{display:flex;flex-wrap:wrap;gap:0 8px}
-.week-name{display:flex;align-items:center;gap:2px 8px;flex-wrap:wrap}
-.week-name>strong{font-size:17px;text-wrap:balance}
-.week-name>b{font-weight:600;color:var(--accent);white-space:nowrap;font-size:14px}
+.week-summary-copy{container:week-copy / inline-size;min-width:0;line-height:1.4}
+.week-summary-copy,.week-summary-icons{display:grid;align-items:center;grid-template-rows:minmax(32px,auto) minmax(30px,auto)}
+.week-name{display:flex;align-items:center;gap:0 8px;flex-wrap:wrap}
+.week-name>strong{font-size:16px;text-wrap:balance;line-height:22px}
+.week-bonus{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.week-bonus b{font-weight:600;color:var(--accent);font-size:14px}
+.week-name small{color:var(--muted);font-size:12px;white-space:nowrap}
+.week-summary-icons{justify-items:center;line-height:18px}
+.week-camp{display:flex;align-items:center}
+.week-camp .week-camp-badge{width:48px;height:30px;object-fit:cover}
+@container week-copy (max-width:168px){
+  .week-name>strong{font-size:15px}
+}
 .week-summary-berries{display:flex;align-items:center;gap:4px}
 .week-summary-berries img{width:24px;height:26px;object-fit:contain}
 .week-agenda{display:contents}
@@ -130,7 +138,9 @@ html{scrollbar-gutter:stable}
 }
 .brief-days>span:nth-child(n+6) small,.calendar-day.is-weekend>small{color:var(--accent)}
 .brief-days b{display:grid;place-items:center;width:26px;height:26px;font-size:15px;font-weight:600}
-.brief-days .past{color:var(--muted)}
+.brief-days .past,.calendar-day.is-past{opacity:.38;filter:grayscale(1)}
+.brief-days>span.past small,.calendar-day.is-past>small{color:inherit}
+.brief-days .past :is(small,b),.calendar-day.is-past>:is(small,span){font-weight:400}
 .brief-days [aria-current] b{border-radius:50%;background:#FFD36B;color:#5C4312}
 .agenda-row,.brief-running,.brief-next,.brief-timing{display:flex;align-items:center;gap:6px;min-width:0}
 .agenda-row{min-height:32px;gap:12px;font-size:13px;padding:8px 6px 0}
@@ -164,39 +174,13 @@ html{scrollbar-gutter:stable}
   .week-overview{--week-pad:8px}
   .week-land-art img{width:60px;height:60px}
   .week-summary{gap:8px}
-  .week-summary-copy>small span{display:none}
-  .week-name>strong{font-size:16px}
 }
 @media(max-width:760px){
   .brand-row .brand{padding:16px 0 4px}
   .brand-row .brand h1{margin:2px 0 4px}
   .brand-row .brand .muted{font-size:12px}
   .week-overview{grid-template-columns:minmax(0,1fr);margin-bottom:8px}
-  .week-summary{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;padding-block:8px 6px}
   .week-land-art img{width:58px;height:58px}
-  .week-overview :is(.week-summary-copy,.week-summary-icons){display:grid;grid-template-rows:minmax(28px,auto) minmax(26px,auto);align-items:center;gap:2px}
-  .week-summary-copy{position:relative;container:week-copy / inline-size;grid-template-columns:minmax(0,1fr) auto}
-  .week-summary-copy>:is(.week-name,small){grid-column:1/-1}
-  .week-summary-copy>small{align-items:center;line-height:18px;gap:0 6px}
-  .week-summary-copy>small span{display:inline;white-space:nowrap}
-  .week-summary .week-summary-copy .week-camp-badge{margin:0;width:16px;height:16px}
-  @container week-copy (max-width:164px){
-    .week-name>strong{font-size:15px}
-    .week-name>b{font-size:13px}
-  }
-  @container week-copy (max-width:146px){
-    .week-summary-copy .week-name{display:contents}
-    .week-name>strong{grid-area:1/1/2/3}
-    .week-name:has(.week-camp-badge)>strong{grid-column:1}
-    .week-name>.week-camp-badge{grid-area:1/2;justify-self:end}
-    .week-name>b{grid-area:2/2;font-size:12px}
-    .week-summary-copy>small{grid-area:2/1}
-    .week-overview .week-summary-copy>small span{display:none}
-  }
-  .week-name{gap:2px 6px}
-  .week-name>strong{line-height:22px}
-  .week-summary .week-dish-icon{gap:4px}
-  .week-overview .week-dish-icon>img{width:28px;height:28px}
   .week-summary-berries{justify-content:center}
   .agenda-toggle,.agenda-dates{padding-block:6px 8px}
   .agenda-row{padding:0;margin-top:10px;min-height:26px}
@@ -217,10 +201,9 @@ html{scrollbar-gutter:stable}
 }
 @media(max-width:375px){
   .week-land-art img{width:48px;height:52px}
-  .week-summary-copy>small span{display:none}
-  .week-name{gap:2px 4px}
-  .week-name>strong{font-size:15px}
-  .week-overview .week-dish-icon>img{width:24px;height:24px}
+  #weekSummary .week-management{padding-inline:4px}
+  #weekSummary .week-dish-icon>small{font-size:11px}
+  #weekSummary .week-name>strong{font-size:14px}
 }
 @media(min-width:761px) and (max-width:880px){
   .tabs button{padding-inline:4px;gap:4px}
@@ -348,7 +331,8 @@ html{scrollbar-gutter:stable}
 
 .planned-meal{color:var(--ink)}.planned-meal:hover:not(:disabled){border-color:var(--accent);background:color-mix(in srgb,var(--sleep-mint) 70%,var(--paper))}.reserve-readiness{margin-top:16px;padding:12px 16px;border-radius:16px;background:var(--surface);font-size:12px}.reserve-readiness p{margin:4px 0}.reserve-readiness small{color:var(--muted)}
 
-.week-camp-control{display:flex;align-items:center;gap:8px;margin-top:16px}.week-camp-control .icon-toggle{flex:none}.week-summary-copy .week-camp-badge{display:inline-block;vertical-align:middle;width:20px;height:20px;object-fit:contain;margin-left:8px}.pot-flag:not([hidden]){display:inline-flex;align-items:center;gap:8px;color:var(--muted);font-size:12px}.pot-flag img{width:32px;height:32px;object-fit:contain}
+.week-camp-control{display:flex;align-items:center;gap:8px;margin-top:16px}.week-camp-control .icon-toggle{flex:none}
+.pot-flag:not([hidden]){display:inline-flex;align-items:center;gap:8px;color:var(--muted);font-size:12px}.pot-flag img{width:32px;height:32px;object-fit:contain}
 .site-admin-menu{position:relative}.site-admin-menu>summary{list-style:none;cursor:pointer}.site-admin-menu>summary::-webkit-details-marker{display:none}.site-admin-options{position:absolute;right:0;top:calc(100% + 8px);z-index:20;min-width:148px;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--paper);box-shadow:0 8px 24px #00000012}.site-admin-options>a,.site-admin-options>button{display:flex;align-items:center;justify-content:flex-start;width:100%;min-height:44px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--ink);font-size:14px;text-decoration:none}.site-admin-options>a:hover,.site-admin-options>button:hover{background:var(--surface)}
 .calendar-admin{width:min(900px,calc(100% - 32px));max-width:900px}.calendar-admin-layout{display:grid;grid-template-columns:minmax(180px,.7fr) minmax(0,1.3fr);gap:24px}.calendar-admin-layout>section{min-width:0}.calendar-admin-list{display:grid;align-content:start;gap:8px;max-height:55vh;overflow-y:auto;margin-top:12px}.calendar-admin-choice{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:6px;width:100%;min-height:76px;padding:12px;text-align:left;border-radius:12px}.calendar-admin-choice strong{font-weight:600;overflow-wrap:anywhere}.calendar-admin-choice small,.calendar-admin-source small{font-size:12px;line-height:1.6;color:var(--muted)}.calendar-admin-choice.selected{border-color:var(--accent);background:var(--sleep-mint)}.calendar-edited{font-size:12px;color:var(--accent)}.calendar-admin-source{display:grid;gap:6px;padding:12px;border-radius:12px;background:var(--surface);margin-bottom:16px}.calendar-admin-source a{font-size:12px}.calendar-admin .field{margin-bottom:12px}.calendar-admin .field input,.calendar-admin .field select{min-width:0;width:100%;max-width:100%}.calendar-edit-flags{display:flex;flex-wrap:wrap;gap:8px 16px;margin:12px 0}.calendar-edit-periods fieldset{min-width:0;margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:12px}.calendar-edit-periods legend{padding:0 6px;font-size:12px;color:var(--muted)}.calendar-period-heading{display:flex;align-items:center;gap:8px}.calendar-period-heading>.field{flex:1;min-width:0}.calendar-edit-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:16px}.calendar-admin [data-admin-status]:empty{display:none}
 @media(max-width:760px){.calendar-admin-layout{grid-template-columns:minmax(0,1fr);gap:16px}.calendar-admin-list{max-height:28vh}.calendar-admin .field-grid{grid-template-columns:minmax(0,1fr)}}
@@ -389,11 +373,15 @@ html{scrollbar-gutter:stable}
 .forecast-preparation{display:flex;align-items:flex-end;flex-wrap:wrap;gap:8px;margin-top:24px}
 .forecast-preparation .field{margin:0;min-width:0;max-width:100%}
 .forecast-preparation .cooking-time{flex:1 1 112px}
+.cooking-time .field-caption{display:flex;gap:4px;align-items:center;white-space:nowrap}
+#content .cooking-time .cook-now{margin:-6px 0 -6px auto;min-height:32px;padding:0 2px;border:0;background:transparent;color:var(--isle-green);font-size:13px;font-weight:600;line-height:20px}
+#content .cooking-time .cook-now:hover:not(:disabled){text-decoration:underline;text-underline-offset:3px}
+.cooking-slot .field-caption{justify-content:flex-end}
 .cooking-time>input{width:100%;min-width:0;min-height:46px;padding-inline:10px;border-radius:12px;font-variant-numeric:tabular-nums}
 .cooking-time .help-popup{white-space:pre-line}
-.forecast-preparation .cooking-slot{flex:1.7 1 165px}
+.forecast-preparation .cooking-slot{flex:1.7 1 152px}
 .cooking-slot .meal-timing{margin:0}
-.cooking-slot .meal-timing button{min-height:36px;padding:4px;font-size:13px;white-space:nowrap}
+.cooking-slot .meal-timing button{min-height:36px;padding:4px 2px;font-size:13px;white-space:nowrap}
 .capture-kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 .recipe-levels-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-top:16px}
 .recipe-level-tile{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;padding:12px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
@@ -527,7 +515,6 @@ button,.file-button{border-color:transparent;background:var(--surface)}
 .grade-list button[aria-pressed=true],
 .game-panel .grade-list button[aria-pressed=true],
 .meal-timing button[aria-pressed=true]{border-color:transparent}
-.calendar-day.is-past{opacity:.5;filter:grayscale(1)}
 :is(.calendar-event,.calendar-week-choice,.brief-date)[data-tone=blue]{--calendar-event-fill:color-mix(in srgb,#79ADDE 34%,var(--paper))}
 :is(.calendar-event,.calendar-week-choice,.brief-date)[data-tone=violet]{--calendar-event-fill:color-mix(in srgb,#AA93CE 34%,var(--paper))}
 :is(.calendar-event,.calendar-week-choice,.brief-date)[data-tone=gold]{--calendar-event-fill:color-mix(in srgb,var(--accent) 25%,var(--paper))}
@@ -845,20 +832,9 @@ html[data-color-scheme=dark] .team-swap-side [data-swap=out]{color:#FFA789}
 .meal-level-metric .number-stepper>input{font-size:24px;font-weight:600;color:var(--ink);min-width:0;background:transparent}
 .meal-level-metric .number-stepper>button{min-height:44px;padding:0;font-size:18px;background:transparent}
 .meal-section-title{margin:20px 0 8px;font-size:14px;font-weight:600}.cooked-ingredients{margin:0}
-.usage-panel{margin:20px 0}
-.usage-panel>.section-caption{margin:0 0 6px}
-.usage-advice{font-size:13px;margin:0 0 12px;color:var(--muted)}
-.usage-list{display:grid;gap:8px}
-.usage-item{padding:12px 14px;border-radius:14px;background:var(--sleep-mint)}
-.usage-item-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px}
-.usage-details{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,158px),1fr));gap:10px;margin-top:8px}
-.usage-detail{display:flex;align-items:center;gap:8px;min-width:0}
-.usage-detail>img{width:36px;height:36px;object-fit:contain;flex:none}.usage-detail>span{display:flex;flex-direction:column;gap:2px;min-width:0}
-.usage-detail small,.usage-detail>span>span{font-size:12px;color:var(--muted);line-height:18px}.usage-detail strong{font-size:14px;line-height:20px;white-space:normal;overflow-wrap:anywhere}
-.usage-reserve{display:block;font-size:12px;margin-top:8px;color:var(--accent)}
 @media(max-width:380px){.meal-metrics>.metric{padding:12px 4px}.meal-metrics>.metric>strong,.meal-level-metric .number-stepper>input{font-size:20px}}
 
-.week-summary-icons{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}.week-dish-icon{display:flex;align-items:center;justify-content:center;flex:none}.week-dish-icon>img{width:40px;height:40px;object-fit:contain}.week-summary-icons .week-summary-berries{padding-left:0}
+.week-dish-icon{display:flex;align-items:center;justify-content:center}.week-dish-icon>img{width:44px;height:32px;object-fit:cover}.week-summary-icons .week-summary-berries{padding-left:0}
 
 .training-card{display:grid;gap:8px}
 .training-heading{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:stretch;margin:0;gap:20px}
@@ -880,7 +856,7 @@ html[data-color-scheme=dark] .team-swap-side [data-swap=out]{color:#FFA789}
 }
 .training-actions>.game-entry+.game-entry,.training-grade{border-top:1px solid var(--line)}
 .training-actions>.game-entry:hover:not(:disabled){background:transparent;color:var(--accent)}
-:is(.training-actions,.training-grade) .game-icon{width:24px;height:24px;flex:none}
+:is(.training-actions,.training-grade,.grow-path>summary,.partner-assessment>summary) .game-icon{width:24px;height:24px;flex:none;border-radius:50%}
 .training-grade>.grade-list{margin-top:4px}
 .training-grade>:last-child{margin-bottom:0}
 .training-grade .metrics{margin:12px 0 16px;gap:0}
@@ -927,7 +903,7 @@ html[data-color-scheme=dark] .team-swap-side [data-swap=out]{color:#FFA789}
 .berry-figure,.berry-quantity{background:transparent;border:0;box-shadow:none}
 .berry-quantity{padding:0;min-width:0}
 
-.week-dish-icon{gap:6px}.week-dish-icon>small{font-size:12px;line-height:18px;color:var(--muted);white-space:nowrap}
+.week-dish-icon>small{font-size:12px;line-height:18px;color:var(--muted);white-space:nowrap}
 
 .quick-levels .field{display:flex;flex-direction:column;gap:8px}
 .quick-levels .field-caption,.quick-levels .field-label{display:flex;align-items:center;height:20px;margin:0;padding:0;font-size:12px;line-height:20px}
@@ -1297,6 +1273,13 @@ details[open]>summary::after{transform:rotate(90deg)}
 #pokemonBox .partner-card-main>img{height:86px}
 #pokemonBox>.game-state{grid-column:1/-1;background:var(--surface)}
 .box-toolbar .box-search-actions{flex:1}
+#content .box-sort{position:relative;flex:none;height:44px;min-width:44px;gap:8px;white-space:nowrap}
+.box-sort select{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.box-sort:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+@media(max-width:640px){
+  #content .box-sort{padding:0}
+  .box-sort>span{display:none}
+}
 @media(min-width:970px){#pokemonBox{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .island-list{gap:0 32px}
 .island-list .island-entry{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;
@@ -1320,15 +1303,12 @@ details[open]>summary::after{transform:rotate(90deg)}
   #content .result-panel:not(:empty){border-bottom:1px solid var(--line);padding-bottom:16px}
   .week-overview{margin-bottom:8px;border-radius:18px;padding:6px 4px}
   .week-overview .week-summary{padding-block:4px}
-  .week-overview :is(.week-summary-copy,.week-summary-icons){grid-template-rows:auto auto;row-gap:1px}
-  .week-overview .week-summary-copy>small span{display:inline}
   .week-land-art img{height:46px;width:48px}
   .week-overview .week-summary-berries img{width:20px;height:20px}
-  .week-overview .week-dish-icon>img{height:23px;width:23px}
   .week-agenda :is(.agenda-dates,.agenda-toggle){padding:7px var(--week-pad) 4px}
   .week-agenda .brief-days{padding:6px 0}
   .week-agenda .agenda-row{min-height:30px;padding:0 4px;gap:6px}
-  .judge-layout.judged .partner-sheet{display:none}
+  .judge-layout.judged .partner-sheet{border-top:1px solid var(--line);padding-top:16px}
   .partner-sheet .partner-picker .picture-choice{min-height:94px;padding:6px 12px;border-radius:14px}
   .partner-sheet .partner-picker .picture-choice>img{width:88px;height:84px}
   .partner-sheet .partner-picker .choice-copy{padding:0}
@@ -1357,7 +1337,7 @@ details[open]>summary::after{transform:rotate(90deg)}
 
 /* Use rounded surfaces for actions. Keep static values and labels flat. */
 .week-reminder,
-:is(.usage-item,.recipe-supply-row,.recipe-level-tile){border-radius:0}
+:is(.recipe-supply-row,.recipe-level-tile){border-radius:0}
 .ingredient-count:not(button *,label *){border-radius:0;background:none}
 .game-panel .meal-metrics,.team-energy{gap:0;background:none}
 .game-panel .meal-metrics>.metric{border:0;box-shadow:none;border-radius:0;background:none}
@@ -1371,10 +1351,10 @@ details[open]>summary::after{transform:rotate(90deg)}
 .profile-heading{display:flex;align-items:center;gap:4px}
 .profile-heading button{min-width:44px;min-height:44px;margin-left:-12px}
 .profile-heading button .ui-icon{transform:rotate(180deg)}
-.assessment-threshold{margin-top:8px;text-align:right;font-size:12px;color:var(--muted)}
+.judge-layout .training-plan{margin-top:16px}
 .judge-layout .assessment{margin-top:12px}
 @media(min-width:761px){
-  .judge-layout .assessment-save,.judge-layout.judged [data-action=judge],#content [data-action=revise-profile]{display:none}
+  .judge-layout .assessment-save,#content .judge-layout.judged [data-action=judge],#content [data-action=revise-profile]{display:none}
 }
 .assessment .metrics{gap:0;margin:18px 0}
 .assessment .metric{background:none;border-radius:0;border:0;padding-block:4px}
@@ -1416,7 +1396,7 @@ details[open]>summary::after{transform:rotate(90deg)}
 
 /* The banner links to the island list without taking up a tool tab. */
 #weekSummary{grid-template-columns:auto minmax(0,1fr);align-items:stretch}
-#weekSummary .week-summary{grid-template-columns:minmax(0,1fr) auto;align-items:center;padding-inline:var(--week-pad)}
+#weekSummary .week-summary{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding-inline:var(--week-pad)}
 .week-management{padding:4px var(--week-pad);border:0;border-radius:16px;color:var(--isle-green);background:transparent}
 .week-management:hover:not(:disabled){background:transparent;color:var(--accent)}
 .week-management .week-land-art{position:relative}
@@ -1427,7 +1407,7 @@ details[open]>summary::after{transform:rotate(90deg)}
   .week-management .ui-icon{width:16px;height:16px}
 }
 @media(max-width:360px){
-  #weekSummary .week-summary{gap:4px}
+  #weekSummary .week-summary{gap:4px;padding-inline:4px}
   .week-management .week-land-art img{width:42px;height:42px}
 }
 
@@ -1452,6 +1432,175 @@ details[open]>summary::after{transform:rotate(90deg)}
 }
 @media(max-width:859px){
   #recognitionPreview:not(:empty){margin-top:20px}
+}
+/* Partner decisions and the full-box training list. */
+.keep-label{display:inline-flex;align-items:center;justify-content:center;flex:none;font-size:12px;font-weight:500;line-height:18px;border-radius:999px;padding:3px 9px;color:var(--muted);background:var(--surface)}
+.keep-label[data-keep=invest]{background:var(--sleep-honey);color:var(--accent)}
+.keep-label[data-keep=early]{background:var(--sleep-mint);color:var(--isle-green)}
+.keep-label[data-keep=late]{background:color-mix(in srgb,#5797d0 16%,var(--paper));color:color-mix(in srgb,#418cd4 55%,var(--ink))}
+.keep-label[data-keep=special]{background:color-mix(in srgb,#9460cf 15%,var(--paper));color:color-mix(in srgb,#9356d9 55%,var(--ink))}
+.partner-card-main .keep-label{margin-block:2px}
+.grow-roster,.grow-detail,.grow-copy,.grow-stage{min-width:0}
+.grow-filters{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:10px}
+#content .grow-filters button{display:inline-flex;align-items:center;gap:4px;min-height:38px;padding:0 10px;white-space:nowrap;border:0;border-radius:14px;font-size:13px;background:transparent;color:var(--muted)}
+.grow-filters small{font-variant-numeric:tabular-nums;font-size:12px}
+#content .grow-filters button[aria-pressed=true]{color:var(--paper);background:var(--isle-green)}
+#content .grow-filters button[aria-pressed=false]:hover{background:var(--surface);color:var(--ink)}
+.grow-list{display:grid;gap:4px;max-height:min(78vh,740px);overflow:auto;scrollbar-width:thin;padding-right:5px}
+#content .grow-row{display:grid;grid-template-columns:64px minmax(0,1fr) auto 16px;align-items:center;gap:10px;text-align:left;min-height:84px;width:100%;padding:8px 12px 8px 8px;border:0;border-radius:16px;box-shadow:none;color:var(--ink);background:transparent}
+#content .grow-row:hover{background:var(--surface)}
+#content .grow-row[aria-pressed=true]{background:var(--sleep-mint)}
+#content .grow-row:focus-visible{outline-offset:-2px}
+.grow-row>.ui-icon{color:var(--muted)}
+.grow-portrait{width:100%;height:62px;object-fit:contain}
+.grow-copy{display:grid;gap:6px}
+.grow-copy>span{display:flex;align-items:baseline;gap:6px;min-width:0}
+.grow-copy strong{font-weight:600;font-size:16px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.grow-copy small,.grow-lead small{color:var(--muted);font-size:12px;white-space:nowrap}
+.grow-action{font-size:13px;line-height:1.5;white-space:normal;color:var(--isle-green)}
+.grow-detail .training-partner .picture-choice{min-height:100px;padding:8px 16px}
+.grow-detail .training-partner .picture-choice>img{width:80px;height:80px}
+.grow-detail .training-plan{margin-top:16px;--training-row:56px}
+#content .growth-board .grow-back{display:none}
+.grow-back svg{transform:rotate(180deg)}
+.grow-detail .training-actions>.game-entry,.grow-detail .grow-path>summary,.partner-assessment>summary{
+  display:flex;align-items:center;gap:10px;min-height:var(--training-row);padding:8px 0;margin:0;
+  font-size:15px;line-height:22px;font-weight:500;cursor:pointer;color:var(--ink)
+}
+.grow-detail :is(.grow-path,.partner-assessment)>summary:hover{color:var(--accent)}
+.grow-detail .grow-path>summary>span{text-align:right;min-width:0}
+.grow-detail .grow-path>summary::after,.partner-assessment>summary::after{color:var(--muted)}
+.grow-detail .training-actions>.game-entry{border-width:0}
+.grow-detail .training-actions>.game-entry+.game-entry{border-top:1px solid var(--line)}
+.grow-detail .entry-arrow,.grow-detail summary::after{width:16px;flex:none;justify-content:center}
+.partner-assessment{margin:0;border-top:1px solid var(--line)}
+.partner-assessment>summary::after{margin-left:0}
+#gradeValue{margin-left:auto;color:var(--isle-green);font-variant-numeric:tabular-nums;font-size:13px}
+#trainingGrade .grade-list{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);padding:4px;background:var(--surface);border-radius:14px}
+#trainingGrade .grade-list button{min-height:36px;min-width:0;font-size:12px;line-height:18px;border:none}
+#trainingGrade .grade-list button[aria-pressed=true]{color:var(--isle-green);font-weight:600}
+#trainingGrade .grade-list .segment-indicator{background:var(--paper);border-radius:10px;box-shadow:0 1px 3px #0001}
+#trainingGrade .training-grade>summary{min-height:var(--training-row);padding:8px 0}
+#trainingGrade .metrics>.metric{min-width:0;padding-inline:2px}
+#partnerInfo{--dialog-padding:32px;max-width:min(94vw,510px);container-type:inline-size}
+@media(max-width:760px){#partnerInfo{--dialog-padding:24px}}
+@media(max-width:360px){#partnerInfo{--dialog-padding:22px}}
+#partnerInfo>.dialog-heading,#partnerInfo>.dialog-actions{padding-inline:var(--dialog-padding)}
+#partnerInfo>.dialog-body{margin:0;scrollbar-width:thin;scrollbar-gutter:auto;padding:0}
+#partnerInfo .partner-info{width:calc(100cqi - 2 * var(--dialog-padding));margin-inline-start:var(--dialog-padding);padding-block:12px}
+.info-identity{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.info-identity>img{width:64px;height:64px;object-fit:contain}
+.info-identity>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.info-identity strong{font-size:18px}
+.info-identity small,.info-sub small,.info-facts dt{display:block;font-size:12px;color:var(--muted)}
+.info-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 6px;margin:12px 0 0;padding-block:16px;border-block:1px solid var(--line)}
+.info-facts>div{display:grid;justify-items:start;align-content:start}
+.info-facts>div:nth-child(3n+2){justify-items:center;text-align:center}
+.info-facts>div:nth-child(3n){justify-items:end;text-align:right}
+.info-facts dd{display:flex;align-items:center;gap:4px;min-height:24px;margin:2px 0 0;font-size:14px;font-weight:500;line-height:20px;overflow-wrap:anywhere}
+.info-facts dd img{width:24px;height:24px;object-fit:contain}
+.partner-info .mini-route{padding:14px 0;gap:8px}
+.info-sub{display:grid;grid-template-columns:1fr minmax(max-content,2fr) 1fr;align-items:center;gap:6px;min-height:36px;font-size:14px;font-variant-numeric:tabular-nums}
+.info-sub>span{text-align:center;font-weight:500}
+.info-sub>b{text-align:right;font-weight:500;font-size:13px;color:var(--isle-green)}
+.partner-info .main-skill-card{margin:0 0 10px;border-top:1px solid var(--line);padding:16px 0;gap:4px 12px}
+.partner-info .main-skill-copy{display:contents}
+.partner-info .main-skill-card>img{grid-row:1/3;align-self:center}
+.partner-info .main-skill-control{grid-area:1/3;white-space:nowrap;gap:2px}
+.partner-info .main-skill-heading{grid-area:1/2}
+.partner-info :is(.main-skill-effect,.main-skill-amount,.main-skill-level-note){grid-column:2/-1}
+@container (max-width:420px){
+  .info-identity>img{width:56px;height:56px}
+  .info-facts{padding-block:14px}
+}
+@media(max-width:760px){
+  .grow-detail .training-plan{--training-row:52px}
+  .growth-board.has-selection .grow-heading{margin-bottom:12px}
+}
+.skeleton{display:block;background:color-mix(in srgb,var(--muted) 17%,transparent);border-radius:4px}
+@media(prefers-reduced-motion:no-preference){
+  .skeleton{animation:skeleton-pulse 1.25s ease-in-out infinite alternate}
+  @keyframes skeleton-pulse{from{opacity:.5}to{opacity:1}}
+}
+/* Keep the plan action anchored through loading, dish, item and empty states. */
+#mealTimeHint{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  border-top:1px solid var(--line);margin-top:14px;padding-top:12px;min-height:calc(13px + 4rem);
+  font-size:14px;line-height:20px;font-variant-numeric:tabular-nums
+}
+#mealTimeHint .hint-placeholder{flex:1;display:grid;gap:12px}
+.hint-placeholder .skeleton:first-child{width:min(50%,132px);height:14px}
+.hint-placeholder .skeleton:last-child{width:min(70%,196px);height:12px}
+#mealTimeHint .hint-copy{min-width:0;display:grid;gap:2px}
+#mealTimeHint .hint-summary,.hint-dish{display:flex;align-items:center;gap:8px}
+#mealTimeHint strong{color:var(--isle-green);white-space:nowrap}
+#mealTimeHint small,#mealTimeHint .hint-dish{color:var(--muted);font-size:12px;line-height:18px}
+#mealTimeHint .hint-dish{gap:6px;overflow-wrap:anywhere}
+#mealTimeHint img{flex:none;width:22px;height:22px;object-fit:contain}
+#mealTimeHint .tool-action{flex:none;min-height:44px;color:var(--isle-green);background:var(--sleep-mint);padding:0 12px;border-radius:10px}
+#readyReservations:not(:empty){margin-bottom:16px}
+.grow-decision{padding:4px 0}
+.grow-tags{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px}
+.grow-tags>span:not(.inline-help){font-size:13px;line-height:20px;padding:4px 10px;border-radius:10px;background:var(--surface)}
+.grow-tags>span:nth-child(2):not(.inline-help){color:var(--isle-green);background:var(--sleep-mint)}
+.grow-tags .inline-help{margin:0}
+#boxFilterForm .box-filter-grid:has([name=growth]){grid-template-columns:repeat(3,minmax(0,1fr))}
+#boxFilterForm .box-filter-option>input[name=growth]+span{min-height:44px}
+#content .assessment .grade-list button{padding:3px 0;white-space:nowrap}
+#content .assessment .grade-list{flex-wrap:nowrap;gap:2px}
+#content .grow-filters [aria-pressed=true] small{color:inherit}
+@media(max-width:440px){
+  .grow-filters{gap:2px}
+  #content .grow-filters button{padding-inline:7px;min-height:44px;font-size:12px;gap:3px}
+}
+@media(max-width:360px){
+  .grow-filters small{display:none}
+  .grow-filters{justify-content:space-between}
+  #content .grow-filters button{padding-inline:9px}
+}
+
+.grow-lead{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grow-lead strong{font-size:18px;font-weight:600}
+.grow-lead small{margin-left:auto}
+.grow-why{margin-top:8px;line-height:1.6;font-size:13px;color:var(--muted)}
+.grow-cost{display:flex;gap:6px 14px;flex-wrap:wrap;align-items:center;padding:12px;margin:4px 0 10px;border-radius:14px;font-size:13px;line-height:1.6;background:var(--surface)}
+.grow-cost>span:not(.inline-help){display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.grow-cost img{width:24px;height:24px;object-fit:contain}
+.grow-cost .inline-help{margin-left:6px}
+.grow-notes:not(:empty){margin:12px 0}
+.grow-peer{display:flex;gap:4px 8px;align-items:center;flex-wrap:wrap;min-height:38px;font-size:13px;line-height:1.5;color:var(--muted)}
+.grow-peer strong{font-weight:500;color:var(--ink)}
+.grow-peer>img{height:32px;width:32px;object-fit:contain;flex-shrink:0}
+.grow-path{margin-top:10px}
+.grow-path summary{min-height:50px;display:flex;align-items:center;gap:10px;font-size:15px;font-weight:500;cursor:pointer}
+.grow-path summary::after{margin-left:0}
+.grow-path summary>span{margin-left:auto;font-size:13px;color:var(--muted);font-weight:400}
+.grow-path ol{list-style:none;padding:0;margin:0;display:grid;gap:4px}
+.grow-path li{display:grid;align-items:center;grid-template-columns:52px minmax(0,1fr);gap:8px;padding:12px;border-radius:14px}
+.grow-path .grow-target{background:var(--sleep-mint)}
+.grow-step{display:grid;font-size:14px;gap:3px;font-weight:600}
+.grow-stage>div:first-child{display:flex;align-items:baseline;flex-wrap:wrap;justify-content:space-between;gap:4px;font-size:13px}
+.grow-stage strong{font-weight:600}
+.grow-path small{font-size:12px;color:var(--muted);line-height:1.6}
+.grow-bar{height:6px;border-radius:999px;background:var(--line);overflow:hidden;margin:7px 0 4px}
+.grow-bar>i{display:block;border-radius:inherit;background:var(--isle-green);height:100%}
+.grow-path .metadata{margin:12px 0 0}
+.training-plan .grow-path+.training-actions{margin-top:0}
+@media(max-width:760px){
+  .growth-board:not(.has-selection) .grow-detail,.growth-board.has-selection :is(.grow-roster,.grow-heading h2){display:none!important}
+  #content .growth-board.has-selection .grow-back{display:inline-flex}
+  .grow-list{max-height:none;overflow:visible;padding-right:0}
+  #content .grow-row[aria-pressed=true]{background:transparent}
+  #content .grow-row{grid-template-columns:54px minmax(0,1fr) auto 16px;gap:8px;min-height:76px;padding:8px 6px}
+  .grow-portrait{height:52px}
+  .grow-lead strong{font-size:16px}
+  .grow-copy strong{font-size:15px}
+  .grow-filters{margin-bottom:8px}
+}
+@media(max-width:365px){
+  #content .grow-row{grid-template-columns:44px minmax(0,1fr) auto 12px;gap:6px}
+  .grow-portrait{height:44px}
+  .grow-lead small{margin-left:0}
 }
 @media(prefers-reduced-motion:reduce){
   .week-summary,.agenda-toggle,.agenda-toggle .ui-icon,.calendar-reveal,.calendar-reveal[inert]{transition:none}

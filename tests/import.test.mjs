@@ -23,6 +23,34 @@ test('Traditional Chinese bag fixture matches all eleven quantities and independ
   assert.equal(result.sum,245);assert.equal(result.warnings.length,0);assert.equal(result.items.length,11);
   assert.deepEqual(result.items.map(x=>[x.id,x.quantity]),bag.visibleEntries.map(x=>[x.id,x.quantity]));
 });
+test('a single obscured count in a complete bag is recovered from used stock, not capacity',()=>{
+  const entries=reference.ingredientBag.visibleEntries;
+  for(const blocked of entries){
+    const items=entries.map(x=>({name:x.rawName,quantity:x===blocked?null:x.quantity}));
+    const bag=normalizeBag(catalog,{items,complete:true,reportedUsed:245,capacity:360});
+    assert.equal(bag.sum,245);
+    assert.deepEqual(bag.items.filter(x=>x.inferred).map(x=>[x.id,x.quantity]),[[blocked.id,blocked.quantity]]);
+    assert.equal(bag.warnings.length,0);
+  }
+});
+test('a readable overlap wins, and incomplete or contradictory stock stays unresolved',()=>{
+  const hidden={name:'milk',quantity:null},apple={name:'apple',quantity:2};
+  const raw={items:[hidden,apple],reportedUsed:12,capacity:100,complete:true};
+  for(const patch of [{complete:false},{complete:undefined},{reportedUsed:null},{capacity:11},
+    {reportedUsed:2},{reportedUsed:1},{items:[hidden,{name:'apple',quantity:null}]},
+    {items:[hidden,apple,{name:'apple',quantity:3}]},{items:[hidden,{name:'unknown',quantity:3}]}]){
+    const result=normalizeBag(catalog,{...raw,...patch});
+    assert.equal(result.items[0].quantity,null);
+    assert.throws(()=>confirmedBagItems(catalog,result.items),/手动填写/);
+  }
+  const visible={name:'milk',quantity:10};
+  for(const items of [[hidden,visible,apple],[visible,hidden,apple]]){
+    const result=normalizeBag(catalog,{...raw,items});
+    assert.equal(result.items.length,2);
+    assert.equal(result.items[0].quantity,10);
+    assert.ok(!result.items[0].inferred&&!result.items[0].conflict);
+  }
+});
 test('recipe screenshot matches four complete Traditional Chinese names and their Lv labels',()=>{
   const raw={recipes:recipesReference.visibleEntries.map(x=>({name:x.rawName,level:x.level})),warnings:[]};
   const result=normalizeRecipeLevels(recipeCatalog,raw);
