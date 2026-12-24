@@ -29,7 +29,7 @@ The SleepIsle moon, palm and island mark is project artwork supplied as an appro
 
 The calendar badges under `design/icons/calendar-*.svg` are original SleepIsle artwork. The image generator in `scripts/build-calendar-icons.mjs` renders their PNG companions.
 
-Interface controls reuse unmodified `refresh-line`, `arrow-right-s-line`, `external-link-line`, `folder-3-line` and `download-cloud-2-line` paths from Remix Icon 4.8.0 by Remix Design, under Apache-2.0. Refresh and chevron paths come through the LemonSlice kitchen frontend and `@iconify-json/ri` 1.2.10; external-link, folder and cloud-download paths come from the upstream v4.8.0 SVGs. License and attribution: `licenses/remixicon-Apache-2.0.txt`, `licenses/remixicon-NOTICE.txt`.
+Legacy Remix Icon attribution is retained in `licenses/remixicon-NOTICE.txt`.
 
 Evolution material artwork under `web/img/evolution/` is Pokémon Sleep game imagery referenced by [Serebii’s item guide](https://www.serebii.net/pokemonsleep/items.shtml) and [Bulbapedia’s Pokémon candy appearance table](https://bulbapedia.bulbagarden.net/wiki/Candy_(Sleep)#Appearance). Source URLs and checksums are recorded in `docs/evolution-material-images.json`. The existing ownership and artwork terms above apply.
 
@@ -46,3 +46,7 @@ Calendar text uses a fixed one-candidate character snapshot from GlyphLens. Its 
 ## 进化条件事实
 
 0.2.0 的进化等级、糖果、道具、共同睡眠、性别和时段事实参考 Serebii Pokémon Sleep 图鉴（https://www.serebii.net/pokemonsleep/pokemon.shtml）。逐页来源与内容哈希见 `docs/evolution-conditions-source.json`；这些游戏事实及游戏相关权利不因本项目代码许可变为 MIT 许可。没有复制其页面排版或图片。
+
+## Lucide
+
+通用操作图标取自 [Lucide](https://lucide.dev/) 1.96.0，调整了尺寸和线宽。完整许可和署名见 [licenses/lucide-LICENSE.txt](licenses/lucide-LICENSE.txt)。

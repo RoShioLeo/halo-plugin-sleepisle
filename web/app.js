@@ -1,5 +1,5 @@
 import { Catalog, UNLOCKS, INGREDIENT_UNLOCKS, normalizeName } from './core/catalog.js';
-import {chevronRightIcon,cloudDownloadIcon,folderIcon,loadingDots} from './icons.js';
+import {chevronRightIcon,cloudDownloadIcon,folderIcon,loadingDots,infoIcon,monitorIcon,cloudCheckIcon,alertIcon,successIcon,closeIcon,editIcon,sparklesIcon,minusIcon,plusIcon} from './icons.js';
 import {lineGrade} from './core/evolution-grade.js';
 import { production,profileAtLevel } from './core/math.js';
 import {changeProfileSpecies} from './core/evolution.js';
@@ -40,13 +40,12 @@ const fmt=(n,d=0)=>n==null?'—':Number(n).toLocaleString('zh-CN',{maximumFracti
 const option=(value,label,selected)=>'<option value="'+e(value)+'"'+(String(value)===String(selected)?' selected':'')+'>'+e(label)+'</option>';
 const select=(id,label,items,value,options={})=>picturePicker.field(id,label,items,value,options);
 const input=(id,label,value,extra='')=>'<label class="field">'+e(label)+'<input id="'+id+'" value="'+e(value)+'" '+extra+'></label>';
-const countInput=(id,label,value,min=0,max=9999,extra='')=>'<span class="number-stepper"><button type="button" data-step="'+id+'" data-direction="-1" aria-label="减少'+e(label)+'">−</button><input id="'+id+'" aria-label="'+e(label)+'" value="'+e(value)+'" type="number" min="'+min+'" max="'+max+'" '+extra+'><button type="button" data-step="'+id+'" data-direction="1" aria-label="增加'+e(label)+'">+</button></span>';
+const countInput=(id,label,value,min=0,max=9999,extra='')=>'<span class="number-stepper"><button type="button" data-step="'+id+'" data-direction="-1" aria-label="减少'+e(label)+'">' + minusIcon + '</button><input id="'+id+'" aria-label="'+e(label)+'" value="'+e(value)+'" type="number" min="'+min+'" max="'+max+'" '+extra+'><button type="button" data-step="'+id+'" data-direction="1" aria-label="增加'+e(label)+'">' + plusIcon + '</button></span>';
 const number=(id,label,value,min=0,max=9999,extra='',hint='')=>'<div class="field"><span class="field-caption"><label for="'+id+'">'+e(label)+'</label>'+(hint?help(hint):'')+'</span>'+countInput(id,label,value,min,max,extra)+'</div>';
 const checkbox=(id,label,checked)=>'<label class="checkbox"><input type="checkbox" id="'+id+'"'+(checked?' checked':'')+'>'+e(label)+'</label>';
 const button=(action,label,cls='',extra='')=>'<button type="button" data-action="'+action+'" class="'+cls+'" '+extra+'>'+e(label)+'</button>';
 const notice=(messages,error=false)=>messages?.length?'<div class="notice'+(error?' error':'')+'"><ul>'+messages.map(x=>'<li>'+e(x)+'</li>').join('')+'</ul></div>':'';
 let helpSequence=0;
-const infoIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 10.5V17"/><circle cx="12" cy="7" r="1" fill="currentColor" stroke="none"/></svg>';
 const helpText=text=>String(text??'').trimEnd().replace(/[。．.]+$/u,'');
 const help=(text,label='查看说明',graphic=infoIcon)=>{const id='help-'+(++helpSequence);return '<span class="inline-help" tabindex="0" role="img" aria-label="'+e(label)+'" aria-describedby="'+id+'">'+graphic+'<span class="help-popup" popover="manual" role="tooltip" id="'+id+'">'+e(helpText(text))+'</span></span>';};
 let activeHelp=null;
@@ -67,8 +66,8 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape'&&activeHelp)
 document.addEventListener('scroll',()=>{if(activeHelp?.isConnected)showHelp(activeHelp);else hideHelp();},true);
 window.addEventListener('resize',()=>{if(activeHelp?.isConnected)showHelp(activeHelp);});
 function archiveStatusContent(local,name=''){
-  const shape=local?'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/>':'<path d="M6 18h11a4 4 0 0 0 .3-8A6 6 0 0 0 6 8a5 5 0 0 0 0 10Z"/><path d="m9 13 2 2 4-4"/>';
-  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+shape+'</svg><span class="archive-label">'+e(local?'本机存档':'账号存档 · '+name)+'</span>'+help(local?'草稿仅存于此浏览器，登录后可导入账号。':'登录同一账号即可同步存档。','存档说明');
+  const symbol=local?monitorIcon:cloudCheckIcon;
+  return symbol+'<span class="archive-label">'+e(local?'本机存档':'账号存档 · '+name)+'</span>'+help(local?'草稿仅存于此浏览器，登录后可导入账号。':'登录同一账号即可同步存档。','存档说明');
 }
 let catalog,store,state,page='box',draft,evalLevel=30,judged=false,meal=null,recommendedRecipeId=null;
 let aiStatus={canRecognize:false},recognition=null,recognitionId=null,gallery,busy=false;
@@ -102,10 +101,10 @@ function status(message,error=false,tone='success'){
   clearTimeout(statusTimer);
   statusBox.getAnimations({subtree:true}).forEach(animation=>animation.cancel());
   if(!message){if(statusBox.matches(':popover-open'))statusBox.hidePopover();statusBox.innerHTML='';if(!statusBox.isConnected)document.body.append(statusBox);return;}
-  const icon=error?'<circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 3v1"/>':tone==='info'?'<circle cx="12" cy="12" r="9"/><path d="M12 10v7m0-10v.5"/>':'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>';
+  const icon=error?alertIcon:tone==='info'?infoIcon:successIcon;
   const host=[...document.querySelectorAll('dialog[open]')].at(-1)||document.body;
   if(statusBox.parentElement!==host){if(statusBox.matches(':popover-open'))statusBox.hidePopover();host.append(statusBox);}
-  statusBox.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icon+'</svg><span>'+e(message)+'</span><button type="button" class="status-dismiss" aria-label="关闭提示"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button><span class="status-countdown" aria-hidden="true"></span>';
+  statusBox.innerHTML=icon+'<span>'+e(message)+'</span><button type="button" class="status-dismiss" aria-label="关闭提示">'+closeIcon+'</button><span class="status-countdown" aria-hidden="true"></span>';
   statusBox.dataset.error=String(error);statusBox.dataset.tone=tone;
   statusBox.querySelector('.status-dismiss').onclick=()=>status('');
   if(!statusBox.matches(':popover-open'))statusBox.showPopover();
@@ -880,7 +879,7 @@ function recognitionView() {
       const identity=x.unseen?'<input type="hidden" id="'+field+i+'" value="'+e(x.id)+'">':select(field+i,'更改'+kind,[blank,...records.values()],x.id||'',{hidden:true});
       const editAction=x.unseen?'data-edit-quantity':'data-picker="'+field+i+'"';
       const editLabel=x.unseen?'修改'+x.rawName+'数量':'更改第 '+(i+1)+' 条'+kind;
-      const editButton='<button type="button" class="icon-button quiet" '+editAction+' aria-label="'+e(editLabel)+'" title="'+e(editLabel)+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m16 3 5 5L9 20l-6 1 1-6Z M13 6l5 5"/></svg></button>';
+      const editButton='<button type="button" class="icon-button quiet" '+editAction+' aria-label="'+e(editLabel)+'" title="'+e(editLabel)+'">'+editIcon+'</button>';
       return '<article class="recognition-card'+(x.conflict||x.inferred||!x.id||value==null?' needs-review':'')+'" data-recognition-index="'+i+'"'+(x.unseen?' data-unseen-food="'+e(x.id)+'"':'')+'>'+identity+
         '<label class="recognition-selection"><input type="checkbox" data-recognized-include="'+i+'" checked aria-label="导入第 '+(i+1)+' 条：'+e(x.rawName)+'"><span class="recognition-ingredient">'+(food?image(food.image,'',''):'<span class="recognition-placeholder">?</span>')+'<strong>'+e(food?.name||x.rawName)+'</strong></span></label>'+
         (x.conflict||!x.id?'<p class="recognition-warning">'+e(x.rawName)+(x.conflict?' · 冲突':' · 待确认')+'</p>':'')+
@@ -992,7 +991,7 @@ function openCapture(kind,{keepFiles=false}={}){
   if(sharedBatchId&&kind!=='auto')changeSharedKind(sharedBatchId,kind).catch(()=>{});
 }
 function showVisionStatus(label,href='',action=''){
-  $('aiStatus').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4L12 3Z"/></svg><span>'+e(label)+'</span>'+(href?'<a href="'+e(href)+'">'+e(action)+chevronRightIcon+'</a>':'');
+  $('aiStatus').innerHTML=sparklesIcon+'<span>'+e(label)+'</span>'+(href?'<a href="'+e(href)+'">'+e(action)+chevronRightIcon+'</a>':'');
 }
 async function loadAiStatus() {
   showVisionStatus('正在检查截图识别');

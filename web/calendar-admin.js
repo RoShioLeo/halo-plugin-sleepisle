@@ -1,5 +1,5 @@
 import { CalendarAdminTransport } from './core/calendar-sync.js';
-import {externalLinkIcon,loadingDots} from './icons.js';
+import {externalLinkIcon,loadingDots,closeIcon} from './icons.js';
 import { calendarTime,officialArticle } from './core/calendar.js';
 import {emptyState} from './picker.js';
 
@@ -42,7 +42,7 @@ export class CalendarAdmin {
   }
   async open(){
     this.data=null;this.current=null;this.draft=null;this.search='';
-    this.dialog.innerHTML='<header class="dialog-heading"><h2 id="calendarAdminTitle">活动修正</h2><button type="button" class="dialog-close" data-dialog-close aria-label="关闭活动修正">×</button></header><div class="dialog-body"><div role="status" class="notice" data-admin-status></div><div data-admin-content></div></div>';
+    this.dialog.innerHTML='<header class="dialog-heading"><h2 id="calendarAdminTitle">活动修正</h2><button type="button" class="dialog-close" data-dialog-close aria-label="关闭活动修正">' + closeIcon + '</button></header><div class="dialog-body"><div role="status" class="notice" data-admin-status></div><div data-admin-content></div></div>';
     this.message('正在读取活动',false,true);
     if(!this.dialog.open)this.dialog.showModal();
     try{this.data=await this.transport.read();this.render();this.message('');}

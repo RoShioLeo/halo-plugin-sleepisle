@@ -2,7 +2,7 @@ import { UNLOCKS,INGREDIENT_UNLOCKS } from './core/catalog.js';
 import {createGrowthView,keepLabel} from './growth-view.js';
 import {compareGrowth,KEEP_LABELS} from './core/growth.js';
 import {searchTerms} from './core/search.js';
-import {chevronRightIcon,loadingDots} from './icons.js';
+import {chevronRightIcon,loadingDots,closeIcon,editIcon,sortIcon,plusIcon} from './icons.js';
 import {lineGrade} from './core/evolution-grade.js';
 import { actualFrequency,carryCapacity } from './core/math.js';
 import {calendarIcon} from './core/calendar.js';
@@ -59,12 +59,12 @@ export function createGameViews(ctx) {
   const icon=(name,cls='game-icon')=>image('img/mainskill/'+name+'.png','',cls);
   function memberContent(profile,role,name){
     const label='<span class="member-role">'+e(role)+'</span>';
-    if(!profile)return label+'<span class="member-empty" aria-hidden="true">+</span>';
+    if(!profile)return label+'<span class="member-empty" aria-hidden="true">'+plusIcon+'</span>';
     return label+monImage(profile,'')+'<span class="member-name" title="'+e(name)+'">'+e(name)+'</span>'+
       '<small>Lv.'+(profile.level||'?')+'</small>';
   }
   const countWithName=(item,count)=>help(item.name,item.name+' ×'+count,ingredientCount(item,count,{showTitle:false}));
-  const modal=(id,title,body,footer='',extra='')=>'<dialog id="'+id+'" class="game-dialog" aria-labelledby="'+id+'Title" '+extra+'><header class="dialog-heading"><h2 id="'+id+'Title">'+title+'</h2><button type="button" class="dialog-close" data-dialog-close aria-label="关闭'+title+'">×</button></header><div class="dialog-body">'+body+'</div><div class="dialog-actions">'+footer+'</div></dialog>';
+  const modal=(id,title,body,footer='',extra='')=>'<dialog id="'+id+'" class="game-dialog" aria-labelledby="'+id+'Title" '+extra+'><header class="dialog-heading"><h2 id="'+id+'Title">'+title+'</h2><button type="button" class="dialog-close" data-dialog-close aria-label="关闭'+title+'">' + closeIcon + '</button></header><div class="dialog-body">'+body+'</div><div class="dialog-actions">'+footer+'</div></dialog>';
   const toolDialog=(id,label)=>'<button type="button" class="tool-action" data-dialog="'+id+'" aria-haspopup="dialog">'+label+'</button>';
   const opener=(id,title,inside='',cls='')=>'<button type="button" class="game-entry '+cls+'" data-dialog="'+id+'" aria-haspopup="dialog">'+inside+'<span>'+title+'</span><span class="entry-arrow" aria-hidden="true">'+chevronRightIcon+'</span></button>';
   const foodTile=(x,attribute,value)=>{const label=x.name+(attribute==='data-minimum'?'最低保留':'库存'),id='bag-'+attribute+'-'+x.id;return '<label class="bag-slot" for="'+id+'" data-filter-text="'+e(x.name+' '+x.aliases.join(' '))+'">'+image(x.image,'','')+'<span>'+e(x.name)+'</span><span class="bag-count">'+ctx.countInput(id,label,value,0,9999,attribute+'="'+x.id+'" inputmode="numeric"')+'</span></label>';};
@@ -164,9 +164,9 @@ export function createGameViews(ctx) {
       const missing=Object.entries(info.missing||{}).map(([id,n])=>catalog.ingredients.get(id).name+' ×'+n).join('、');
       const detail=info.ready?(info.projected?'预计可做':'可做一份'):info.reason||'缺 '+missing+(info.hours==null?'':' · 约 '+info.hours+' 小时');
       const use=info.ready?button('use-plan',editing?'保存并使用':'使用预留','reserve-use','data-id="'+e(plan.id)+'" aria-label="使用预留 '+e(recipe.name)+'"'):'';
-      return '<article class="reserve-plan-card">'+button('remove-plan','×','quiet reserve-plan-remove','data-id="'+e(plan.id)+'" aria-label="移除'+e(recipe.name)+'预留"')+
+      return '<article class="reserve-plan-card"><button type="button" class="quiet reserve-plan-remove" data-action="remove-plan" data-id="'+e(plan.id)+'" aria-label="移除'+e(recipe.name)+'预留">'+closeIcon+'</button>'+
         image(recipe.image,'','')+'<h3>'+e(recipe.name)+'</h3><b>× '+plan.servings+'</b><small>'+e(detail)+'</small>'+use+'</article>';
-    }).join('')+'<button type="button" class="reserve-plan-add" data-dialog="reservePlanDialog" aria-haspopup="dialog"><span aria-hidden="true">+</span><strong>添加预留</strong></button>'+summary;
+    }).join('')+'<button type="button" class="reserve-plan-add" data-dialog="reservePlanDialog" aria-haspopup="dialog"><span aria-hidden="true">'+plusIcon+'</span><strong>添加预留</strong></button>'+summary;
   }
   function mealStrategyFields(state){
     const {mode:strategy,targetId}=mealPreferences(ctx.read().catalog,state);
@@ -473,7 +473,7 @@ export function createGameViews(ctx) {
       const goal='<div class="team-meal-goal">'+targetField+dish+
         '<div class="team-goal"><small>目标料理</small><span class="team-goal-name">'+goalName+'</span></div>'+
         '<button type="button" class="icon-button edit-goal" data-picker="targetRecipe" aria-haspopup="dialog" aria-label="修改目标料理，'+goalName+'">'+
-        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1L21 6l-4-4L4 15z"/></svg></button></div>';
+        editIcon+'</button></div>';
       const plusLabel=goPlusEnabled?'友好度 '+goPlusLevel:'未启用';
       const plus='<button type="button" class="member team-plus-entry" data-dialog="teamPlus" aria-haspopup="dialog"'+
         ' aria-label="GO Plus+，睡帽皮卡丘，'+plusLabel+'"><span class="member-role">GO Plus+</span>'+plusArt+
@@ -529,7 +529,7 @@ export function createGameViews(ctx) {
       }).join('');
       const filterCount=growth.length+specialties.length+berries.length+ingredients.length+Number(shiny)+Number(minScore!==null);
       const sort='<label class="box-sort tool-action" title="'+sorts[boxSort][0]+'">'+
-        '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l4-4 4 4M7 3v18m6-4 4 4 4-4M17 21V3"/></svg>'+
+        sortIcon+
         '<span>'+sorts[boxSort][0]+'</span><select id="boxSort" aria-label="盒子排序">'+
         Object.entries(sorts).map(([key,[label]])=>'<option value="'+key+'"'+(key===boxSort?' selected':'')+'>'+label+'</option>').join('')+'</select></label>';
       const toolbar='<div class="box-toolbar"><div class="box-search-actions"'+(state.profiles.length?'':' hidden')+'>'+

@@ -1,3 +1,4 @@
+import {closeIcon} from './icons.js';
 // The modal viewer shares the gallery's local URLs. Viewing never edits a batch.
 export function createCaptureGallery({validate,allowEdit,onEdit,onError}){
   const root=document.getElementById('captureGallery');
@@ -64,7 +65,7 @@ export function createCaptureGallery({validate,allowEdit,onEdit,onError}){
       preview.src=url;preview.alt='';control.append(preview);
       const remove=document.createElement('button');
       remove.type='button';remove.className='capture-remove';remove.disabled=locked;
-      remove.setAttribute('aria-label','移除截图 '+(i+1));remove.textContent='×';
+      remove.setAttribute('aria-label','移除截图 '+(i+1));remove.innerHTML=closeIcon;
       remove.onclick=()=>{
         const index=i<current?current-1:current;
         if(edit(files.filter((_,j)=>j!==i),index)){

@@ -1,9 +1,7 @@
+import {chevronRightIcon as chevron,lockIcon,checkIcon as check,searchIcon,closeIcon} from './icons.js';
 import {searchTerms} from './core/search.js';
 import { normalizeName } from './core/catalog.js';
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const chevron='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
-const lockIcon='<svg class="field-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
-const check='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>';
 const recommended=item=>item.recommended?'<span class="recommended-tag">推荐</span>':'';
 export function emptyState(icon,label,action=''){
   return '<div class="game-state"><img src="'+escape(icon)+'" width="48" height="48" alt="">'+
@@ -34,7 +32,7 @@ export class PicturePicker {
     this.enrich=enrich;this.fields=new Map();this.active=null;
     this.dialog=document.createElement('dialog');this.dialog.id='picturePicker';this.dialog.className='game-dialog picture-picker';
     this.dialog.setAttribute('aria-labelledby','pickerTitle');
-    this.dialog.innerHTML='<header class="dialog-heading"><h2 id="pickerTitle">选择</h2><button type="button" class="dialog-close" aria-label="关闭选择">×</button></header><div class="picker-toolbar"><label class="picker-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input type="search" id="pickerSearch" aria-label="搜索候选" autocomplete="off" placeholder="搜索名称"></label><span id="pickerCount" class="metadata" aria-live="polite"></span></div><div class="picker-grid" id="pickerGrid"></div>';
+    this.dialog.innerHTML='<header class="dialog-heading"><h2 id="pickerTitle">选择</h2><button type="button" class="dialog-close" aria-label="关闭选择">' + closeIcon + '</button></header><div class="picker-toolbar"><label class="picker-search">'+searchIcon+'<input type="search" id="pickerSearch" aria-label="搜索候选" autocomplete="off" placeholder="搜索名称"></label><span id="pickerCount" class="metadata" aria-live="polite"></span></div><div class="picker-grid" id="pickerGrid"></div>';
     document.body.append(this.dialog);
     this.dialog.querySelector('.dialog-close').onclick=()=>this.dialog.close();
     this.dialog.querySelector('#pickerSearch').oninput=()=>this.render();
